@@ -624,9 +624,11 @@ class GuardianAssistantService {
     String languageCode, {
     required String surfaceRu,
     required String surfaceEn,
+    bool? mayOpen,
   }) {
-    final canOpen = AiControlService.instance.settings.allowedActions
-        .contains(AiAction.openWindows);
+    final canOpen = mayOpen ??
+        AiControlService.instance.settings.allowedActions
+            .contains(AiAction.openWindows);
     if (!canOpen) {
       return languageCode == 'ru'
           ? 'Открыть $surfaceRu ${AiVoice.ru('сам', 'сама')} не могу: в '
@@ -2202,6 +2204,12 @@ class GuardianAssistantService {
     final lower = input.trim().toLowerCase();
     if (lower.isEmpty) return false;
 
+    // «перейди на рынок», «зайди в кошелёк»: the whole message is a screen
+    // request (_pureScreenTarget), so it is a command. Anything longer («зайди
+    // в биток на 10$», «он сказал перейди на рынок», a second sentence)
+    // stays with the rules below.
+    if (_pureScreenTarget(lower) != null) return true;
+
     final informationalStart = RegExp(
       r'^(что|чем|как|почему|зачем|когда|где|кто|какой|какая|какие|'
       r'стоит ли|можно ли|нужно ли|расскажи|объясни|поясни|'
@@ -2306,6 +2314,158 @@ class GuardianAssistantService {
       _isExplicitVoiceActionRequest(input);
 
   /// "Откроешь отправку?" / "покажешь обмен?" ask to open a window.
+  /// Language of a canned (non-LLM) reply. Canned replies exist in ru/en:
+  /// a message with a Russian word gets Russian («запусти Safe Scan»), an
+  /// English one ("go to market") gets English, anything else (a ticker, a
+  /// number) the app language.
+  static String _cannedReplyLang(String input) {
+    if (RegExp(r'[а-яё]{2,}', caseSensitive: false).hasMatch(input)) {
+      return 'ru';
+    }
+    if (RegExp(r'[a-z]{2,}', caseSensitive: false).allMatches(input).length >=
+        2) {
+      return 'en';
+    }
+    final appLang =
+        SettingsService.instance.settings.languageCode.trim().toLowerCase();
+    return appLang.startsWith('ru') ? 'ru' : 'en';
+  }
+
+  /// What a screen-opening parser intent opened, for its reply.
+  static const _navigationSurfaces = {
+    IntentType.receiveAsset: ('адрес для получения', 'receive address'),
+    IntentType.showHistory: ('историю операций', 'transaction history'),
+    IntentType.openAddressBook: ('адресную книгу', 'address book'),
+    IntentType.openWalletSettings: ('настройки кошелька', 'wallet settings'),
+    IntentType.openMarket: ('рынок', 'market'),
+    IntentType.openSecurityCenter: ('центр безопасности', 'security center'),
+  };
+
+  static const _toWallet =
+      UICommand(type: UICommandType.navigate, target: 'wallet');
+
+  /// Screens a whole message may ask for by name (_pureScreenTarget). The
+  /// tab bar: ИИ, Чат, Защита, Счёт, Рынок, Меню; and a few windows. The
+  /// commands are the ones the other routes already use for them.
+  static const _screenTargets = <String, (String, String, List<UICommand>)>{
+    'market': ('рынок', 'market',
+        [UICommand(type: UICommandType.navigate, target: 'market')]),
+    'wallet': ('счёт', 'wallet', [_toWallet]),
+    'security': ('защиту', 'security center',
+        [UICommand(type: UICommandType.navigate, target: 'security_center')]),
+    'chat': ('чат', 'chat',
+        [UICommand(type: UICommandType.navigate, target: 'chat')]),
+    'settings': ('меню', 'menu',
+        [UICommand(type: UICommandType.navigate, target: 'settings')]),
+    'home': ('главный экран', 'home screen',
+        [UICommand(type: UICommandType.navigate, target: 'ai')]),
+    'history': ('историю операций', 'transaction history', [
+      _toWallet,
+      UICommand(type: UICommandType.openModal, target: 'wallet_history'),
+    ]),
+    'addressBook': ('адресную книгу', 'address book', [
+      _toWallet,
+      UICommand(type: UICommandType.openModal, target: 'wallet_address_book'),
+    ]),
+    'aiCenter': ('AI-Центр', 'AI Center',
+        [UICommand(type: UICommandType.openModal, target: 'ai_control')]),
+    'policy': ('политику', 'policy',
+        [UICommand(type: UICommandType.openModal, target: 'policy_limits')]),
+  };
+
+  static const _screenNamesRu = <String, String>{
+    'рынок': 'market', 'рынку': 'market', 'биржу': 'market',
+    'счёт': 'wallet', 'счет': 'wallet', 'кошелёк': 'wallet',
+    'кошелек': 'wallet',
+    'защиту': 'security', 'защита': 'security', 'безопасность': 'security',
+    'центр безопасности': 'security',
+    'чат': 'chat',
+    'меню': 'settings', 'главное меню': 'settings', 'настройки': 'settings',
+    'ии': 'home', 'главную': 'home', 'главная': 'home',
+    'главный экран': 'home', 'главную страницу': 'home',
+    'историю': 'history', 'история': 'history',
+    'историю операций': 'history', 'историю транзакций': 'history',
+    'историю переводов': 'history',
+    'адресную книгу': 'addressBook', 'адресная книга': 'addressBook',
+    'книгу адресов': 'addressBook', 'контакты': 'addressBook',
+    'ии центр': 'aiCenter', 'ии-центр': 'aiCenter', 'ai центр': 'aiCenter',
+    'ai-центр': 'aiCenter', 'аи центр': 'aiCenter', 'центр ии': 'aiCenter',
+    'центр ai': 'aiCenter',
+    'политику': 'policy', 'политика': 'policy',
+  };
+
+  static const _screenNamesEn = <String, String>{
+    'market': 'market', 'exchange': 'market',
+    'wallet': 'wallet', 'account': 'wallet',
+    'security': 'security', 'protection': 'security',
+    'security center': 'security',
+    'chat': 'chat',
+    'menu': 'settings', 'main menu': 'settings', 'settings': 'settings',
+    'home': 'home', 'home screen': 'home', 'ai tab': 'home',
+    'history': 'history', 'transaction history': 'history',
+    'address book': 'addressBook', 'contacts': 'addressBook',
+    'ai center': 'aiCenter',
+    'policy': 'policy',
+  };
+
+  static final _pureScreenRu = RegExp(
+    r'^(?:(?:пожалуйста|ну|давай|а теперь)[,\s]+)?'
+    r'(?:открой|откройте|покажи|покажите|перейди|перейдите|зайди|зайдите|'
+    r'переключи|переключись|переключитесь)\s+'
+    r'(?:(?:на|в|во|к)\s+)?(?:(?:вкладку|раздел|экран|страницу)\s+)?'
+    r'(?:(?:мой|мою|моё|мое|мои)\s+)?'
+    r'(.+?)(?:[,\s]+пожалуйста)?$',
+  );
+
+  static final _pureScreenEn = RegExp(
+    r'^(?:please\s+)?(?:open|show|go to|switch to|navigate to)\s+'
+    r'(?:the\s+)?(?:my\s+)?(.+?)(?:\s+please)?$',
+  );
+
+  /// The screen when the WHOLE message is "open <screen>" («открой рынок»,
+  /// «перейди в чат», «зайди в мой счёт», "go to settings"), else null. A
+  /// second sentence, a coin, an amount, «и купи…» or reported speech («он
+  /// сказал перейди на рынок») make it something else.
+  static String? _pureScreenTarget(String lower) {
+    var text = lower.trim().replaceAll(RegExp(r'[.!?…]+$'), '').trim();
+    if (text.isEmpty || RegExp(r'[.!?;:…]').hasMatch(text)) return null;
+    text = text.replaceAll(RegExp(r'\s+'), ' ');
+    final ru = _pureScreenRu.firstMatch(text);
+    if (ru != null) return _screenNamesRu[ru.group(1)!.trim()];
+    final en = _pureScreenEn.firstMatch(text);
+    if (en != null) return _screenNamesEn[en.group(1)!.trim()];
+    return null;
+  }
+
+  /// Opens the screen of a pure screen request (_pureScreenTarget), or says
+  /// why it cannot: «Советник» opens nothing (D2), elsewhere the «Открытие
+  /// окон» switch decides, as for every window the assistant opens.
+  AssistantResponse? _screenRequestResponse(String text) {
+    final key = _pureScreenTarget(text.toLowerCase());
+    final target = key == null ? null : _screenTargets[key];
+    if (target == null) return null;
+    final settings = AiControlService.instance.settings;
+    final mayOpen = settings.mode != AiMode.manual &&
+        settings.allowedActions.contains(AiAction.openWindows);
+    // The reply names the screen the way the user did.
+    final lower = text.toLowerCase();
+    final surfaceRu = switch (key) {
+      'wallet' when lower.contains('кошел') => 'кошелёк',
+      'security' when lower.contains('безопасн') => 'центр безопасности',
+      'settings' when lower.contains('настройк') => 'настройки',
+      _ => target.$1,
+    };
+    final surfaceEn = switch (key) {
+      'settings' when lower.contains('settings') => 'settings',
+      _ => target.$2,
+    };
+    final msg = _surfaceOpenMessage(_cannedReplyLang(text),
+        surfaceRu: surfaceRu, surfaceEn: surfaceEn, mayOpen: mayOpen);
+    final commands = mayOpen ? target.$3 : const <UICommand>[];
+    if (commands.isNotEmpty) UICommandBus.instance.dispatchAll(commands);
+    return AssistantResponse.info(msg, speechText: msg, commands: commands);
+  }
+
   static final _secondPersonOpen = RegExp(
     '(^|[^а-яё])(откроешь|откроете|покажешь|покажете)([^а-яё]|\$)',
   );
@@ -2431,11 +2591,8 @@ class GuardianAssistantService {
     final lower = input.toLowerCase();
 
     // Language lock — resolved first so EVERY branch uses the correct language.
-    // ru* → 'ru', everything else → 'en'. App only has ru/en content.
-    // Transcript detection is unreliable for language choice — use app setting.
-    final appLang =
-        SettingsService.instance.settings.languageCode.trim().toLowerCase();
-    final effectiveLang = appLang.startsWith('ru') ? 'ru' : 'en';
+    // These canned replies exist in ru/en only (see _cannedReplyLang).
+    final effectiveLang = _cannedReplyLang(input);
 
     // Permission flags — read once; fresh on every call.
     final allowedActions = AiControlService.instance.settings.allowedActions;
@@ -2614,12 +2771,15 @@ class GuardianAssistantService {
 
       final String text;
       if (effectiveLang == 'ru') {
-        text = 'Подключены ${connected.length} биржи: ${connected.join(", ")}. '
-            'MarketLiveEngine отслеживает $pairCount торговых пар.';
+        text = connected.isEmpty
+            ? 'Биржи ещё подключаются.'
+            : 'Цены идут с бирж: ${connected.join(", ")}. '
+                'Торговых пар на связи: $pairCount.';
       } else {
-        text =
-            '${connected.length} exchanges connected: ${connected.join(", ")}. '
-            'MarketLiveEngine tracking $pairCount pairs.';
+        text = connected.isEmpty
+            ? 'Exchanges are still connecting.'
+            : 'Prices come from: ${connected.join(", ")}. '
+                'Trading pairs live: $pairCount.';
       }
       return info(text, const []);
     }
@@ -3008,7 +3168,7 @@ class GuardianAssistantService {
             lower.contains('лимит'))) {
       return info(
         _surfaceOpenMessage(effectiveLang,
-            surfaceRu: 'политики', surfaceEn: 'policy'),
+            surfaceRu: 'политику', surfaceEn: 'policy'),
         const [
           UICommand(type: UICommandType.openModal, target: 'policy_limits')
         ],
@@ -3032,7 +3192,7 @@ class GuardianAssistantService {
     if (hasOpenVerb && lower.contains('epk')) {
       return info(
         _surfaceOpenMessage(effectiveLang,
-            surfaceRu: 'EPK контроль', surfaceEn: 'EPK control'),
+            surfaceRu: 'управление EPK', surfaceEn: 'EPK control'),
         const [UICommand(type: UICommandType.openModal, target: 'epk_control')],
       );
     }
@@ -4593,6 +4753,14 @@ class GuardianAssistantService {
       if (balanceFastPath != null) return balanceFastPath;
     }
 
+    // «открой рынок», «перейди в чат», «зайди в мой счёт»: the whole message
+    // is "open <screen>" and nothing else. It opens at once, in every source,
+    // without waiting for the online trade resolver (up to 2.5 s).
+    if (!conversationOnly) {
+      final screen = _screenRequestResponse(expanded);
+      if (screen != null) return screen;
+    }
+
     // ── Primary OpenAI & Local Fallback voice/chat trade intent pipeline ──────
     // Never for a story or a question ("Я вчера купил BTC на 10$", "Не знаю,
     // стоит ли купить BTC на 10$"): the local fallback reads "купил" as
@@ -4859,6 +5027,17 @@ class GuardianAssistantService {
           parsedIntent.type == IntentType.showRisks) {
         final parsedResponse =
             await _controller.orchestrate(IntentRouter.route(parsedIntent));
+        // The controller only says "Opening market." (English): the screen
+        // the user asked for is named in the message's language.
+        final surface = _navigationSurfaces[parsedIntent.type];
+        if (surface != null &&
+            parsedResponse.type == ResponseType.info &&
+            permParsedCmds.isNotEmpty) {
+          final ack = _surfaceOpenMessage(_cannedReplyLang(expanded),
+              surfaceRu: surface.$1, surfaceEn: surface.$2);
+          return AssistantResponse.info(ack,
+              speechText: ack, intent: parsedIntent, commands: permParsedCmds);
+        }
         if (headlessSend) {
           return _headlessFromPreview(parsedResponse,
               source: source, lang: detectedLang, intent: parsedIntent);
@@ -4906,6 +5085,8 @@ class GuardianAssistantService {
       enrichedInput,
       detectedLang,
       !conversationOnly,
+      expanded,
+      source == AssistantInputSource.voice,
     );
     final directive = AssistantDirective.fromJson(aiResult);
 

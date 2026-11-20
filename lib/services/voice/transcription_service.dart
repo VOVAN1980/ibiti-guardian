@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:http/http.dart' as http;
+import 'package:ibiti_guardian/services/assistant/openai_http.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/assistant/api_key_provider.dart';
 
@@ -53,45 +54,41 @@ class TranscriptionService {
     );
 
     try {
-      final request = http.MultipartRequest('POST', Uri.parse(_endpoint))
-        ..headers['Authorization'] = 'Bearer $apiKey'
-        ..fields['model'] = _model
-        ..fields['response_format'] = 'text'
-        ..files.add(http.MultipartFile.fromBytes(
-          'file',
-          audioBytes,
-          filename: 'audio.m4a',
-        ));
-      if (lang != null && lang.isNotEmpty) {
-        request.fields['language'] = lang;
+      http.MultipartRequest buildRequest() {
+        final request = http.MultipartRequest('POST', Uri.parse(_endpoint))
+          ..headers['Authorization'] = 'Bearer $apiKey'
+          ..fields['model'] = _model
+          ..fields['response_format'] = 'text'
+          ..files.add(http.MultipartFile.fromBytes(
+            'file',
+            audioBytes,
+            filename: 'audio.m4a',
+          ));
+        if (lang != null && lang.isNotEmpty) {
+          request.fields['language'] = lang;
+        }
+        return request;
       }
 
-      final streamed =
-          await request.send().timeout(const Duration(seconds: 30));
+      final sttStarted = DateTime.now();
+      final streamed = await OpenAiHttp.send(buildRequest)
+          .timeout(const Duration(seconds: 30));
       final body = await streamed.stream.bytesToString();
 
       if (streamed.statusCode == 200) {
         final transcript = body.trim();
         _log.d('Transcript received');
+        _log.i('[AiLatency] stt ms='
+            '${DateTime.now().difference(sttStarted).inMilliseconds} '
+            'bytes=${audioBytes.length}');
         return transcript.isEmpty ? null : transcript;
       } else if (streamed.statusCode == 429) {
         _log.w('HTTP 429 — rate limited, retrying...');
         // Retry with backoff: 1s, 3s
         for (final delay in const [1, 3]) {
           await Future<void>.delayed(Duration(seconds: delay));
-          final retryReq = http.MultipartRequest('POST', Uri.parse(_endpoint))
-            ..headers['Authorization'] = 'Bearer $apiKey'
-            ..fields['model'] = _model
-            ..fields['response_format'] = 'text'
-            ..files.add(http.MultipartFile.fromBytes(
-              'file',
-              audioBytes,
-              filename: 'audio.m4a',
-            ));
-          if (lang != null && lang.isNotEmpty) {
-            retryReq.fields['language'] = lang;
-          }
-          final retryRes = await retryReq.send().timeout(const Duration(seconds: 30));
+          final retryRes = await OpenAiHttp.send(buildRequest)
+              .timeout(const Duration(seconds: 30));
           final retryBody = await retryRes.stream.bytesToString();
           if (retryRes.statusCode == 200) {
             final transcript = retryBody.trim();

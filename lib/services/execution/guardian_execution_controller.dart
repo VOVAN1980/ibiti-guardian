@@ -33,6 +33,7 @@ import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
 import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
+import 'package:ibiti_guardian/services/assistant/voice_script_mapper.dart' show detectLangFromText;
 import 'package:ibiti_guardian/services/policy/tx_usd_valuer.dart';
 import 'package:ibiti_guardian/utils/token_symbol_normalizer.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
@@ -170,7 +171,11 @@ class GuardianExecutionController {
       return await _executor.handleInformational(intent);
     }
     if (!_wallet.isConnected) {
-      return AssistantResponse.error('No wallet connected.', intent: intent);
+      return AssistantResponse.error(
+          detectLangFromText(intent.rawInput) == 'ru'
+              ? 'Кошелёк не подключён.'
+              : 'Wallet is not connected.',
+          intent: intent);
     }
     if (intent.type == IntentType.scanApprovals) {
       return await _executor.executeScan(intent);
@@ -659,7 +664,11 @@ class GuardianExecutionController {
 
     // ── Gate 2: Wallet connected ────────────────────────────────────────────
     if (!_wallet.isConnected) {
-      return AssistantResponse.error('No wallet connected.', intent: intent);
+      return AssistantResponse.error(
+          detectLangFromText(intent.rawInput) == 'ru'
+              ? 'Кошелёк не подключён.'
+              : 'Wallet is not connected.',
+          intent: intent);
     }
 
     // ── Gate 3: Slippage cap — clamp AI-provided value to policy maximum ────

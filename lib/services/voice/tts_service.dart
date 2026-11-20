@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
-import 'package:http/http.dart' as http;
+import 'package:ibiti_guardian/services/assistant/openai_http.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/assistant/api_key_provider.dart';
@@ -310,7 +310,8 @@ class TtsService {
         bodyObj['instructions'] = instructions;
       }
 
-      final response = await http
+      final fetchStarted = DateTime.now();
+      final response = await OpenAiHttp
           .post(
             Uri.parse(_endpoint),
             headers: {
@@ -325,6 +326,9 @@ class TtsService {
         _log.e('TTS HTTP ${response.statusCode}');
         return null;
       }
+      _log.i('[AiLatency] tts fetch ms='
+          '${DateTime.now().difference(fetchStarted).inMilliseconds} '
+          'chars=${truncated.length}');
 
       return response.bodyBytes;
     } catch (e) {
@@ -384,7 +388,7 @@ class TtsService {
         bodyObj['instructions'] = instructions;
       }
 
-      final response = await http
+      final response = await OpenAiHttp
           .post(
             Uri.parse(_endpoint),
             headers: {

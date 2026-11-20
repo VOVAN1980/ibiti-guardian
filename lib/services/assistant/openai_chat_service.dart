@@ -20,6 +20,7 @@ import 'package:ibiti_guardian/services/assistant/screen_context_service.dart';
 
 /// OpenAI Chat service — replaces GeminiService entirely.
 import 'package:ibiti_guardian/services/assistant/language_detector.dart';
+import 'package:ibiti_guardian/services/assistant/openai_http.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
@@ -262,11 +263,9 @@ class OpenAIChatService {
       'Content-Type': 'application/json',
     };
     final encoded = jsonEncode(body);
-    final client = httpClientForTest;
-    final request = client != null
-        ? client.post(uri, headers: headers, body: encoded)
-        : http.post(uri, headers: headers, body: encoded);
-    return request.timeout(timeout);
+    return OpenAiHttp.post(uri,
+            headers: headers, body: encoded, using: httpClientForTest)
+        .timeout(timeout);
   }
 
   /// Sends a chat request with [chatModel]. If that model or one of its
@@ -300,6 +299,28 @@ class OpenAIChatService {
     return response.body.length > 300
         ? response.body.substring(0, 300)
         : response.body;
+  }
+
+  /// One line per model request, so slow answers can be told apart on a
+  /// phone: time, tool calls, prompt (and cached) and output tokens.
+  void _logRoundLatency(
+      int round, DateTime started, dynamic body, dynamic message) {
+    final ms = DateTime.now().difference(started).inMilliseconds;
+    final usage = body is Map ? body['usage'] : null;
+    final details = usage is Map ? usage['prompt_tokens_details'] : null;
+    final calls = message is Map ? message['tool_calls'] : null;
+    final tools = calls is List
+        ? calls
+            .map((c) => c is Map && c['function'] is Map
+                ? c['function']['name']
+                : '?')
+            .join(',')
+        : '';
+    _log.i('[AiLatency] chat round=$round ms=$ms'
+        '${tools.isEmpty ? '' : ' tools=$tools'}'
+        ' in=${usage is Map ? usage['prompt_tokens'] : '?'}'
+        ' cached=${details is Map ? details['cached_tokens'] : '?'}'
+        ' out=${usage is Map ? usage['completion_tokens'] : '?'}');
   }
 
   /// Russian if the message (or, when it gives no hint, the app) is Russian.
@@ -440,11 +461,17 @@ Act by the current AI mode and AI action PIN confirmation (both given below).
     String input, [
     String languageCode = 'ru',
     bool allowActionTools = true,
+    // The user's own words when [input] has market context in front of it:
+    // the reply language and the chat history come from them.
+    String? userText,
+    // A voice turn: the answer is listened to, not read (shorter output).
+    bool voiceTurn = false,
   ]) async {
     await init();
+    final userWords = userText ?? input;
 
     if (_apiKey == null) {
-      final isRu = _isRu(input, languageCode);
+      final isRu = _isRu(userWords, languageCode);
       // Settings has a switch for the AI but no key field: only the switch
       // is something the user can change.
       if (!SettingsService.instance.settings.isNeuralOperatorEnabled) {
@@ -554,7 +581,11 @@ ${allowActionTools ? '' : '''
 This is a conversation-only turn. The user has not authorized an app action.
 Answer or explain naturally. Do not propose, simulate, or claim that you opened,
 changed, bought, sold, sent, swapped, scanned, revoked, or executed anything.
-'''}
+'''}${voiceTurn ? '''
+This is a voice turn: the user listens to speechText and does not read.
+Put the whole answer in speechText and copy the same text into
+displayMessage; never write a longer displayMessage.
+''' : ''}
 ━━━ AI MODE & POLICY ━━━
 Current AI mode: ${_aiModeLabel(aiSettings.mode)}.
 AI action PIN confirmation: ${aiSettings.pinRequiredForAi ? 'ON' : 'OFF'}.
@@ -846,7 +877,7 @@ $personalContext
     String? pendingGuardianMode;
     var usedUntrustedTool = false;
 
-    final isRuTurn = _isRu(input, languageCode);
+    final isRuTurn = _isRu(userWords, languageCode);
 
     try {
       const maxLoops = 3;
@@ -858,6 +889,7 @@ $personalContext
         // because it conflicts with 'tools'. With tools active, the model
         // returns tool_calls OR a final message. We enforce JSON via the
         // system prompt.
+        final roundStarted = DateTime.now();
         final response = await _postChat(
           (fallback) => buildChatRequestBody(
             messages: currentMessages,
@@ -880,6 +912,7 @@ $personalContext
         final choice = body['choices'][0];
         final message = choice['message'];
         final finishReason = choice['finish_reason']?.toString() ?? '';
+        _logRoundLatency(i + 1, roundStarted, body, message);
         currentMessages.add(message);
 
         // ── Truncation guard ────────────────────────────────────────────
@@ -992,8 +1025,9 @@ $personalContext
             continue;
           }
 
-          // Persistence: Update memory (original user input, not tool-hinted)
-          _appendHistory(input, text);
+          // Persistence: Update memory (the user's words, without the
+          // market context or the tool hint).
+          _appendHistory(userWords, text);
 
           // Override if phantom modal was pending
           if (pendingGuardianMode != null) {
@@ -1121,6 +1155,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
       {'role': 'user', 'content': input},
     ];
 
+    final started = DateTime.now();
     try {
       final response = await _postChat(
         (fallback) => buildChatRequestBody(
@@ -1131,6 +1166,8 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         ),
         _tradeIntentTimeout,
       );
+      _log.i('[AiLatency] tradeIntent ms='
+          '${DateTime.now().difference(started).inMilliseconds}');
 
       if (response.statusCode != 200) {
         _log.w('solveTradeIntent failed with status: ${response.statusCode}');

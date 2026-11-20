@@ -70,12 +70,26 @@ class ExchangeAccountStore {
       _keyRejections[_canonicalId(exchangeId)];
   final Map<String, String> _testOverrides = {};
 
+  /// [isConnected] answers already read from secure storage.
+  final Map<String, bool> _connectedCache = {};
+
+  /// Bumped before and after every change of the stored keys: an answer
+  /// read while keys were being written or deleted is not remembered.
+  int _keysVersion = 0;
+
+  void _forgetConnected(String canonical) {
+    _keysVersion++;
+    _connectedCache.remove(canonical);
+  }
+
   void setTestOverride(String key, String value) {
     _testOverrides[key] = value;
   }
 
   void clearTestOverrides() {
     _testOverrides.clear();
+    _keysVersion++;
+    _connectedCache.clear();
   }
 
   double? getCachedUsdtBalance(String exchangeId) {
@@ -123,6 +137,7 @@ class ExchangeAccountStore {
               await _storage.write(key: newSecret, value: secretVal);
             }
             _log.i('[CEX_STORE] migrate $oldId -> $canonical');
+            _forgetConnected(canonical);
           }
           
           // Delete old keys to clean up
@@ -142,11 +157,18 @@ class ExchangeAccountStore {
     if (_testOverrides.containsKey(keyName)) {
       return _testOverrides[keyName]!.isNotEmpty;
     }
+    // Each secure-storage read costs ~0.2 s on Android, and the assistant
+    // asks this on every question; only saveCredentials/disconnect (and the
+    // key migration) change the answer, and they forget it.
+    final known = _connectedCache[canonical];
+    if (known != null) return known;
+    final version = _keysVersion;
     try {
       final key = await _storage.read(key: _keyFor(canonical, 'api_key'));
       final secret = await _storage.read(key: _keyFor(canonical, 'api_secret'));
       final found = key != null && key.isNotEmpty && secret != null && secret.isNotEmpty;
       _log.i('[CEX_STORE] read $canonical found=$found');
+      if (version == _keysVersion) _connectedCache[canonical] = found;
       return found;
     } catch (e) {
       _log.e('[CEX_STORE] Error checking isConnected for $canonical: $e');
@@ -233,6 +255,7 @@ class ExchangeAccountStore {
   }) async {
     final canonical = _canonicalId(exchangeId);
     _log.i('[CEX_STORE] save $canonical');
+    _forgetConnected(canonical);
     try {
       await _storage.write(key: _keyFor(canonical, 'api_key'), value: apiKey);
       await _storage.write(key: _keyFor(canonical, 'api_secret'), value: secret);
@@ -245,6 +268,8 @@ class ExchangeAccountStore {
       await ApiKeyExpiryService.instance.markStarted(canonical);
     } catch (e) {
       _log.e('[CEX_STORE] Error saving credentials for $canonical: $e');
+    } finally {
+      _forgetConnected(canonical);
     }
   }
 
@@ -252,6 +277,7 @@ class ExchangeAccountStore {
   Future<void> disconnect(String exchangeId) async {
     final canonical = _canonicalId(exchangeId);
     _log.i('[CEX_STORE] disconnect only user action: $canonical');
+    _forgetConnected(canonical);
     try {
       await _storage.delete(key: _keyFor(canonical, 'api_key'));
       await _storage.delete(key: _keyFor(canonical, 'api_secret'));
@@ -260,6 +286,8 @@ class ExchangeAccountStore {
       await ApiKeyExpiryService.instance.forget(canonical);
     } catch (e) {
       _log.e('[CEX_STORE] Error disconnecting $canonical: $e');
+    } finally {
+      _forgetConnected(canonical);
     }
   }
 

@@ -1041,7 +1041,7 @@ void main() {
         final a = await cannedAnswers();
         expect(a[0], contains('я сама заполняю'));
         expect(a[0], contains('Сама, без вашей просьбы'));
-        expect(a[1], contains('Открыла EPK'));
+        expect(a[1], contains('Открыла управление EPK'));
         expect(a[2], 'Закрыла.');
         expect(a[3], contains('Не смогла разобрать'));
       });
@@ -1052,7 +1052,7 @@ void main() {
         final a = await cannedAnswers();
         expect(a[0], contains('я сам заполняю'));
         expect(a[0], contains('Сам, без вашей просьбы'));
-        expect(a[1], contains('Открыл EPK'));
+        expect(a[1], contains('Открыл управление EPK'));
         expect(a[2], 'Закрыл.');
         expect(a[3], contains('Не смог разобрать'));
       });
