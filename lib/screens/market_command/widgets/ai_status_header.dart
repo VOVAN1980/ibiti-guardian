@@ -438,7 +438,7 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'ЛИМИТ ДНЯ',
+                            LocalizationService.instance.t('mktDailyLimit', {'default': 'DAILY LIMIT'}),
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
@@ -513,7 +513,7 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            '$todayTrades сделок',
+                            LocalizationService.instance.t('mktTradesCount', {'n': todayTrades, 'default': '$todayTrades trades'}),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -540,7 +540,7 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'В РАБОТЕ',
+                          LocalizationService.instance.t('mktInWork', {'default': 'IN WORK'}),
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
@@ -564,7 +564,7 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            '$inWorkPositions позиций',
+                            LocalizationService.instance.t('mktPositionsCount', {'n': inWorkPositions, 'default': '$inWorkPositions positions'}),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -623,7 +623,9 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
               _actionButton(
                 context,
                 icon: Icons.chat_bubble_outline_rounded,
-                label: _isChatOpen ? 'Скрыть' : 'Чат',
+                label: _isChatOpen
+                    ? LocalizationService.instance.t('mktHide', {'default': 'Hide'})
+                    : LocalizationService.instance.t('mktChat', {'default': 'Chat'}),
                 color: _isChatOpen ? Colors.white54 : GuardianColors.accent,
                 onTap: _toggleChat,
               ),
@@ -633,7 +635,9 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                 icon: isJarvisEnabled
                     ? Icons.stop_rounded
                     : Icons.play_arrow_rounded,
-                label: isJarvisEnabled ? 'Стоп' : 'Пуск',
+                label: isJarvisEnabled
+                    ? LocalizationService.instance.t('mktStop', {'default': 'Stop'})
+                    : LocalizationService.instance.t('mktStart', {'default': 'Start'}),
                 color: isJarvisEnabled ? Colors.redAccent : Colors.greenAccent,
                 onTap: _toggleJarvis,
               ),

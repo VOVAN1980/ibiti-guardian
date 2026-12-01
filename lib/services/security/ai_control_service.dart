@@ -1,3 +1,4 @@
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -80,7 +81,10 @@ class AiControlSettings {
 
   /// Human-readable funding source label for the Market card.
   String get fundingSourceLabel {
-    if (activeSources.isEmpty) return 'из политики';
+    if (activeSources.isEmpty) {
+      return LocalizationService.instance
+          .t('fundingFromPolicy', {'default': 'from policy'});
+    }
     return activeSources.map((s) {
       if (s == 'gateio') return 'GATE.IO';
       return s.toUpperCase();

@@ -355,7 +355,7 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
             // ── BLOCK 2B: Funding Source ─────────────────────────────────────
             KeyedSubtree(
               key: _fundingKey,
-              child: _sectionHeader('Источник средств'),
+              child: _sectionHeader(t.t('policyFundingSource', {'default': 'Funding source'})),
             ),
             const FundingSourceSelector(),
             const SizedBox(height: 20),

@@ -127,8 +127,7 @@ class _SettingsBody extends StatelessWidget {
         _NavTile(
           icon: Icons.lock_outline,
           title: t.t('settingsSecurity'),
-          subtitle:
-              'Управление доступом к Vault', // Fallback string, we'll localize later
+          subtitle: t.t('settingsSecuritySub', {'default': 'Vault access control'}),
           destination: const _SecurityVaultScreen(),
         ),
         _NavTile(

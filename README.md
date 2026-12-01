@@ -39,10 +39,18 @@ Push-to-talk trade execution and market intelligence powered by a customized spe
 - **Conversational Feedback**: Concise voice confirmations (e.g., *«Ордер исполнен, удачных торгов.»*) designed to keep speech short, clean, and professional.
 
 ### 2. AI Autonomy & Control Modes
-Define how much execution authority the AI has:
-- **Manual**: Direct manual control. The AI is fully blocked from executing any trade or transaction.
-- **Guarded**: Standard operating mode. The AI analyzes market data and requests your explicit authorization (via biometrics/PIN) before signing any transaction.
-- **Full Autonomy** *(experimental)*: The AI may place exchange market orders on its own within the daily trading budget and the AI mandate (allowed actions, assets, venues and position cap). Selling the whole balance or a share of it always asks for confirmation. On-chain sends and swaps from the chat skip the confirmation dialog but still require your PIN. Switching to this mode requires a PIN.
+The owner chooses how much the AI may do (Security → AI Center). Raising the mode needs the PIN.
+
+| Mode | What the AI does |
+| --- | --- |
+| **Advisor** | Only explains and advises. It opens, prepares and sends nothing. |
+| **Manual** | Prepares the action (fills the window or the order). The owner checks it and confirms with the PIN. |
+| **Autonomous** | Carries out what the owner asks within the daily limit, the AI mandate (assets, networks, venues, position cap) and EPK protection. With «Confirm AI actions with PIN» on (the default), every action still shows a confirmation card and asks for the PIN. |
+
+In every mode:
+- over a limit, the action is refused, and the AI says which limit and where the owner can raise it;
+- outside the mandate, or during an emergency pause, the action is refused too;
+- the AI cannot change limits or rules.
 
 ### 3. Heuristic Policy Engine & SandboxGuard
 A double-layered shield validating every transaction *before* it leaves your device:
