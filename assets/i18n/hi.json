@@ -261,7 +261,7 @@
   "panicSafeMsg": "आपका वॉलेट सुरक्षित है।",
   "panicBack": "वापस जाएँ",
   "panicConfirmRevoke": "आपातकालीन रद्दीकरण की पुष्टि",
-  "panicRevokeWarning": "संपत्तियों की रक्षा के लिए {count} जोखिमों को हटाया जा रहा है।",
+  "panicRevokeWarning": "संपत्तियों की रक्षा के लिए {count} जोखिम भरी अनुमतियाँ रद्द की जा रही हैं।",
   "panicCancel": "रद्द करें",
   "panicRevokeAll": "सभी रद्द करें",
   "panicStatusInitializing": "आरंभ हो रहा है...",

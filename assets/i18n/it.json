@@ -998,7 +998,7 @@
   "sheetDelegateToAi": "Delega all'IA",
   "sheetSearchToken": "Cerca {asset} nel campo token.",
   "sheetOpeningPreview": "Apertura dell'anteprima dell'operazione per {asset}…",
-  "sheetQueuedOk": "✓{asset} aggiunto alla coda di esecuzione",
+  "sheetQueuedOk": "✓ {asset} aggiunto alla coda di esecuzione",
   "sheetNoPosition": "Al momento non possiedi {asset}. Questa sarebbe una nuova posizione.",
   "signalsNoData": "Nessun dato di mercato disponibile. Tirare per rinfrescare.",
   "canActManualLine": "L'IA è in modalità «Consulente» (solo consigli).",

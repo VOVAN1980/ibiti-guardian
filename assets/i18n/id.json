@@ -998,7 +998,7 @@
   "sheetDelegateToAi": "Delegasikan ke AI",
   "sheetSearchToken": "Cari {asset} di bidang token.",
   "sheetOpeningPreview": "Membuka pratinjau perdagangan untuk {asset}…",
-  "sheetQueuedOk": "✓{asset} ditambahkan ke antrian eksekusi",
+  "sheetQueuedOk": "✓ {asset} ditambahkan ke antrian eksekusi",
   "sheetNoPosition": "Saat ini Anda tidak memegang {asset}. Ini akan menjadi posisi baru.",
   "signalsNoData": "Tidak ada data pasar yang tersedia. Tarik untuk menyegarkan.",
   "canActManualLine": "AI dalam mode “Penasihat” (hanya saran).",

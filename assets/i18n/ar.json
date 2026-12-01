@@ -261,7 +261,7 @@
   "panicSafeMsg": "محفظتك آمنة.",
   "panicBack": "العودة للرئيسية",
   "panicConfirmRevoke": "تأكيد إلغاء الطوارئ",
-  "panicRevokeWarning": "جارٍ إلغاء {count} من الأذونات الخطيرة.",
+  "panicRevokeWarning": "جارٍ إلغاء {count} من الأذونات الخطيرة لحماية أصولك.",
   "panicCancel": "إلغاء",
   "panicRevokeAll": "إلغاء الكل",
   "panicStatusInitializing": "جارٍ التهيئة...",

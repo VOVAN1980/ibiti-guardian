@@ -998,7 +998,7 @@
   "sheetDelegateToAi": "Deleguj do AI",
   "sheetSearchToken": "Wyszukaj {asset} w polu tokenu.",
   "sheetOpeningPreview": "Otwarcie podglądu transakcji dla {asset}…",
-  "sheetQueuedOk": "✓{asset} dodany do kolejki wykonania",
+  "sheetQueuedOk": "✓ {asset} dodany do kolejki wykonania",
   "sheetNoPosition": "Obecnie nie posiadasz {asset}. Byłaby to nowa pozycja.",
   "signalsNoData": "Brak danych rynkowych. Pociągnij, aby odświeżyć.",
   "canActManualLine": "AI jest w trybie «Doradca» (tylko porady).",
