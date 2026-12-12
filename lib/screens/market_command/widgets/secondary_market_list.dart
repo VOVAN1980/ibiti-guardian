@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_account_store.dart';
-import 'package:ibiti_guardian/services/exchanges/exchange_order_service.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/exchange_source_gate.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/cex_spot_trade_modal.dart';
 import 'package:ibiti_guardian/screens/market_command/market_token_detail_screen.dart';
@@ -420,7 +419,6 @@ class _MarketRow extends StatelessWidget {
       // be a key dialog here, then "switched off in Policy", then back here.
       if (await ensureExchangeReady(context, src) && context.mounted) {
 
-        String quoteAsset = 'USDT';
         if (src == 'okx') {
           final base = asset.symbol.replaceAll('USDT', '').replaceAll('USDC', '').replaceAll('EUR', '').replaceAll('-', '').replaceAll('/', '').toUpperCase();
           final region = await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
@@ -434,7 +432,6 @@ class _MarketRow extends StatelessWidget {
             }
             return;
           }
-          quoteAsset = bestPair.split('-')[1];
         }
 
         if (context.mounted) {

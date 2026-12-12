@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ibiti_guardian/models/app_settings.dart';
 import 'package:ibiti_guardian/models/notification_settings.dart';
 import 'package:ibiti_guardian/models/sound_settings.dart';
-import 'package:ibiti_guardian/models/jarvis_personality.dart';
+import 'package:ibiti_guardian/models/ai_personality.dart';
 
 class SettingsService extends ChangeNotifier {
   static final SettingsService instance = SettingsService._internal();
@@ -101,8 +101,8 @@ class SettingsService extends ChangeNotifier {
     await save();
   }
 
-  Future<void> updateJarvisPersonality(JarvisPersonality personality) async {
-    _settings = _settings.copyWith(jarvisPersonality: personality);
+  Future<void> updateAiPersonality(AiPersonality personality) async {
+    _settings = _settings.copyWith(aiPersonality: personality);
     await save();
   }
 }

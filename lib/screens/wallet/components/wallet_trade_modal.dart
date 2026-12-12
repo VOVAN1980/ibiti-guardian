@@ -711,7 +711,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${PrivyChainRegistry.getChain(_swapChainKey).displayName ?? _swapChainKey.toUpperCase()} Wallet',
+                              '${PrivyChainRegistry.getChain(_swapChainKey).displayName} Wallet',
                               style: GuardianTextStyles.caption.copyWith(
                                 color: GuardianColors.textSecondary,
                                 fontWeight: FontWeight.bold,

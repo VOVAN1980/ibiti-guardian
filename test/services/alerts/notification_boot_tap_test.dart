@@ -10,7 +10,6 @@
 //
 // Run: flutter test test/services/alerts/notification_boot_tap_test.dart
 
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';

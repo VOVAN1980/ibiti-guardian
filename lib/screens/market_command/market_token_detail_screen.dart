@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_account_store.dart';
-import 'package:ibiti_guardian/services/exchanges/exchange_order_service.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/exchange_source_gate.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/cex_spot_trade_modal.dart';
 import 'package:ibiti_guardian/services/market/market_data_service.dart';
@@ -1075,7 +1074,6 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
       // coming back with both in place continues to the trade. It used to
       // be a key dialog here, then "switched off in Policy", then back here.
       if (await ensureExchangeReady(context, src) && mounted) {
-        String quoteAsset = 'USDT';
         if (src == 'okx') {
           final base = asset.symbol
               .replaceAll('USDT', '')
@@ -1098,7 +1096,6 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
             }
             return;
           }
-          quoteAsset = bestPair.split('-')[1];
         }
 
         if (mounted) {

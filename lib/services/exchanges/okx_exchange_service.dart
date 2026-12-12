@@ -569,7 +569,6 @@ class OkxExchangeService implements ExchangeService {
 
   // ── Dedicated pair subscription (for TokenDetail) ─────────────────────────
 
-  @override
   PairSubscription subscribePair(String pair) {
     _log.i('Dedicated stream: $pair');
 

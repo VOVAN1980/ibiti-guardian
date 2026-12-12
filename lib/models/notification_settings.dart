@@ -1,8 +1,7 @@
 /// Which notifications the app shows.
 ///
 /// Only the revoke result has a switch: it is the one security event Guardian
-/// sends. Settings saved by older builds (DrainShield's threat, monitoring and
-/// subscription alerts) are ignored when loaded.
+/// sends. Other switches saved by older builds are ignored when loaded.
 class NotificationSettings {
   final bool revokeResultAlerts;
 

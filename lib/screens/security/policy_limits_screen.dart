@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 import 'package:ibiti_guardian/theme/guardian_text_styles.dart';
 import 'package:ibiti_guardian/services/policy/policy_profile_store.dart';
-import 'package:ibiti_guardian/services/exchanges/exchange_account_store.dart';
 import 'package:ibiti_guardian/models/policy_profile.dart';
 import 'package:ibiti_guardian/models/autonomy_mandate.dart';
 import 'package:ibiti_guardian/screens/security/audit_history_screen.dart';
@@ -11,7 +10,6 @@ import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/screens/vault/vault_unlock_screen.dart';
 import 'package:ibiti_guardian/screens/security/widgets/funding_source_selector.dart';
-import 'package:ibiti_guardian/services/adapters/vault_portfolio_listener.dart';
 // TODO(localization): ✅ DONE — all strings localized via LocalizationProvider.of(context).t() / LocalizationService.instance.t()
 
 // ─────────────────────────────────────────────────────────────────────────────

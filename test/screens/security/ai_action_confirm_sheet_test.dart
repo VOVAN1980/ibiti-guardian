@@ -151,8 +151,8 @@ void main() {
 
       // No PIN / biometrics set up: requireAuth asks to set one up; closing
       // that dialog means the PIN was not confirmed — nothing runs.
-      expect(find.text('swapCancel'), findsOneWidget);
-      await tester.tap(find.text('swapCancel'));
+      expect(find.text('Cancel'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       final d = await pending;
       expect(d.mayExecute, isFalse);

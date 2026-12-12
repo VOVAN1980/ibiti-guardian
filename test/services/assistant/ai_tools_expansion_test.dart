@@ -8,11 +8,8 @@
 // Run: flutter test test/services/assistant/ai_tools_expansion_test.dart
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ibiti_guardian/services/assistant/ui_command_bus.dart';
 import 'package:ibiti_guardian/services/execution/tx_registry.dart';
 import 'package:ibiti_guardian/services/audit_log_service.dart';
-import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
-import 'package:ibiti_guardian/services/wallet/market_watchlist_service.dart';
 import 'package:ibiti_guardian/models/tx_status.dart';
 import 'package:ibiti_guardian/models/audit_log_entry.dart';
 import 'package:ibiti_guardian/models/intent_data.dart';

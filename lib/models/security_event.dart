@@ -5,7 +5,6 @@ enum SecurityEventType {
   suspiciousContract,
   panicTriggered,
   revokeCompleted,
-  subscriptionExpiring,
   monitoringCheckFailed,
   walletConnected,
   manualScanCompleted,

@@ -37,8 +37,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // No PIN set up: requireAuth asks to set one up and refuses.
-    expect(find.text('securityRequiredTitle'), findsOneWidget);
-    await tester.tap(find.text('swapCancel'));
+    expect(find.text('Security Required'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(EPKPolicyManager.instance.state.isActive, isTrue);
   });
@@ -47,7 +47,7 @@ void main() {
     await openPauseTile(tester);
     await tester.tap(find.text('policyEditCancel'));
     await tester.pumpAndSettle();
-    expect(find.text('securityRequiredTitle'), findsNothing);
+    expect(find.text('Security Required'), findsNothing);
     expect(EPKPolicyManager.instance.state.isActive, isTrue);
   });
 }

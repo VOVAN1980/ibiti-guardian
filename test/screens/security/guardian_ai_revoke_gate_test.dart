@@ -276,10 +276,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       // What VaultUnlockScreen.requireAuth shows when nothing is set up.
       expect(
-          find.text(LocalizationService.instance.t('securityRequiredTitle')),
+          find.text(LocalizationService.instance.t('securityRequiredTitle', {'default': 'Security Required'})),
           findsOneWidget);
       await tester
-          .tap(find.text(LocalizationService.instance.t('swapCancel')));
+          .tap(find.text(LocalizationService.instance.t('swapCancel', {'default': 'Cancel'})));
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(revokeStarted(), isFalse);

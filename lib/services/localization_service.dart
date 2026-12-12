@@ -13,6 +13,9 @@ class LocalizationService {
   /// Map to store localized strings. Defaults to empty but populated via load().
   final Map<String, String> _localizedStrings = {};
 
+  /// Keys already reported as missing (see [t]).
+  final Set<String> _missingLogged = {};
+
   /// Loads the JSON file for the given locale.
   /// First loads 'en' as a baseline to ensure all keys have a value.
   Future<void> load(Locale locale) async {
@@ -54,6 +57,11 @@ class LocalizationService {
       if (args != null && args.containsKey('default')) {
         found = args['default'].toString();
       } else {
+        // A screen asked for a text that no language file has: it shows the
+        // key name. Logged once per key so it can be found and fixed.
+        if (_localizedStrings.isNotEmpty && _missingLogged.add(key)) {
+          const GuardianLogger('Localization').w('Missing text: $key');
+        }
         return key; // last resort: show the key name
       }
     }

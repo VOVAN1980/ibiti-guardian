@@ -40,7 +40,6 @@ class MexcExchangeService implements ExchangeService {
   bool _wsBlocked = false;
   bool _loggedFirstBinary = false;
   bool _loggedFirstTickers = false;
-  int _totalPairs = 0;
   int _reconnectAttempts = 0;
 
   final _tickerController = StreamController<List<LiveTicker>>.broadcast();
@@ -584,7 +583,6 @@ class MexcExchangeService implements ExchangeService {
         }
       }
 
-      _totalPairs = _tickers.length;
 
       if (updatedList.isNotEmpty) {
         _tickerController.add(updatedList);
@@ -664,7 +662,6 @@ class MexcExchangeService implements ExchangeService {
         changed = true;
       }
 
-      _totalPairs = _tickers.length;
 
       if (changed) {
         _tickerController.add(currentTickers);
@@ -727,7 +724,6 @@ class MexcExchangeService implements ExchangeService {
         }
       }
       _knownSymbols = newSymbolsThisPoll;
-      _totalPairs = newSymbolsThisPoll.length;
 
       // 2. Get opening prices for recent symbols to calculate growth.
       // Do max 20 to not hit rate limits.

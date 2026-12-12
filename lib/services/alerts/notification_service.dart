@@ -49,22 +49,6 @@ class NotificationService {
       onDidReceiveNotificationResponse: _onTap,
     );
 
-    // Remove the channels of older builds: DrainShield's alarm, siren,
-    // subscription and update channels, and the channels made before the
-    // single/double vibration settings (Android fixes a channel's sound and
-    // vibration when it is created).
-    final android = _notifications.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (android != null) {
-      for (final old in _retiredChannels) {
-        try {
-          await android.deleteNotificationChannel(channelId: old);
-        } catch (e) {
-          // Channel may not exist — expected.
-          _log.d('Channel delete $old: $e');
-        }
-      }
-    }
     await syncChannelsWithSettings();
 
     // Request notification permission (required on Android 13+ / SDK 33).
@@ -260,36 +244,6 @@ class NotificationService {
       ),
     );
   }
-
-  /// Channels created by older builds, removed at start-up.
-  static const List<String> _retiredChannels = [
-    'price_alerts_standard',
-    'price_alerts_cyber',
-    'price_alerts_minimal',
-    'price_alerts_default',
-    'app_updates',
-    'critical_v2_alarm_1',
-    'critical_v2_alarm_premium',
-    'critical_v2_siren',
-    'critical_v2_lion_roar',
-    'warning_v2_standard',
-    'warning_v2_cyber',
-    'warning_v2_minimal',
-    'app_updates_v2',
-    'app_updates_v2_novib',
-    'critical_v3',
-    'critical_v3_novib',
-    'general_info',
-    'subscription_alerts',
-    'price_alerts_v3',
-    'price_alerts_v3_novib',
-    'warning_v3',
-    'warning_v3_novib',
-    'api_key_reminders',
-    'wallet_topup_coins_1',
-    'wallet_topup_coins_2',
-    'wallet_topup_coins_3',
-  ];
 
   /// One short vibration: ordinary notifications (prices, reminders,
   /// revoke results).

@@ -6,7 +6,7 @@ import 'package:ibiti_guardian/models/security_event.dart';
 /// Turns security events into notifications.
 ///
 /// Guardian sends one kind: the result of a permission revoke (Safe Scan and
-/// Panic). DrainShield's threat, monitoring and subscription alerts are gone.
+/// Panic).
 class AlertService {
   static final AlertService instance = AlertService._();
   AlertService._();

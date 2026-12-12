@@ -41,9 +41,6 @@ class RiskEngine {
       threatReasonKey: threat?.reasonKey,
       threatWeight: threat?.baseRiskWeight ?? 0,
       touchesValuableToken: _isValuableToken(a.chainId, a.token),
-      // Came from DrainShield's background monitoring, which Guardian
-      // does not have.
-      spenderRepeatedAcrossWallet: false,
       // The following signals are currently defaults as the data isn't available yet
       isProxyContract: a.isProxyContract,
       isUpgradeable: a.isUpgradeable,
@@ -238,16 +235,6 @@ class RiskEngine {
           code: 'no_prev_interactions',
           messageKey: 'riskReasonNoPrevInteractions',
           weight: 8,
-        ),
-      );
-    }
-    if (signals.spenderRepeatedAcrossWallet) {
-      score += 6;
-      reasons.add(
-        const RiskReason(
-          code: 'repeated_spender',
-          messageKey: 'riskReasonRepeatedSpender',
-          weight: 6,
         ),
       );
     }

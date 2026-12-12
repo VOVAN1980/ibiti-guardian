@@ -7,7 +7,7 @@ import 'package:ibiti_guardian/services/voice/realtime_speech.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/assistant/api_key_provider.dart';
-import 'package:ibiti_guardian/models/jarvis_personality.dart';
+import 'package:ibiti_guardian/models/ai_personality.dart';
 import 'package:ibiti_guardian/services/assistant/voice_greeting_service.dart';
 import 'package:ibiti_guardian/services/voice/ai_voice.dart';
 
@@ -120,21 +120,21 @@ class TtsService {
   /// The realtime voice connection of the current [speak]/[speakStream].
   RealtimeSpeechSession? _session;
 
-  JarvisPersonality get _activePersonality {
+  AiPersonality get _activePersonality {
     try {
       final mode = VoiceGreetingService.instance.currentPersonaMode;
       switch (mode) {
         case VoicePersonaMode.companion:
-          return SettingsService.instance.settings.jarvisPersonality;
+          return SettingsService.instance.settings.aiPersonality;
         case VoicePersonaMode.analyst:
-          return JarvisPersonality.analyst;
+          return AiPersonality.analyst;
         case VoicePersonaMode.operator:
-          return JarvisPersonality.silent;
+          return AiPersonality.silent;
         case VoicePersonaMode.alert:
-          return JarvisPersonality.jarvis;
+          return AiPersonality.smart;
       }
     } catch (_) {
-      return SettingsService.instance.settings.jarvisPersonality;
+      return SettingsService.instance.settings.aiPersonality;
     }
   }
 

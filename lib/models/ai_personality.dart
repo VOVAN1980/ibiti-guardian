@@ -1,16 +1,17 @@
-/// JARVIS personality profiles — selectable in Settings.
+/// Guardian AI personality profiles — selectable in Settings.
 ///
 /// Each personality defines:
 /// - A system-prompt injection that shapes how the chat model talks
 /// - Style descriptors for the UI (the description is also the "character"
 ///   line of the TTS voice instructions, see TtsService)
 ///
-/// The enum names are stored in settings; never rename them. The labels the
-/// user sees are nameRu() / nameEn().
-enum JarvisPersonality {
+/// The enum names are stored in settings (see AppSettings, which also reads
+/// the name saved by older builds). The labels the user sees are nameRu() /
+/// nameEn().
+enum AiPersonality {
   /// «Умный» (Smart): clear, correct explanations, a bit of character,
   /// never invents.
-  jarvis,
+  smart,
 
   /// «Аналитик» (Analyst): facts, numbers, structure, no small talk.
   analyst,
@@ -22,47 +23,47 @@ enum JarvisPersonality {
   silent,
 }
 
-extension JarvisPersonalityX on JarvisPersonality {
+extension AiPersonalityX on AiPersonality {
   // The TTS voice is not part of the personality: it is the one chosen in
   // Settings (AiVoice, male cedar or female marin).
 
   // ── Display names (RU / EN) ───────────────────────────────────────────────
 
   String nameRu() => switch (this) {
-        JarvisPersonality.jarvis => 'Умный',
-        JarvisPersonality.analyst => 'Аналитик',
-        JarvisPersonality.bro => 'Дружелюбный',
-        JarvisPersonality.silent => 'Тихий',
+        AiPersonality.smart => 'Умный',
+        AiPersonality.analyst => 'Аналитик',
+        AiPersonality.bro => 'Дружелюбный',
+        AiPersonality.silent => 'Тихий',
       };
 
   String nameEn() => switch (this) {
-        JarvisPersonality.jarvis => 'Smart',
-        JarvisPersonality.analyst => 'Analyst',
-        JarvisPersonality.bro => 'Friendly',
-        JarvisPersonality.silent => 'Silent',
+        AiPersonality.smart => 'Smart',
+        AiPersonality.analyst => 'Analyst',
+        AiPersonality.bro => 'Friendly',
+        AiPersonality.silent => 'Silent',
       };
 
   // Shown under the name in Settings (two short lines at most) and used as
   // the "character" of the TTS voice, so they describe how it sounds too.
   String descriptionRu() => switch (this) {
-        JarvisPersonality.jarvis => 'Объясняет ясно и точно, без выдумок',
-        JarvisPersonality.analyst => 'Факты, цифры, структура, без болтовни',
-        JarvisPersonality.bro => 'Тепло и простыми словами',
-        JarvisPersonality.silent => 'Коротко и спокойно, минимум слов',
+        AiPersonality.smart => 'Объясняет ясно и точно, без выдумок',
+        AiPersonality.analyst => 'Факты, цифры, структура, без болтовни',
+        AiPersonality.bro => 'Тепло и простыми словами',
+        AiPersonality.silent => 'Коротко и спокойно, минимум слов',
       };
 
   String descriptionEn() => switch (this) {
-        JarvisPersonality.jarvis => 'Clear, accurate answers, never guesses',
-        JarvisPersonality.analyst => 'Facts, numbers, structure, no small talk',
-        JarvisPersonality.bro => 'Warm and kind, in simple words',
-        JarvisPersonality.silent => 'Short and calm, as few words as possible',
+        AiPersonality.smart => 'Clear, accurate answers, never guesses',
+        AiPersonality.analyst => 'Facts, numbers, structure, no small talk',
+        AiPersonality.bro => 'Warm and kind, in simple words',
+        AiPersonality.silent => 'Short and calm, as few words as possible',
       };
 
   String get emoji => switch (this) {
-        JarvisPersonality.jarvis => '🤖',
-        JarvisPersonality.analyst => '📊',
-        JarvisPersonality.bro => '😊',
-        JarvisPersonality.silent => '🔇',
+        AiPersonality.smart => '🤖',
+        AiPersonality.analyst => '📊',
+        AiPersonality.bro => '😊',
+        AiPersonality.silent => '🔇',
       };
 
   // ── System Prompt Injection ───────────────────────────────────────────────
@@ -70,10 +71,10 @@ extension JarvisPersonalityX on JarvisPersonality {
   // after the APP GUIDE and the live context.
 
   String get systemPromptInjection => switch (this) {
-        JarvisPersonality.jarvis => _jarvisPrompt,
-        JarvisPersonality.analyst => _analystPrompt,
-        JarvisPersonality.bro => _broPrompt,
-        JarvisPersonality.silent => _silentPrompt,
+        AiPersonality.smart => _smartPrompt,
+        AiPersonality.analyst => _analystPrompt,
+        AiPersonality.bro => _broPrompt,
+        AiPersonality.silent => _silentPrompt,
       };
 }
 
@@ -99,7 +100,7 @@ RULES FOR EVERY PERSONALITY:
 - Respond in the SAME language as the user's input.
 ''';
 
-const _jarvisPrompt = '''
+const _smartPrompt = '''
 YOUR PERSONALITY: Smart («Умный») — a sharp, reliable assistant.
 - Being right comes first: answer exactly what was asked, correctly, in
   clear everyday words.

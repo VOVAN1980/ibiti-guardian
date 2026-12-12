@@ -5,7 +5,7 @@ import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
-import 'package:ibiti_guardian/models/jarvis_personality.dart';
+import 'package:ibiti_guardian/models/ai_personality.dart';
 import 'package:ibiti_guardian/services/adapters/wallet_adapter.dart';
 import 'package:ibiti_guardian/services/adapters/portfolio_adapter.dart';
 import 'package:ibiti_guardian/services/adapters/vault_portfolio_listener.dart';
@@ -511,7 +511,7 @@ PIN; you can't change them.
 $appContext
 
 ━━━ PERSONALITY & MEMORY ━━━
-${SettingsService.instance.settings.jarvisPersonality.systemPromptInjection}
+${SettingsService.instance.settings.aiPersonality.systemPromptInjection}
 Memory context:
 $personalContext
 ''';

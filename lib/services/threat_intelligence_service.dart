@@ -27,10 +27,9 @@ class ThreatRecord {
 /// List of known malicious addresses checked by ThreatFeedBlocklistValidator,
 /// the dApp wallet and the approval scan (RiskEngine).
 ///
-/// The list is empty: Guardian has no threat feed. The remote feed inherited
-/// from DrainShield never existed (the URL returned 404) and the fallback held
-/// only three fake test addresses, so both were removed. [lookup] finds
-/// nothing, and every caller treats the address as not flagged.
+/// The list is empty for now: Guardian has no threat feed yet. [lookup] finds
+/// nothing, and every caller treats the address as not flagged. A real feed
+/// of known scam addresses plugs in here.
 class ThreatIntelligenceService {
   static final ThreatIntelligenceService instance =
       ThreatIntelligenceService._internal();

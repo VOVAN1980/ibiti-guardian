@@ -36,7 +36,7 @@ class VaultUnlockScreen extends StatefulWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    loc.t('securityRequiredTitle') ?? 'Security Required',
+                    loc.t('securityRequiredTitle', {'default': 'Security Required'}),
                     style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
@@ -46,15 +46,17 @@ class VaultUnlockScreen extends StatefulWidget {
               ],
             ),
             content: Text(
-              loc.t('securityRequiredBody') ??
-                  'Для отправки средств настройте PIN-код или биометрию в настройках безопасности приложения.',
+              loc.t('securityRequiredBody', {
+                'default':
+                    'Set up a PIN or biometrics in the app security settings to send funds.'
+              }),
               style: const TextStyle(color: Colors.white70, fontSize: 14),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
                 child: Text(
-                  loc.t('swapCancel') ?? 'Cancel',
+                  loc.t('swapCancel', {'default': 'Cancel'}),
                   style: const TextStyle(color: GuardianColors.textSecondary),
                 ),
               ),
@@ -71,7 +73,7 @@ class VaultUnlockScreen extends StatefulWidget {
                   );
                 },
                 child: Text(
-                  loc.t('configureProtection') ?? 'Настроить защиту',
+                  loc.t('configureProtection', {'default': 'Set up protection'}),
                   style: const TextStyle(
                       color: Colors.white, fontWeight: FontWeight.bold),
                 ),

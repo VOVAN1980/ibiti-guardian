@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/main.dart' show navigatorKey;
 import 'package:ibiti_guardian/models/audit_log_entry.dart';

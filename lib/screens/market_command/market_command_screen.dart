@@ -2,11 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:ibiti_guardian/models/trading_plan.dart';
-import 'package:ibiti_guardian/models/wallet_asset.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/active_plan_card.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/ai_status_header.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/automation_overview.dart';
-import 'package:ibiti_guardian/screens/market_command/widgets/exposure_summary.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/rocket_alert_settings_card.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/secondary_market_list.dart';
 import 'package:ibiti_guardian/screens/market_command/exchange_terminal_screen.dart';
@@ -208,24 +206,9 @@ class MarketCommandScreenState extends State<MarketCommandScreen> {
       ]),
       builder: (context, _) {
         final settings = AiControlService.instance.settings;
-        final portfolio = VaultPortfolioListener.instance.summary;
         final dispatch = AutomationDispatchService.instance;
         final markets = MarketDataService.instance.liveExchangeMovers;
         final watchlistAssets = WatchlistService.instance.watchlistAssets;
-
-        final topPositions = portfolio?.topAssets
-                .where((a) => !const {
-                      'USDT',
-                      'USDC',
-                      'DAI',
-                      'BUSD',
-                      'FDUSD',
-                      'USDE',
-                      'PYUSD'
-                    }.contains(a.symbol.toUpperCase()))
-                .take(4)
-                .toList() ??
-            <WalletAsset>[];
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,

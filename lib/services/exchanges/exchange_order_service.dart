@@ -723,7 +723,6 @@ String normalizeSpotSymbol(String symbol, {String quote = 'USDT'}) {
 }
 
 class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
-  static const _log = GuardianLogger('OkxExecutionAdapter');
 
   Future<String> _getBaseUrl() async {
     final region = await ExchangeAccountStore.instance.getOkxRegion();

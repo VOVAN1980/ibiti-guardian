@@ -1,6 +1,6 @@
 import 'package:ibiti_guardian/models/notification_settings.dart';
 import 'package:ibiti_guardian/models/sound_settings.dart';
-import 'package:ibiti_guardian/models/jarvis_personality.dart';
+import 'package:ibiti_guardian/models/ai_personality.dart';
 
 class AppSettings {
   final String languageCode;
@@ -16,7 +16,7 @@ class AppSettings {
   final String? openaiApiKey;
   final String selectedMascotPath;
   final String? preferredAiVoiceId;
-  final JarvisPersonality jarvisPersonality;
+  final AiPersonality aiPersonality;
 
   AppSettings({
     this.languageCode = '',
@@ -32,7 +32,7 @@ class AppSettings {
     this.openaiApiKey,
     this.selectedMascotPath = 'assets/mascot/neural/female_premium.png',
     this.preferredAiVoiceId,
-    this.jarvisPersonality = JarvisPersonality.jarvis,
+    this.aiPersonality = AiPersonality.smart,
   })  : notificationSettings = notificationSettings ?? NotificationSettings(),
         soundSettings = soundSettings ?? SoundSettings();
 
@@ -50,7 +50,7 @@ class AppSettings {
     String? openaiApiKey,
     String? selectedMascotPath,
     String? preferredAiVoiceId,
-    JarvisPersonality? jarvisPersonality,
+    AiPersonality? aiPersonality,
   }) {
     return AppSettings(
       languageCode: languageCode ?? this.languageCode,
@@ -67,7 +67,7 @@ class AppSettings {
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
       selectedMascotPath: selectedMascotPath ?? this.selectedMascotPath,
       preferredAiVoiceId: preferredAiVoiceId ?? this.preferredAiVoiceId,
-      jarvisPersonality: jarvisPersonality ?? this.jarvisPersonality,
+      aiPersonality: aiPersonality ?? this.aiPersonality,
     );
   }
 
@@ -85,7 +85,7 @@ class AppSettings {
         'openaiApiKey': openaiApiKey,
         'selectedMascotPath': selectedMascotPath,
         'preferredAiVoiceId': preferredAiVoiceId,
-        'jarvisPersonality': jarvisPersonality.name,
+        'aiPersonality': aiPersonality.name,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -108,16 +108,18 @@ class AppSettings {
             'assets/mascot/neural/female_premium.png',
         preferredAiVoiceId: json['preferredAiVoiceId'],
         // 'useStableVoice' (the tts-1 switch, removed 2026-12) is ignored.
-        jarvisPersonality: _parsePersonality(json['jarvisPersonality']),
+        // Older builds saved it under another key, with 'jarvis' for Smart.
+        aiPersonality: _parsePersonality(
+            json['aiPersonality'] ?? json['jarvisPersonality']),
       );
 
-  static JarvisPersonality _parsePersonality(dynamic value) {
+  static AiPersonality _parsePersonality(dynamic value) {
     if (value is String) {
-      return JarvisPersonality.values.firstWhere(
+      return AiPersonality.values.firstWhere(
         (p) => p.name == value,
-        orElse: () => JarvisPersonality.jarvis,
+        orElse: () => AiPersonality.smart,
       );
     }
-    return JarvisPersonality.jarvis;
+    return AiPersonality.smart;
   }
 }

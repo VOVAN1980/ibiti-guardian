@@ -3,7 +3,6 @@ import 'package:ibiti_guardian/services/localization_service.dart';
 import 'dart:io' show Platform;
 import "package:flutter/material.dart";
 import "package:flutter/scheduler.dart";
-import "package:ibiti_guardian/app/legacy_cleanup.dart";
 import "package:ibiti_guardian/app/startup_services.dart";
 import "package:ibiti_guardian/utils/guardian_logger.dart";
 import "package:ibiti_guardian/app/guardian_app_shell.dart";
@@ -163,8 +162,6 @@ class _BootScreenState extends State<BootScreen> with TickerProviderStateMixin {
           Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
       final deferredSteps = <String, Future<void> Function()>{
-        // Once: data DrainShield-era features left on the phone.
-        if (!isDesktop) 'LegacyCleanup': cleanUpLegacyData,
         'MarketMemory': () => MarketMemoryService.instance.ensureTable(),
         if (!isDesktop)
           'Notification': () => NotificationService.instance.init(),

@@ -786,7 +786,7 @@ void main() {
     });
 
     test('send > \$1000 marks epkRequired', () {
-      final result = GuardianPolicyEngine.checkV3(
+      GuardianPolicyEngine.checkV3(
         _sendTx(amount: 1500),
         _cleanSim(),
         _rpcOk(),

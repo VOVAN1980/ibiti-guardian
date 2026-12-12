@@ -71,7 +71,6 @@ class ApprovalSignals {
   final bool hasOwnerPrivileges;
   final bool touchesValuableToken;
   final int previousInteractions;
-  final bool spenderRepeatedAcrossWallet;
   final bool chainSupported;
   final bool isKnownDrainer;
   final String? threatReasonKey;
@@ -100,7 +99,6 @@ class ApprovalSignals {
     this.hasOwnerPrivileges = false,
     this.touchesValuableToken = false,
     this.previousInteractions = 0,
-    this.spenderRepeatedAcrossWallet = false,
     this.chainSupported = true,
     this.isKnownDrainer = false,
     this.threatReasonKey,

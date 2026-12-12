@@ -19,7 +19,7 @@ import 'package:ibiti_guardian/widgets/ai_form_widget.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:ibiti_guardian/screens/settings/pin_setup_screen.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:ibiti_guardian/models/jarvis_personality.dart';
+import 'package:ibiti_guardian/models/ai_personality.dart';
 import 'package:ibiti_guardian/screens/dapp/dapp_browser_screen.dart';
 
 class _Lang {
@@ -1474,9 +1474,9 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
                   : 'Guardian AI personality'),
           const SizedBox(height: 16),
           _PersonalitySelector(
-            current: settings.jarvisPersonality,
+            current: settings.aiPersonality,
             onSelect: (p) {
-              SettingsService.instance.updateJarvisPersonality(p);
+              SettingsService.instance.updateAiPersonality(p);
               setState(() {});
             },
           ),
@@ -1622,8 +1622,8 @@ class _AiFormSelector extends StatelessWidget {
 // ─── Personality Selector ────────────────────────────────────────────────────
 
 class _PersonalitySelector extends StatelessWidget {
-  final JarvisPersonality current;
-  final ValueChanged<JarvisPersonality> onSelect;
+  final AiPersonality current;
+  final ValueChanged<AiPersonality> onSelect;
 
   const _PersonalitySelector({required this.current, required this.onSelect});
 
@@ -1654,7 +1654,7 @@ class _PersonalitySelector extends StatelessWidget {
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
             childAspectRatio: 1.55,
-            children: JarvisPersonality.values.map((p) {
+            children: AiPersonality.values.map((p) {
               final isSelected = p == current;
               return GestureDetector(
                 onTap: () => onSelect(p),

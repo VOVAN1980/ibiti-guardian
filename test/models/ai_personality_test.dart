@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ibiti_guardian/models/jarvis_personality.dart';
+import 'package:ibiti_guardian/models/ai_personality.dart';
+import 'package:ibiti_guardian/models/app_settings.dart';
 
 /// Each personality behaves like its label in Settings («Умный», «Аналитик»,
 /// «Дружелюбный», «Тихий»). Style never changes the facts: every one answers
@@ -23,7 +24,7 @@ void main() {
     'Recommendation',
   ];
 
-  for (final p in JarvisPersonality.values) {
+  for (final p in AiPersonality.values) {
     group('${p.name} («${p.nameRu()}»)', () {
       final prompt = p.systemPromptInjection;
 
@@ -64,48 +65,56 @@ void main() {
   }
 
   test('Smart explains clearly and correctly, with a bit of character', () {
-    final prompt = JarvisPersonality.jarvis.systemPromptInjection;
+    final prompt = AiPersonality.smart.systemPromptInjection;
     expect(prompt, contains('Being right comes first'));
     expect(prompt, contains('character'));
     expect(prompt, contains('No emoji'));
-    expect(JarvisPersonality.jarvis.descriptionRu(), contains('без выдумок'));
+    expect(AiPersonality.smart.descriptionRu(), contains('без выдумок'));
   });
 
   test('Analyst gives facts, numbers and structure, no small talk', () {
-    final prompt = JarvisPersonality.analyst.systemPromptInjection;
+    final prompt = AiPersonality.analyst.systemPromptInjection;
     expect(prompt, contains('numbers'));
     expect(prompt, contains('Structure'));
     expect(prompt, contains('no small talk'));
     expect(prompt, contains('never estimate'));
-    expect(JarvisPersonality.analyst.descriptionRu(), contains('Факты'));
+    expect(AiPersonality.analyst.descriptionRu(), contains('Факты'));
   });
 
   test('Friendly is warm and simple, polite, emoji only in text', () {
-    final prompt = JarvisPersonality.bro.systemPromptInjection;
+    final prompt = AiPersonality.bro.systemPromptInjection;
     expect(prompt, contains('warm'));
     expect(prompt, contains('Simple everyday words'));
     expect(prompt, contains('no slang'));
     expect(prompt, contains('no profanity'));
     expect(prompt, contains('Never an emoji in speechText'));
-    expect(JarvisPersonality.bro.descriptionRu(), contains('Тепло'));
-    expect(JarvisPersonality.bro.descriptionEn(), isNot(contains('Informal')));
+    expect(AiPersonality.bro.descriptionRu(), contains('Тепло'));
+    expect(AiPersonality.bro.descriptionEn(), isNot(contains('Informal')));
   });
 
   test('Silent uses the fewest words, one short sentence when possible', () {
-    final prompt = JarvisPersonality.silent.systemPromptInjection;
+    final prompt = AiPersonality.silent.systemPromptInjection;
     expect(prompt, contains('fewest words'));
     expect(prompt, contains('One short sentence'));
     expect(prompt, contains('safety warning'));
-    expect(JarvisPersonality.silent.descriptionRu(), contains('Коротко'));
+    expect(AiPersonality.silent.descriptionRu(), contains('Коротко'));
   });
 
   test('labels and stored names stay as they were', () {
-    expect(JarvisPersonality.values.map((p) => p.nameRu()),
+    expect(AiPersonality.values.map((p) => p.nameRu()),
         ['Умный', 'Аналитик', 'Дружелюбный', 'Тихий']);
-    expect(JarvisPersonality.values.map((p) => p.nameEn()),
+    expect(AiPersonality.values.map((p) => p.nameEn()),
         ['Smart', 'Analyst', 'Friendly', 'Silent']);
-    // Saved in settings by name: renaming would reset the user's choice.
-    expect(JarvisPersonality.values.map((p) => p.name),
-        ['jarvis', 'analyst', 'bro', 'silent']);
+    expect(AiPersonality.values.map((p) => p.name),
+        ['smart', 'analyst', 'bro', 'silent']);
+  });
+
+  test('a choice saved by an older build still loads', () {
+    expect(AppSettings.fromJson({'jarvisPersonality': 'bro'}).aiPersonality,
+        AiPersonality.bro);
+    expect(AppSettings.fromJson({'jarvisPersonality': 'jarvis'}).aiPersonality,
+        AiPersonality.smart);
+    final saved = AppSettings.fromJson({'jarvisPersonality': 'silent'}).toJson();
+    expect(AppSettings.fromJson(saved).aiPersonality, AiPersonality.silent);
   });
 }

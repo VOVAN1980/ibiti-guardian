@@ -168,7 +168,7 @@ void main() {
   test('the «Советник» block reason keeps what the signal lists match on', () {
     const reason = MarketScoutService.advisorBlockReason;
     expect(reason, startsWith('Advisor mode'));
-    // priority_signals_list.dart: lower-case 'manual mode' = mode-restricted.
+    // The signal lists match lower-case 'manual mode' = mode-restricted.
     expect(reason.toLowerCase(), contains('manual mode'));
     // secondary_market_list.dart: 'Manual' = grey dot (not a red block).
     expect(reason, contains('Manual'));

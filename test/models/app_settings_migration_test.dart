@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ibiti_guardian/models/app_settings.dart';
 
-/// Settings saved by an older build (DrainShield's monitoring fields, all
+/// Settings saved by an older build (old monitoring fields, all
 /// eight notification switches, the single vibration switch) must still load:
 /// if parsing threw, every setting would fall back to defaults.
 void main() {
