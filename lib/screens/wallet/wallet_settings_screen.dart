@@ -108,8 +108,8 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
                   icon: Icons.token_rounded,
                   label: t.t('walletSettingsManageTokens',
                       {'default': 'Управление токенами'}),
-                  subtitle:
-                      '$customCount custom imported • $hiddenCount hidden',
+                  subtitle: t.t('walletSettingsTokensSummary',
+                      {'custom': customCount, 'hidden': hiddenCount}),
                   onTap: _openManageTokens,
                 ),
               ]),
@@ -139,6 +139,8 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
                       {'default': 'Предпочтительный уровень газа'}),
                   value: s.gasTier,
                   options: const ['Standard', 'Fast', 'Aggressive'],
+                  // Stored in English; shown in the app language.
+                  labelOf: (o) => t.t('gasTier$o'),
                   onChanged: (v) => _settings.update(gasTier: v),
                 ),
               ]),
@@ -281,7 +283,11 @@ class _DropdownRow extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
+    this.labelOf,
   });
+
+  /// The shown text of an option (default: the option itself).
+  final String Function(String option)? labelOf;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +306,7 @@ class _DropdownRow extends StatelessWidget {
                 .map((o) => DropdownMenuItem<String>(
                       value: o,
                       child: Text(
-                        o,
+                        labelOf?.call(o) ?? o,
                         style: GuardianTextStyles.bodyPrimary
                             .copyWith(color: GuardianColors.accent),
                       ),

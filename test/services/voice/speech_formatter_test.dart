@@ -8,6 +8,16 @@ void main() {
       expect(TtsService.speechRate, 0.98);
     });
 
+    test('«≈» becomes a plain word, never a symbol to read aloud', () {
+      expect(
+          SpeechFormatter.normalize('У вас 4 TRX (≈ \$1,08).', lang: 'ru'),
+          isNot(contains('≈')));
+      expect(SpeechFormatter.normalize('У вас 4 TRX (≈ \$1,08).', lang: 'ru'),
+          contains('(примерно '));
+      expect(SpeechFormatter.normalize('You have 4 TRX (≈ \$1.08).', lang: 'en'),
+          contains('(about '));
+    });
+
     test('speaks Russian balances entirely as words', () {
       final result = SpeechFormatter.normalize(
         'Баланс: 1250.75 USDT.',

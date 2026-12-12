@@ -31,6 +31,8 @@ import 'package:ibiti_guardian/services/wallet/market_watchlist_service.dart';
 import 'package:ibiti_guardian/services/history/tx_history_service.dart';
 import 'package:ibiti_guardian/models/on_chain_tx.dart';
 import 'package:ibiti_guardian/services/assistant/app_guide.dart';
+import 'package:ibiti_guardian/services/assistant/holdings.dart';
+import 'package:ibiti_guardian/services/assistant/holdings_source.dart';
 import 'package:ibiti_guardian/services/security/system_status_service.dart';
 import 'package:ibiti_guardian/services/security/approval_scan_service.dart';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
@@ -44,21 +46,12 @@ class OpenAIChatService {
   static final instance = OpenAIChatService._();
   static const _log = GuardianLogger('OpenAI');
 
-  /// Chat model for [solve] and [solveTradeIntent]. gpt-4o-mini is
-  /// deprecated (shutdown 2027-01-14); gpt-6-luna is its replacement. It is a
-  /// reasoning model: function tools on Chat Completions work only with
+  /// Chat model for [solve] and [solveTradeIntent]: the only chat model (the
+  /// old gpt-4o-mini backup shuts down on 2027-01-14 and was removed). It is
+  /// a reasoning model: function tools on Chat Completions work only with
   /// reasoning_effort "none", temperature is allowed only at "none", and the
   /// output cap is max_completion_tokens (not max_tokens).
   static const chatModel = 'gpt-6-luna';
-
-  /// Used for [fallbackRetryAfter] when [chatModel] is rejected (unknown
-  /// model or an unsupported parameter), with the old request parameters.
-  static const fallbackChatModel = 'gpt-4o-mini';
-
-  /// How long requests go straight to [fallbackChatModel] after a rejection.
-  /// Then [chatModel] is tried again: a rejection can be temporary (model
-  /// rollout, account access), and the fallback model is deprecated.
-  static const fallbackRetryAfter = Duration(minutes: 10);
 
   static const _completionsUrl = 'https://api.openai.com/v1/chat/completions';
 
@@ -70,31 +63,9 @@ class OpenAIChatService {
   /// caller falls back to the local parser.
   static const _tradeIntentTimeout = Duration(milliseconds: 2500);
 
-  /// Set when [chatModel] was rejected: until then requests go straight to
-  /// [fallbackChatModel]; null = [chatModel] first.
-  DateTime? _fallbackUntil;
-
-  /// Clock for [fallbackRetryAfter]; tests move it forward.
-  @visibleForTesting
-  DateTime Function() clock = DateTime.now;
-
-  bool get _useFallbackModel {
-    final until = _fallbackUntil;
-    return until != null && clock().isBefore(until);
-  }
-
   /// Tests inject a mock client here; null = the real network.
   @visibleForTesting
   http.Client? httpClientForTest;
-
-  @visibleForTesting
-  bool get usingFallbackModel => _useFallbackModel;
-
-  @visibleForTesting
-  void resetModelFallbackForTest() {
-    _fallbackUntil = null;
-    clock = DateTime.now;
-  }
 
   bool _initialized = false;
   String? _apiKey;
@@ -179,80 +150,25 @@ class OpenAIChatService {
 
   // ── Requests ────────────────────────────────────────────────────────────
 
-  /// Chat Completions request body. [fallback] = the old [fallbackChatModel]
-  /// parameters (max_tokens, no reasoning_effort).
+  /// Chat Completions request body for [chatModel].
   @visibleForTesting
   static Map<String, dynamic> buildChatRequestBody({
     required List<Map<String, dynamic>> messages,
     required double temperature,
     required int maxTokens,
-    bool fallback = false,
     List<Map<String, dynamic>>? tools,
     String? toolChoice,
   }) {
     return {
-      'model': fallback ? fallbackChatModel : chatModel,
+      'model': chatModel,
       // Function tools and temperature work only at reasoning_effort "none".
-      if (!fallback) 'reasoning_effort': 'none',
+      'reasoning_effort': 'none',
       'temperature': temperature,
-      if (fallback)
-        'max_tokens': maxTokens
-      else
-        'max_completion_tokens': maxTokens,
+      'max_completion_tokens': maxTokens,
       'messages': messages,
       if (tools != null) 'tools': tools,
       if (tools != null && toolChoice != null) 'tool_choice': toolChoice,
     };
-  }
-
-  /// True when an error response says the model or one of its request
-  /// parameters is not accepted — the cases the fallback model fixes.
-  /// Quota, auth, rate and server errors are not: the old model would fail
-  /// the same way.
-  @visibleForTesting
-  static bool isModelRejection(int statusCode, String body) {
-    if (statusCode != 400 && statusCode != 403 && statusCode != 404) {
-      return false;
-    }
-    String code = '';
-    String param = '';
-    String message = '';
-    try {
-      final decoded = jsonDecode(body);
-      final error = decoded is Map ? decoded['error'] : null;
-      if (error is Map) {
-        code = error['code']?.toString().toLowerCase() ?? '';
-        param = error['param']?.toString().toLowerCase() ?? '';
-        message = error['message']?.toString().toLowerCase() ?? '';
-      }
-    } catch (_) {
-      message = body.toLowerCase();
-    }
-    const modelCodes = {
-      'model_not_found',
-      'invalid_model',
-      'unsupported_parameter',
-      'unsupported_value',
-    };
-    const modelParams = {
-      'model',
-      'reasoning_effort',
-      'max_completion_tokens',
-      'temperature',
-      'tool_choice',
-    };
-    if (modelCodes.contains(code)) return true;
-    // 403 only when it is about access to the model itself.
-    if (statusCode == 403) {
-      return message.contains('model') && message.contains('access');
-    }
-    if (modelParams.contains(param)) return true;
-    return message.contains('reasoning_effort') ||
-        message.contains('unsupported parameter') ||
-        message.contains('invalid model') ||
-        (message.contains('model') &&
-            (message.contains('does not exist') ||
-                message.contains('not found')));
   }
 
   Future<http.Response> _postJson(
@@ -268,25 +184,18 @@ class OpenAIChatService {
         .timeout(timeout);
   }
 
-  /// Sends a chat request with [chatModel]. If that model or one of its
-  /// parameters is rejected, retries once with [fallbackChatModel] and keeps
-  /// using it for [fallbackRetryAfter]; after that [chatModel] is tried
-  /// again.
+  /// Sends a chat request to [chatModel]. There is no backup model: an error
+  /// is logged with its detail and returned to the caller.
   Future<http.Response> _postChat(
-    Map<String, dynamic> Function(bool fallback) buildBody,
+    Map<String, dynamic> body,
     Duration timeout,
   ) async {
-    if (_useFallbackModel) return _postJson(buildBody(true), timeout);
-    final response = await _postJson(buildBody(false), timeout);
-    if (response.statusCode == 200 ||
-        !isModelRejection(response.statusCode, response.body)) {
-      return response;
+    final response = await _postJson(body, timeout);
+    if (response.statusCode != 200) {
+      _log.w('$chatModel HTTP ${response.statusCode}: '
+          '${_errorDetail(response)}');
     }
-    _fallbackUntil = clock().add(fallbackRetryAfter);
-    _log.w('$chatModel rejected (HTTP ${response.statusCode}: '
-        '${_errorDetail(response)}); using $fallbackChatModel for '
-        '${fallbackRetryAfter.inMinutes} min');
-    return _postJson(buildBody(true), timeout);
+    return response;
   }
 
   static String _errorDetail(http.Response response) {
@@ -613,7 +522,17 @@ $personalContext
         "function": {
           "name": "get_wallet_balance",
           "description":
-              "Fetch the user's live blockchain wallet balance, portfolio overview, and asset list. Use ONLY for questions about: balance, money amount, token values, portfolio value. Russian triggers: баланс, сколько денег, сколько токенов, портфель. Do NOT use for questions about cards (карточки/карты) or wallet count — use get_vault_info instead."
+              "What the wallet holds in EVERY network (BNB Chain, Ethereum, Polygon, Arbitrum, Base, Solana, Tron): each coin with its total, its USD value and its split by network. Pass symbol for one coin. Use ONLY for questions about: balance, how much of a coin, money amount, token values, portfolio value. Russian triggers: баланс, сколько денег, сколько у меня, на счету, сколько токенов, портфель. "
+                  "Answer rules: if the user named a coin, give its amount, and the split when it sits in several networks. If the user did not name a coin and holds several, name up to 4 coins (above 4 only their number and the total) and ask ONE question which coin to show; never read out the whole portfolio. Do NOT use for questions about cards (карточки/карты) or wallet count — use get_vault_info instead.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "description": "Coin ticker, e.g. USDT. Omit for the whole wallet."
+              }
+            }
+          }
         }
       },
       {
@@ -891,11 +810,10 @@ $personalContext
         // system prompt.
         final roundStarted = DateTime.now();
         final response = await _postChat(
-          (fallback) => buildChatRequestBody(
+          buildChatRequestBody(
             messages: currentMessages,
             temperature: 0.3,
             maxTokens: 1200,
-            fallback: fallback,
             tools: advertisedTools,
             toolChoice: isLastRound ? 'none' : 'auto',
           ),
@@ -1158,11 +1076,10 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
     final started = DateTime.now();
     try {
       final response = await _postChat(
-        (fallback) => buildChatRequestBody(
+        buildChatRequestBody(
           messages: messages,
           temperature: 0.0, // Strict and deterministic parsing
           maxTokens: 150,
-          fallback: fallback,
         ),
         _tradeIntentTimeout,
       );
@@ -1330,6 +1247,50 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
     switch (name) {
       case 'get_wallet_balance':
         _setActivity('Проверяю баланс кошелька...');
+        // Every network of the wallet; the single-network summary below is
+        // the fallback when the unified portfolio cannot be read.
+        final holdings = await HoldingsSource.load();
+        if (holdings != null) {
+          String? symbol;
+          try {
+            final args = jsonDecode(argumentsJson);
+            final raw = args is Map ? args['symbol'] : null;
+            if (raw is String && raw.trim().isNotEmpty) {
+              symbol = raw.trim().toUpperCase();
+            }
+          } catch (_) {}
+          final one = symbol == null ? null : Holdings.find(holdings, symbol);
+          final coins = symbol == null
+              ? holdings.take(25).toList()
+              : [if (one != null) one];
+          _setActivity(null);
+          return jsonEncode({
+            'total_usd': double.parse(holdings
+                .fold<double>(0, (s, h) => s + h.usd)
+                .toStringAsFixed(2)),
+            'coin_count': holdings.length,
+            'coins': [
+              for (final h in coins)
+                {
+                  'symbol': h.symbol,
+                  'total': h.total,
+                  'usd': double.parse(h.usd.toStringAsFixed(2)),
+                  'networks': [
+                    for (final n in h.networks)
+                      {
+                        'network': n.networkName,
+                        'balance': n.balance,
+                        'usd': double.parse(n.usd.toStringAsFixed(2)),
+                      }
+                  ],
+                }
+            ],
+            if (symbol != null && one == null) 'not_held': symbol,
+            if (HoldingsSource.missingNetworks.isNotEmpty)
+              'networks_not_loaded': HoldingsSource.missingNetworks,
+            'timestamp': ts,
+          });
+        }
         if (!wallet.isConnected) {
           _setActivity(null);
           return '{"error": "Wallet disconnected"}';

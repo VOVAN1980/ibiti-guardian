@@ -17,7 +17,6 @@ class AppSettings {
   final String selectedMascotPath;
   final String? preferredAiVoiceId;
   final JarvisPersonality jarvisPersonality;
-  final bool useStableVoice;
 
   AppSettings({
     this.languageCode = '',
@@ -34,7 +33,6 @@ class AppSettings {
     this.selectedMascotPath = 'assets/mascot/neural/female_premium.png',
     this.preferredAiVoiceId,
     this.jarvisPersonality = JarvisPersonality.jarvis,
-    this.useStableVoice = false,
   })  : notificationSettings = notificationSettings ?? NotificationSettings(),
         soundSettings = soundSettings ?? SoundSettings();
 
@@ -53,7 +51,6 @@ class AppSettings {
     String? selectedMascotPath,
     String? preferredAiVoiceId,
     JarvisPersonality? jarvisPersonality,
-    bool? useStableVoice,
   }) {
     return AppSettings(
       languageCode: languageCode ?? this.languageCode,
@@ -71,7 +68,6 @@ class AppSettings {
       selectedMascotPath: selectedMascotPath ?? this.selectedMascotPath,
       preferredAiVoiceId: preferredAiVoiceId ?? this.preferredAiVoiceId,
       jarvisPersonality: jarvisPersonality ?? this.jarvisPersonality,
-      useStableVoice: useStableVoice ?? this.useStableVoice,
     );
   }
 
@@ -90,7 +86,6 @@ class AppSettings {
         'selectedMascotPath': selectedMascotPath,
         'preferredAiVoiceId': preferredAiVoiceId,
         'jarvisPersonality': jarvisPersonality.name,
-        'useStableVoice': useStableVoice,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -112,8 +107,8 @@ class AppSettings {
         selectedMascotPath: json['selectedMascotPath'] ??
             'assets/mascot/neural/female_premium.png',
         preferredAiVoiceId: json['preferredAiVoiceId'],
+        // 'useStableVoice' (the tts-1 switch, removed 2026-12) is ignored.
         jarvisPersonality: _parsePersonality(json['jarvisPersonality']),
-        useStableVoice: json['useStableVoice'] ?? false,
       );
 
   static JarvisPersonality _parsePersonality(dynamic value) {

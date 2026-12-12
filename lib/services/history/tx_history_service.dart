@@ -1,5 +1,10 @@
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/services/ankr/ankr_tx_history_service.dart';
+import 'package:ibiti_guardian/services/etherscan/etherscan_tx_history_service.dart';
+import 'package:ibiti_guardian/services/history/forged_transfer_guard.dart';
+import 'package:ibiti_guardian/services/history/history_token_trust.dart';
+import 'package:ibiti_guardian/services/history/solana_tx_history_service.dart';
+import 'package:ibiti_guardian/services/history/tron_tx_history_service.dart';
 import 'package:ibiti_guardian/services/history/tx_history_source.dart';
 import 'package:ibiti_guardian/services/moralis/moralis_config_service.dart';
 import 'package:ibiti_guardian/services/moralis/moralis_tx_history_service.dart';
@@ -14,10 +19,24 @@ class TxHistoryService {
   TxHistoryService._();
 
   /// Replaceable in tests.
+  /// Free sources first: Ankr (EVM networks), Etherscan as its backup on
+  /// Ethereum, Polygon and Arbitrum, TronGrid, the Solana RPC. Moralis stays
+  /// last, for when its key works again.
   static List<TxHistorySource> sources = [
     AnkrTxHistoryService(),
+    EtherscanTxHistoryService(),
+    TronTxHistoryService(),
+    SolanaTxHistoryService(),
     MoralisTxHistorySource(),
   ];
+
+  /// Recognised token contracts (replaceable in tests).
+  static bool Function(String chainKey, String contract) isKnownToken =
+      isKnownHistoryToken;
+
+  /// Who signed a transaction (replaceable in tests).
+  static Future<String?> Function(String chainKey, String hash) signerOf =
+      TxSignerLookup.signerOf;
 
   static Future<HistoryPage> fetch({
     required String address,
@@ -49,7 +68,15 @@ class TxHistoryService {
         final next = page.nextCursor == null
             ? null
             : '${source.name}|${page.nextCursor}';
-        return HistoryPage(page.transactions, next);
+        // Transfers the wallet never made are not its history (see
+        // ForgedTransferGuard): every screen and the AI get the cleaned list.
+        final real = await ForgedTransferGuard.clean(
+          page.transactions,
+          wallet: address,
+          isKnownToken: (contract) => isKnownToken(chainKey, contract),
+          signerOf: (hash) => signerOf(chainKey, hash),
+        );
+        return HistoryPage(real, next);
       } on TxHistoryUnavailable catch (e) {
         failures.add('${source.name}: ${e.message}');
       } catch (e) {

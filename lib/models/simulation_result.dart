@@ -14,6 +14,10 @@ enum SimulationFlag {
   proxyContract,
   upgradeableContract,
   ownerPrivileges,
+
+  /// The recipient starts and ends like an address the owner knows but is
+  /// another one (address poisoning, see LookalikeAddress).
+  lookalikeRecipient,
 }
 
 /// Extension to convert flags to human-readable warning strings.
@@ -38,6 +42,8 @@ extension SimulationFlagLabel on SimulationFlag {
         return 'Contract logic can be upgraded by its owner';
       case SimulationFlag.ownerPrivileges:
         return 'Contract owner has elevated privileges';
+      case SimulationFlag.lookalikeRecipient:
+        return 'The address looks like one you know but is a different address';
     }
   }
 }

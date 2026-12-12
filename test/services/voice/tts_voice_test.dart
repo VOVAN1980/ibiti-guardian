@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ibiti_guardian/models/app_settings.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
@@ -8,10 +10,9 @@ import 'package:ibiti_guardian/services/voice/tts_service.dart';
 /// TTS always speaks with the one chosen in Settings, whatever the
 /// personality, and in Russian the voice is described in its own gender.
 void main() {
-  void useVoice(String? voiceId, {bool stable = false}) {
+  void useVoice(String? voiceId) {
     SettingsService.instance.settingsForTest = AppSettings(
       preferredAiVoiceId: voiceId,
-      useStableVoice: stable,
     );
   }
 
@@ -49,45 +50,46 @@ void main() {
   });
 
   group('TtsService.voiceFor', () {
-    test('gpt-4o-mini-tts gets the chosen voice as is', () {
-      expect(TtsService.voiceFor('cedar', stable: false), 'cedar');
-      expect(TtsService.voiceFor('marin', stable: false), 'marin');
-    });
-
-    test('tts-1 (Stable voice mode) gets onyx for cedar, nova for marin', () {
-      expect(TtsService.voiceFor('cedar', stable: true), 'onyx');
-      expect(TtsService.voiceFor('marin', stable: true), 'nova');
+    test('the chosen voice is sent as is', () {
+      expect(TtsService.voiceFor('cedar'), 'cedar');
+      expect(TtsService.voiceFor('marin'), 'marin');
     });
 
     test('an older saved id is spoken with one of the two voices', () {
-      expect(TtsService.voiceFor('verse', stable: false), 'cedar');
-      expect(TtsService.voiceFor('coral', stable: false), 'marin');
-      expect(TtsService.voiceFor('echo', stable: true), 'onyx');
-      expect(TtsService.voiceFor('shimmer', stable: true), 'nova');
-      expect(TtsService.voiceFor(null, stable: false), 'cedar');
-      expect(TtsService.voiceFor(null, stable: true), 'onyx');
+      expect(TtsService.voiceFor('verse'), 'cedar');
+      expect(TtsService.voiceFor('coral'), 'marin');
+      expect(TtsService.voiceFor('echo'), 'cedar');
+      expect(TtsService.voiceFor('shimmer'), 'marin');
+      expect(TtsService.voiceFor(null), 'cedar');
     });
 
-    test('never more than two voices per model', () {
+    test('never more than two voices', () {
       const ids = <String?>[
         'verse', 'cedar', 'marin', 'alloy', 'echo', 'fable', 'nova',
         'onyx', 'shimmer', 'coral', 'sage', 'ash', null,
       ];
-      expect(ids.map((id) => TtsService.voiceFor(id, stable: false)).toSet(),
-          {'cedar', 'marin'});
-      expect(ids.map((id) => TtsService.voiceFor(id, stable: true)).toSet(),
-          {'onyx', 'nova'});
+      expect(ids.map(TtsService.voiceFor).toSet(), {'cedar', 'marin'});
     });
 
     test('follows the voice chosen in Settings', () {
       useVoice('marin');
-      expect(TtsService.voiceFor(AiVoice.current, stable: false), 'marin');
-
-      useVoice('cedar', stable: true);
-      expect(TtsService.voiceFor(AiVoice.current, stable: true), 'onyx');
+      expect(TtsService.voiceFor(AiVoice.current), 'marin');
 
       useVoice(null);
-      expect(TtsService.voiceFor(AiVoice.current, stable: false), 'cedar');
+      expect(TtsService.voiceFor(AiVoice.current), 'cedar');
+    });
+  });
+
+  group('TtsService.playbackTimeoutFor', () {
+    test('waits for the whole reply plus 5 s, however long', () {
+      // 24 kHz, 16-bit mono: 48 000 bytes per second, after a 44-byte header.
+      Uint8List wavOf(int seconds) => Uint8List(44 + seconds * 48000);
+      expect(TtsService.playbackTimeoutFor(wavOf(10)),
+          const Duration(seconds: 15));
+      expect(TtsService.playbackTimeoutFor(wavOf(90)),
+          const Duration(seconds: 95));
+      expect(TtsService.playbackTimeoutFor(Uint8List(0)),
+          const Duration(seconds: 5));
     });
   });
 

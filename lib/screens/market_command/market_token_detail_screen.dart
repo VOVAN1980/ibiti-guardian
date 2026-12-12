@@ -54,7 +54,8 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
   static const _log = GuardianLogger('TokenDetail');
   MarketAssetDetail? _detail;
   final ValueNotifier<List<Candle>> _chartCandles = ValueNotifier([]);
-  final ValueNotifier<ChartStyle> _chartStyle = ValueNotifier(ChartStyle.candle);
+  final ValueNotifier<ChartStyle> _chartStyle =
+      ValueNotifier(ChartStyle.candle);
   int _chartRequestNonce = 0;
   bool _loadingChart = true;
   String _chartRange = '7D';
@@ -80,7 +81,8 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
     final t = _liveTicker.value;
     final b = widget.asset;
     final liveId = _liveSourceId.isNotEmpty ? _liveSourceId : b.sourceId;
-    final livePair = _liveSourcePair.isNotEmpty ? _liveSourcePair : b.sourcePair;
+    final livePair =
+        _liveSourcePair.isNotEmpty ? _liveSourcePair : b.sourcePair;
     if (t == null) {
       return MarketAsset(
         id: b.id,
@@ -366,8 +368,7 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
 
     // ── Strategy 1: Exchange klines (Binance/MEXC/Gate/OKX) — fast, no rate limits ──
     try {
-      _log.i(
-          '[Chart] source=$_liveSourceId pair=$_liveSourcePair');
+      _log.i('[Chart] source=$_liveSourceId pair=$_liveSourcePair');
       final exchangeCandles = await ExchangeChartService.instance.fetchCandles(
           asset.symbol,
           rangeKey: _chartRange,
@@ -767,7 +768,8 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
                                     color: Colors.white.withValues(alpha: 0.04),
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.08),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.08),
                                     ),
                                   ),
                                   child: Icon(
@@ -827,7 +829,7 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
                         .where((t) =>
                             t.assetSymbol.toUpperCase() == sym &&
                             (t.type == TriggerType.takeProfit ||
-                             t.type == TriggerType.stopLoss))
+                                t.type == TriggerType.stopLoss))
                         .toList();
 
                     return Padding(
@@ -887,7 +889,7 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 10),
                               child: Text(
-                                'No TP/SL set. Tap + to add.',
+                                LocalizationService.instance.t('tpslEmpty'),
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.3),
                                   fontSize: 12,
@@ -899,8 +901,7 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
                             ...triggers.map((t) => Dismissible(
                                   key: ValueKey(t.id),
                                   direction: DismissDirection.endToStart,
-                                  onDismissed: (_) => AutomationEngine
-                                      .instance
+                                  onDismissed: (_) => AutomationEngine.instance
                                       .removeTrigger(t.id),
                                   background: Container(
                                     alignment: Alignment.centerRight,
@@ -918,7 +919,8 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.04),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.04),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Row(
@@ -927,9 +929,10 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
                                           t.type == TriggerType.takeProfit
                                               ? Icons.trending_up_rounded
                                               : Icons.trending_down_rounded,
-                                          color: t.type == TriggerType.takeProfit
-                                              ? const Color(0xFF00C853)
-                                              : const Color(0xFFFF1744),
+                                          color:
+                                              t.type == TriggerType.takeProfit
+                                                  ? const Color(0xFF00C853)
+                                                  : const Color(0xFFFF1744),
                                           size: 18,
                                         ),
                                         const SizedBox(width: 10),
@@ -1062,7 +1065,9 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
   }
 
   Future<void> _openTrade(BuildContext context, {required bool isBuy}) async {
-    var src = _liveSourceId.isNotEmpty ? _liveSourceId.toLowerCase() : asset.sourceId.toLowerCase();
+    var src = _liveSourceId.isNotEmpty
+        ? _liveSourceId.toLowerCase()
+        : asset.sourceId.toLowerCase();
     if (src == 'gate.io') src = 'gateio';
     if (['mexc', 'binance', 'gateio', 'okx'].contains(src)) {
       // No API key, or the exchange is off as a funding source: Policy
@@ -1070,16 +1075,24 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
       // coming back with both in place continues to the trade. It used to
       // be a key dialog here, then "switched off in Policy", then back here.
       if (await ensureExchangeReady(context, src) && mounted) {
-
         String quoteAsset = 'USDT';
         if (src == 'okx') {
-          final base = asset.symbol.replaceAll('USDT', '').replaceAll('USDC', '').replaceAll('EUR', '').replaceAll('-', '').replaceAll('/', '').toUpperCase();
-          final region = await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
-          final bestPair = await OkxExchangeService.instance.findBestPair(base, region);
+          final base = asset.symbol
+              .replaceAll('USDT', '')
+              .replaceAll('USDC', '')
+              .replaceAll('EUR', '')
+              .replaceAll('-', '')
+              .replaceAll('/', '')
+              .toUpperCase();
+          final region =
+              await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
+          final bestPair =
+              await OkxExchangeService.instance.findBestPair(base, region);
           if (bestPair == null) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text('Пара ${asset.symbol.toUpperCase()} недоступна для торговли на вашем аккаунте OKX (ограничение региона).'),
+                content: Text(
+                    'Пара ${asset.symbol.toUpperCase()} недоступна для торговли на вашем аккаунте OKX (ограничение региона).'),
                 backgroundColor: Colors.redAccent,
               ));
             }
@@ -1102,7 +1115,9 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
     final chainKey = WalletAdapter.instance.chainKey;
     final portfolio = VaultPortfolioListener.instance.summary;
     final match = portfolio?.allAssets
-        .where((a) => a.symbol.toLowerCase() == asset.symbol.toLowerCase() && a.chainKey == chainKey)
+        .where((a) =>
+            a.symbol.toLowerCase() == asset.symbol.toLowerCase() &&
+            a.chainKey == chainKey)
         .firstOrNull;
 
     int fallbackChainId;
@@ -1484,47 +1499,47 @@ class _MetricsGrid extends StatelessWidget {
       child: Column(
         children: [
           _MetricRow(
-            label: 'Market Cap',
+            label: LocalizationService.instance.t('marketMetricCap'),
             value: _fmtLarge(asset.marketCap > 0
                 ? asset.marketCap
                 : (detail?.marketCap ?? 0)),
           ),
           _divider,
           _MetricRow(
-            label: '24h Volume',
+            label: LocalizationService.instance.t('marketMetricVolume'),
             value: _fmtLarge(
                 asset.volume > 0 ? asset.volume : (detail?.totalVolume ?? 0)),
           ),
           _divider,
           _MetricRow(
-            label: '24h High',
+            label: LocalizationService.instance.t('marketMetricHigh'),
             value:
                 '\$${_fmtPrice(asset.high24h > 0 ? asset.high24h : (detail?.high24h ?? 0))}',
           ),
           _divider,
           _MetricRow(
-            label: '24h Low',
+            label: LocalizationService.instance.t('marketMetricLow'),
             value:
                 '\$${_fmtPrice(asset.low24h > 0 ? asset.low24h : (detail?.low24h ?? 0))}',
           ),
           if (detail != null && detail!.ath > 0) ...[
             _divider,
             _MetricRow(
-              label: 'All-Time High',
+              label: LocalizationService.instance.t('marketMetricAth'),
               value: '\$${_fmtPrice(detail!.ath)}',
             ),
           ],
           if (detail != null && detail!.circulatingSupply > 0) ...[
             _divider,
             _MetricRow(
-              label: 'Circulating Supply',
+              label: LocalizationService.instance.t('marketMetricSupply'),
               value: _fmtLarge(detail!.circulatingSupply),
             ),
           ],
           if (asset.change7d != 0) ...[
             _divider,
             _MetricRow(
-              label: '7d Change',
+              label: LocalizationService.instance.t('marketMetricChange7d'),
               value:
                   '${asset.change7d >= 0 ? '+' : ''}${asset.change7d.toStringAsFixed(2)}%',
               valueColor: asset.change7d >= 0
@@ -1535,7 +1550,7 @@ class _MetricsGrid extends StatelessWidget {
           if (asset.change30d != 0) ...[
             _divider,
             _MetricRow(
-              label: '30d Change',
+              label: LocalizationService.instance.t('marketMetricChange30d'),
               value:
                   '${asset.change30d >= 0 ? '+' : ''}${asset.change30d.toStringAsFixed(2)}%',
               valueColor: asset.change30d >= 0
@@ -1545,7 +1560,9 @@ class _MetricsGrid extends StatelessWidget {
           ],
           if (asset.rank > 0) ...[
             _divider,
-            _MetricRow(label: 'Rank', value: '#${asset.rank}'),
+            _MetricRow(
+                label: LocalizationService.instance.t('marketMetricRank'),
+                value: '#${asset.rank}'),
           ],
         ],
       ),
@@ -1805,7 +1822,8 @@ class _TpSlSheetState extends State<_TpSlSheet> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                l.t('tpSlEntry', {'price': '\$${PriceFormatter.price(asset.price)}'}),
+                l.t('tpSlEntry',
+                    {'price': '\$${PriceFormatter.price(asset.price)}'}),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.5),
                   fontSize: 13,
@@ -1823,8 +1841,7 @@ class _TpSlSheetState extends State<_TpSlSheet> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: _isTakeProfit
-                            ? const Color(0xFF00C853)
-                                .withValues(alpha: 0.15)
+                            ? const Color(0xFF00C853).withValues(alpha: 0.15)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
@@ -1852,8 +1869,7 @@ class _TpSlSheetState extends State<_TpSlSheet> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: !_isTakeProfit
-                            ? const Color(0xFFFF1744)
-                                .withValues(alpha: 0.15)
+                            ? const Color(0xFFFF1744).withValues(alpha: 0.15)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
@@ -1924,8 +1940,7 @@ class _TpSlSheetState extends State<_TpSlSheet> {
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.04),
                 borderRadius: BorderRadius.circular(12),
-                border:
-                    Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
@@ -1982,7 +1997,9 @@ class _TpSlSheetState extends State<_TpSlSheet> {
                       borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(
-                  _isTakeProfit ? l.t('tpSlSetTakeProfit') : l.t('tpSlSetStopLoss'),
+                  _isTakeProfit
+                      ? l.t('tpSlSetTakeProfit')
+                      : l.t('tpSlSetStopLoss'),
                   style: const TextStyle(
                       fontWeight: FontWeight.w700, fontSize: 16),
                 ),
@@ -2077,7 +2094,8 @@ class _PriceAlertSheetState extends State<_PriceAlertSheet> {
                         size: 20, color: Color(0xFFFFD700)),
                     const SizedBox(width: 8),
                     Text(
-                      l.t('priceAlertTitle'),
+                      // Which coin the alert is for, not just «Ценовой алерт».
+                      '${l.t('priceAlertTitle')} ${asset.symbol}', // «Ценовой алерт — POWER»
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 17,
@@ -2090,7 +2108,10 @@ class _PriceAlertSheetState extends State<_PriceAlertSheet> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    l.t('priceAlertCurrent', {'price': '\$${_formatPrice(asset.price)}'}),
+                    // The text already has its «$» (every language): the
+                    // number goes in bare, or it reads «$$0.1236».
+                    l.t('priceAlertCurrent',
+                        {'price': _formatPrice(asset.price)}),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.5),
                       fontSize: 13,
@@ -2256,7 +2277,13 @@ class _PriceAlertSheetState extends State<_PriceAlertSheet> {
                                   size: 18),
                               const SizedBox(width: 10),
                               Text(
-                                  '${alert.isAbove ? l.t('priceAlertAbovePrice', {'price': '\$${_formatPrice(alert.targetPrice)}'}) : l.t('priceAlertBelowPrice', {'price': '\$${_formatPrice(alert.targetPrice)}'})}',
+                                  '${alert.isAbove ? l.t('priceAlertAbovePrice', {
+                                          'price':
+                                              '\$${_formatPrice(alert.targetPrice)}'
+                                        }) : l.t('priceAlertBelowPrice', {
+                                          'price':
+                                              '\$${_formatPrice(alert.targetPrice)}'
+                                        })}',
                                   style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 14,

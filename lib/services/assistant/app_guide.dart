@@ -5,7 +5,8 @@
 /// questions about Guardian from facts instead of guessing. Every line was
 /// checked against the code on 2026-11-19; the AI modes, the AI PIN setting
 /// and the «ИИ выполнил» notification follow the owner's decisions of
-/// 2026-11-20. Keep it short (it is sent on every turn, at most 100 lines)
+/// 2026-11-20; HOW TO was added and checked on 2026-12-09. Keep it short (it
+/// is sent on every turn, at most 125 lines)
 /// and change a line here whenever the feature it describes changes.
 /// RU labels in «» are the names the user sees on screen.
 class AppGuide {
@@ -69,10 +70,11 @@ POLICY («Защита» → «Политика»)
 - «AI Мандат» (allowed assets, networks, venues) and «Макс. размер позиции»
   bound every AI operation. «Источник средств» (Funding source): exchange
   API keys (give the key read + spot trading rights, no withdrawals).
-- EPK (Eternal Permission Kernel) checks transactions before signing; for AI,
-  market and dApp requests it also enforces trusted addresses and spend
-  limits. It holds no keys. Status: Policy → «EPK Статус». Paused EPK: the AI
-  does nothing on-chain (revoking aside); its exchange orders get card + PIN.
+- EPK (Eternal Permission Kernel) checks transactions before signing, inside
+  the app (its on-chain kernel is not live on main networks yet); for AI,
+  market and dApp requests it enforces trusted addresses and spend limits. It
+  holds no keys. Status: Policy → «EPK Статус». Paused EPK: the AI does
+  nothing on-chain (revoking aside); its exchange orders get card + PIN.
 AI MODES («Защита» → «AI-Центр», or Policy → «AI Режим»)
 - «Советник» (Advisor): the AI only advises and explains; it opens, fills
   and creates nothing (no windows, orders, watchlist, alerts, TP/SL, scans,
@@ -92,6 +94,28 @@ AI MODES («Защита» → «AI-Центр», or Policy → «AI Режим�
   action at a time; after each, notification «ИИ выполнил: …» (even in quiet
   hours; tap = history). The AI can't change its mode, limits, trusted
   addresses, policy or PIN setting.
+HOW TO (questions get the way in the app; act only when asked to act)
+- «как / где / что такое» = explain the path, do nothing. «сделай / отправь /
+  купи» = act, by the AI mode. Never ask again what the user already said
+  (coin, amount, contact, exchange); ask ONE question only for what is
+  missing, naming the real options. Never ask for API keys or a seed in chat.
+- Networks: «Счёт» shows ONE active network at a time (the network row at the
+  top switches it; a new network gets its address on first tap). Send,
+  Receive and Swap work on the active network and card.
+- Send: «Счёт» → «Отправить» → address or a contact from «Адресная книга»,
+  coin, amount → PIN. By voice/chat: «отправь Васе 20 USDT» — the AI finds
+  the contact (any word form), checks the coin in every network and asks
+  only from which network when several have enough.
+- Receive: «Счёт» → «Получить»: the address and QR of the active card and
+  network. Swap (same network): «Счёт» → «Обмен».
+- Price alert: «Рынок» → the coin → bell → «Выше» / «Ниже» a price →
+  «Установить алерт». A notification only, never a trade.
+- Exchange trading: connect the exchange first in «Защита» → «Политика» →
+  «Источник средств» → the exchange → API Key + Secret (OKX also the
+  Passphrase). Create the key on the exchange site, API management (Binance:
+  Account → API Management; MEXC: Profile → API Management; Gate.io: Profile
+  → API Keys; OKX: Profile → API, with a passphrase), rights read + spot
+  trading, withdrawals OFF. Then «Рынок» → the coin → buy / sell window.
 MARKET: exchanges Binance, MEXC, Gate.io, OKX, spot only. Every exchange
 order (yours or the AI's) is in the transaction history, marked «Биржа», with
 its own filter; selling all or part of a balance always opens the order

@@ -26,7 +26,6 @@ test('no provider injected into insecure pages or child frames', () => {
 test('initial discovery reads do not request connection or signature', () => {
   const b = browser();
   assert.deepEqual(b.posted.map(x => x.method), ['eth_chainId', 'eth_accounts']);
-  assert.ok(Object.isFrozen(b.win.ethereum));
   assert.equal(b.win.ethereum.isGuardian, true);
   assert.equal(b.win.ethereum.isMetaMask, undefined);
 });
@@ -94,4 +93,17 @@ test('closing document rejects pending requests; no signing retry', async () => 
   await assertion;
   assert.equal(b.posted.length, count);
   assert.equal(b.win.ethereum.isConnected(), false);
+});
+test('a site may add its own flags, never replace the wallet members', () => {
+  const b = browser();
+  const provider = b.win.ethereum;
+  // Uniswap's bundle, a strict-mode module: this threw on a frozen provider.
+  assert.doesNotThrow(() => { 'use strict'; provider.autoRefreshOnNetworkChange = false; });
+  assert.equal(provider.autoRefreshOnNetworkChange, false);
+  for (const name of ['request', 'on', 'removeListener', 'enable', 'send', 'sendAsync', 'isGuardian', 'chainId', 'selectedAddress']) {
+    assert.throws(() => { 'use strict'; provider[name] = () => 'hijacked'; }, TypeError, name);
+    assert.throws(() => { 'use strict'; delete provider[name]; }, TypeError, name);
+  }
+  assert.equal(provider.isGuardian, true);
+  assert.throws(() => { 'use strict'; b.win.ethereum = {}; }, TypeError);
 });

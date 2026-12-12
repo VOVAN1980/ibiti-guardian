@@ -27,9 +27,9 @@ graph TD
 
 ### 1. Voice & Intent Resolution Pipeline
 * **VoiceTurnController**: Manages speech recording sessions and coordinates flow between audio devices, Speech-To-Text, and the LLM engine.
-* **TranscriptionService**: Sends the recorded audio over HTTPS to OpenAI speech-to-text (gpt-4o-mini-transcribe).
+* **TranscriptionService**: Sends the recorded audio over HTTPS to OpenAI speech-to-text (gpt-transcribe).
 * **GuardianAssistantService (Guardian AI)**: Decodes the natural language transcription into a structured JSON trade payload (e.g., action, amount, symbol, target platform).
-* **TtsService (OpenAI / GPT-4o-mini-tts)**: Synthesizes responses using pronunciation-optimized prompts to prevent syllable skipping, foreign accents, or spelling out long IDs.
+* **TtsService (OpenAI / gpt-realtime-2.1-mini, Realtime API)**: Synthesizes responses using pronunciation-optimized prompts to prevent syllable skipping, foreign accents, or spelling out long IDs. Each reply is sent as an out-of-band response with no conversation context and is read word for word (`RealtimeSpeechSession`).
 
 ### 2. Guard & Security Layer
 * **Heuristic Policy Engine**: Inspects the trade payload against safety constraints (daily budgets, per-transaction limits, allowed assets, and platform statuses).

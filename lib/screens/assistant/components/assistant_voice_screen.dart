@@ -579,13 +579,15 @@ class _AssistantVoiceScreenState extends State<AssistantVoiceScreen>
     final isSpeaking = s == VoiceTurnState.speaking;
 
     final t = LocalizationService.instance;
+    // One tap starts recording, the next one sends what was said (see
+    // _onMicTap): the hints say "tap", never "hold" / "release".
     final String label = isRecording
-        ? t.t('voiceRelease').toUpperCase()
+        ? t.t('voiceTapToSend', {'default': 'Tap to send'}).toUpperCase()
         : isBusy
             ? '${t.t('voiceProcessing').toUpperCase()}…'
             : isSpeaking
                 ? t.t('voiceTapToStop').toUpperCase()
-                : t.t('voiceHold').toUpperCase();
+                : t.t('voiceTapToTalk').toUpperCase();
 
     final buttonSize = compact ? 72.0 : 96.0;
 

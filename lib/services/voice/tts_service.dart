@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
-import 'package:ibiti_guardian/services/assistant/openai_http.dart';
+import 'package:ibiti_guardian/services/voice/realtime_speech.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/assistant/api_key_provider.dart';
@@ -12,27 +11,35 @@ import 'package:ibiti_guardian/models/jarvis_personality.dart';
 import 'package:ibiti_guardian/services/assistant/voice_greeting_service.dart';
 import 'package:ibiti_guardian/services/voice/ai_voice.dart';
 
-/// Converts text to speech using OpenAI gpt-4o-mini-tts and plays it back.
+/// Converts text to speech with OpenAI gpt-realtime-2.1-mini
+/// ([RealtimeSpeechSession]) and plays it back.
+///
+/// tts-1 and gpt-4o-mini-tts, used before, shut down on 2027-01-06; the
+/// "stable voice" (tts-1) switch went with them.
 ///
 /// Supports two modes:
-///   1. `speak(text)` — legacy, plays full text as single chunk.
+///   1. `speak(text)` — plays full text as single chunk.
 ///   2. `speakStream(chunks)` — streaming, plays chunks as they arrive
-///      with concurrent prefetch for seamless audio.
+///      while the next chunk is already being voiced.
 ///
-/// Cost: $0.60/1M input chars + $12/1M audio output tokens.
-/// A typical 100-word response ≈ $0.0001 — the primary voice pipeline.
+/// Cost: about $0.024 per minute of speech (audio output) plus $0.60/1M
+/// text input tokens.
 class TtsService {
   TtsService._();
   static final instance = TtsService._();
 
   static const _log = GuardianLogger('TTS');
 
-  static const _endpoint = 'https://api.openai.com/v1/audio/speech';
+  /// The approved conversational pace (sent as the realtime voice speed).
   static const double speechRate = 0.98;
 
-  String get _model {
-    final useStable = SettingsService.instance.settings.useStableVoice;
-    return useStable ? 'tts-1' : 'gpt-4o-mini-tts';
+  /// How long to wait for a WAV reply to finish playing: its own length plus
+  /// 5 s. A fixed wait cut long replies or kept the mic closed too long.
+  @visibleForTesting
+  static Duration playbackTimeoutFor(Uint8List wav) {
+    final pcmBytes = wav.length > 44 ? wav.length - 44 : 0;
+    final ms = pcmBytes * 1000 ~/ (RealtimeSpeechSession.sampleRate * 2);
+    return Duration(milliseconds: ms + 5000);
   }
 
   // The two voices offered in Settings (AiVoice): male cedar, female marin.
@@ -40,20 +47,15 @@ class TtsService {
   // personality never picks the voice.
   static const _validVoices = {AiVoice.male, AiVoice.female};
 
-  // tts-1 (Stable voice mode) has no cedar or marin: the closest classic
-  // voice of the same gender.
-  static const _stableVoices = {AiVoice.male: 'onyx', AiVoice.female: 'nova'};
-
   /// The voice sent to OpenAI for the saved [voiceId]: one of the two
-  /// Settings voices, or its tts-1 equivalent when [stable].
+  /// Settings voices.
   @visibleForTesting
-  static String voiceFor(String? voiceId, {required bool stable}) {
-    var voice = AiVoice.normalize(voiceId);
-    if (!_validVoices.contains(voice)) voice = AiVoice.male;
-    return stable ? (_stableVoices[voice] ?? 'onyx') : voice;
+  static String voiceFor(String? voiceId) {
+    final voice = AiVoice.normalize(voiceId);
+    return _validVoices.contains(voice) ? voice : AiVoice.male;
   }
 
-  /// Voice instructions for gpt-4o-mini-tts. [character] is the personality
+  /// Voice style instructions. [character] is the personality
   /// description. In Russian the voice is described in the grammatical
   /// gender of the chosen voice ([female]); the English text is neutral.
   @visibleForTesting
@@ -115,6 +117,9 @@ class TtsService {
   /// Audio chunk queue for streaming playback.
   StreamController<Uint8List>? _chunkQueue;
 
+  /// The realtime voice connection of the current [speak]/[speakStream].
+  RealtimeSpeechSession? _session;
+
   JarvisPersonality get _activePersonality {
     try {
       final mode = VoiceGreetingService.instance.currentPersonaMode;
@@ -135,12 +140,29 @@ class TtsService {
 
   /// Always the voice chosen in Settings ([AiVoice.current]).
   String _resolveVoice() {
-    final useStable = SettingsService.instance.settings.useStableVoice;
-    final voice = voiceFor(AiVoice.current, stable: useStable);
+    final voice = voiceFor(AiVoice.current);
     _log.d('_resolveVoice: saved='
         '${SettingsService.instance.settings.preferredAiVoiceId} '
-        'model=$_model → using=$voice');
+        '→ using=$voice');
     return voice;
+  }
+
+  /// A new voice connection for one [speak]/[speakStream]; [stop] closes it.
+  RealtimeSpeechSession _openSession(
+      String apiKey, String voice, String instructions) {
+    final session = RealtimeSpeechSession(
+      apiKey: apiKey,
+      voice: voice,
+      style: instructions,
+      speed: speechRate,
+    );
+    _session = session;
+    return session;
+  }
+
+  Future<void> _closeSession(RealtimeSpeechSession session) async {
+    if (identical(_session, session)) _session = null;
+    await session.close();
   }
 
   String _resolveInstructions({String? languageCode}) {
@@ -159,12 +181,12 @@ class TtsService {
   }
 
   // ── Streaming TTS ─────────────────────────────────────────────────────────
-  // Accepts a stream of text chunks, fires TTS for each concurrently with
-  // playback, and plays audio chunks in order via a StreamController queue.
+  // Accepts a stream of text chunks, voices each one while the previous one
+  // plays, and plays audio chunks in order via a StreamController queue.
 
   /// Play speech from a stream of text chunks.
-  /// Each chunk fires a TTS request; audio plays as soon as ready.
-  /// First chunk plays immediately; subsequent chunks queue behind.
+  /// The voice connection opens at once, while the first chunk is still
+  /// being written; each chunk plays as soon as it is voiced.
   Future<void> speakStream(
     Stream<String> chunks, {
     String? languageCode,
@@ -185,16 +207,17 @@ class TtsService {
     // Start the playback consumer (plays chunks in order).
     final playbackDone = _consumeQueue(queue.stream);
 
-    // Fire TTS requests for each chunk, add results to queue.
+    // Voice each chunk, add results to queue.
     final voice = _resolveVoice();
     final instructions = _resolveInstructions(languageCode: languageCode);
-    final model = _model;
+    final session = _openSession(apiKey, voice, instructions);
+    unawaited(session.warmUp());
     final personality = _activePersonality.name;
     final language =
         languageCode ?? SettingsService.instance.settings.languageCode;
 
     _log.i('==== TTS STREAM REQUEST AUDIT ====');
-    _log.i('Model: $model');
+    _log.i('Model: ${RealtimeSpeechSession.model}');
     _log.i('Voice: $voice');
     _log.i('Personality: $personality');
     _log.i('Language: $language');
@@ -209,8 +232,7 @@ class TtsService {
       Future<Uint8List?>? nextTtsFuture;
 
       if (await iterator.moveNext()) {
-        nextTtsFuture =
-            _fetchTts(iterator.current, voice, instructions, apiKey);
+        nextTtsFuture = _fetchTts(session, iterator.current);
       }
 
       while (nextTtsFuture != null) {
@@ -220,8 +242,7 @@ class TtsService {
         nextTtsFuture = null;
 
         if (await iterator.moveNext()) {
-          nextTtsFuture =
-              _fetchTts(iterator.current, voice, instructions, apiKey);
+          nextTtsFuture = _fetchTts(session, iterator.current);
         }
 
         chunkIndex++;
@@ -245,6 +266,7 @@ class TtsService {
 
     // Wait for all audio to finish playing.
     await playbackDone;
+    await _closeSession(session);
 
     if (!_cancelled) {
       _isSpeaking = false;
@@ -267,7 +289,7 @@ class TtsService {
         } catch (_) {
           // BytesSource not supported — write to temp file.
           final dir = await getTemporaryDirectory();
-          final file = File('${dir.path}/guardian_tts_chunk.mp3');
+          final file = File('${dir.path}/guardian_tts_chunk.wav');
           await file.writeAsBytes(bytes);
           await _player.play(DeviceFileSource(file.path));
         }
@@ -281,7 +303,7 @@ class TtsService {
         // Wait for this chunk to finish playing.
         try {
           await _player.onPlayerComplete.first.timeout(
-            const Duration(seconds: 30),
+            playbackTimeoutFor(bytes),
           );
         } on TimeoutException {
           _log.d('Chunk playback timeout — continuing');
@@ -292,52 +314,20 @@ class TtsService {
     }
   }
 
-  /// Fetch TTS audio bytes for a text chunk.
+  /// Voiced audio (WAV bytes) for one text chunk, or null on failure.
   Future<Uint8List?> _fetchTts(
-      String text, String voice, String instructions, String apiKey) async {
+      RealtimeSpeechSession session, String text) async {
     try {
       final truncated =
           text.length > 1000 ? '${text.substring(0, 1000)}…' : text;
-
-      final bodyObj = {
-        'model': _model,
-        'input': truncated,
-        'voice': voice,
-        'response_format': 'mp3',
-        'speed': speechRate,
-      };
-      if (_model == 'gpt-4o-mini-tts') {
-        bodyObj['instructions'] = instructions;
-      }
-
-      final fetchStarted = DateTime.now();
-      final response = await OpenAiHttp
-          .post(
-            Uri.parse(_endpoint),
-            headers: {
-              'Authorization': 'Bearer $apiKey',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(bodyObj),
-          )
-          .timeout(const Duration(seconds: 15));
-
-      if (response.statusCode != 200) {
-        _log.e('TTS HTTP ${response.statusCode}');
-        return null;
-      }
-      _log.i('[AiLatency] tts fetch ms='
-          '${DateTime.now().difference(fetchStarted).inMilliseconds} '
-          'chars=${truncated.length}');
-
-      return response.bodyBytes;
+      return await session.synthesize(truncated);
     } catch (e) {
       _log.e('_fetchTts error', e);
       return null;
     }
   }
 
-  // ── Legacy single-shot TTS ────────────────────────────────────────────────
+  // ── Single-shot TTS ───────────────────────────────────────────────────────
 
   /// Speak [text]. Returns after playback completes.
   /// Truncates to 1000 chars to keep latency and cost bounded.
@@ -355,13 +345,12 @@ class TtsService {
     final truncated = text.length > 1200 ? '${text.substring(0, 1200)}…' : text;
     final voice = _resolveVoice();
     final instructions = _resolveInstructions(languageCode: languageCode);
-    final model = _model;
     final personality = _activePersonality.name;
     final language =
         languageCode ?? SettingsService.instance.settings.languageCode;
 
     _log.i('==== TTS REQUEST AUDIT ====');
-    _log.i('Model: $model');
+    _log.i('Model: ${RealtimeSpeechSession.model}');
     _log.i('Voice: $voice');
     _log.i('Personality: $personality');
     _log.i('Language: $language');
@@ -371,43 +360,22 @@ class TtsService {
 
     _log.d('Speaking (${truncated.length} chars, voice=$voice)');
 
+    final session = _openSession(apiKey, voice, instructions);
+    _cancelled = false;
     try {
       _isSpeaking = true;
       // NOTE: isSpeaking.value stays false here intentionally.
       // We only set it to true AFTER audio actually starts playing,
       // so the Orb mouth animation is synchronized with real audio.
 
-      final bodyObj = {
-        'model': _model,
-        'input': truncated,
-        'voice': voice,
-        'response_format': 'mp3',
-        'speed': speechRate,
-      };
-      if (_model == 'gpt-4o-mini-tts') {
-        bodyObj['instructions'] = instructions;
-      }
+      final audio = await session.synthesize(truncated);
+      if (audio == null || _cancelled) return;
 
-      final response = await OpenAiHttp
-          .post(
-            Uri.parse(_endpoint),
-            headers: {
-              'Authorization': 'Bearer $apiKey',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(bodyObj),
-          )
-          .timeout(const Duration(seconds: 30));
-
-      if (response.statusCode != 200) {
-        _log.e('HTTP ${response.statusCode}');
-        return;
-      }
-
-      // Write mp3 to temp file then play — audioplayers needs a file source.
+      // Write the WAV to a temp file then play — audioplayers needs a file.
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/guardian_tts.mp3');
-      await file.writeAsBytes(response.bodyBytes);
+      final file = File('${dir.path}/guardian_tts.wav');
+      await file.writeAsBytes(audio);
+      if (_cancelled) return;
 
       await _player.play(DeviceFileSource(file.path));
       // NOW audio is actually playing → signal mouth animation.
@@ -416,7 +384,7 @@ class TtsService {
       // Wait for playback to complete (with timeout safety net).
       try {
         await _player.onPlayerComplete.first.timeout(
-          const Duration(seconds: 60),
+          playbackTimeoutFor(audio),
         );
       } on TimeoutException catch (_) {
         _log.d('Playback timeout — continuing');
@@ -426,6 +394,7 @@ class TtsService {
     } catch (e) {
       _log.e('speak() error', e);
     } finally {
+      await _closeSession(session);
       _isSpeaking = false;
       isSpeaking.value = false;
     }
@@ -441,6 +410,10 @@ class TtsService {
       _chunkQueue!.close();
     }
     _chunkQueue = null;
+
+    final session = _session;
+    _session = null;
+    if (session != null) unawaited(session.close());
 
     try {
       await _player.stop();

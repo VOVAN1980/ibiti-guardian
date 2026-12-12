@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ibiti_guardian/models/tx_status.dart';
@@ -190,8 +191,8 @@ class _TxStatusCardState extends State<TxStatusCard>
               Clipboard.setData(ClipboardData(text: widget.txHash));
               HapticFeedback.lightImpact();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Hash copied'),
+                SnackBar(
+                  content: Text(LocalizationService.instance.t('txHashCopied')),
                   duration: Duration(seconds: 1),
                   behavior: SnackBarBehavior.floating,
                 ),

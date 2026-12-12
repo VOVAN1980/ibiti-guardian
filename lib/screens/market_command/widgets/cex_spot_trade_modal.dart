@@ -9,6 +9,7 @@ import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 import 'package:ibiti_guardian/theme/guardian_text_styles.dart';
+import 'package:ibiti_guardian/utils/insufficient_funds.dart';
 
 class CexSpotTradeModal extends StatefulWidget {
   final MarketAsset asset;
@@ -73,6 +74,10 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
 
   bool _isLoadingBalance = true;
   double _usdtBalance = 0.0;
+
+  /// The balance really came from the exchange. A failed read shows 0 and
+  /// must not be taken for "you have nothing".
+  bool _balanceKnown = false;
   bool _isConfirming = false;
   bool _isSuccess = false;
   bool _isExecuting = false;
@@ -101,6 +106,16 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
 
   double get _totalUsdt => _isBuy ? _inputAmount : _inputAmount * _assetPrice;
   double get _totalToken => _isBuy ? _inputAmount / _assetPrice : _inputAmount;
+
+  /// "Not enough USDT on MEXC: you have 2.15, need 5." when a buy asks for
+  /// more than the exchange balance; null otherwise or when unknown.
+  String? get _shortfall {
+    if (!_isBuy || _isLoadingBalance || !_balanceKnown) return null;
+    final need = _totalUsdt;
+    if (need <= 0 || !exceedsBalance(need, _usdtBalance)) return null;
+    return insufficientFundsText(_quoteAsset, _usdtBalance, need,
+        exchangeId: _exchangeId);
+  }
 
   String _quoteAsset = 'USDT';
 
@@ -152,18 +167,24 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
     });
     try {
       double bal = 0.0;
+      var known = false;
       if (_exchangeId == 'okx') {
         final adapter = ExchangeOrderService.instance.adapterFor(_exchangeId);
         if (adapter != null) {
           bal = await adapter.fetchAssetBalance(_quoteAsset);
+          // The OKX read returns 0 on failure too: only a positive answer
+          // is a known balance.
+          known = bal > 0;
         }
       } else {
         final res = await ExchangeAccountStore.instance.fetchUsdtBalance(_exchangeId);
         bal = res ?? 0.0;
+        known = res != null;
       }
       if (mounted) {
         setState(() {
           _usdtBalance = bal;
+          _balanceKnown = known;
           _isLoadingBalance = false;
         });
       }
@@ -231,6 +252,10 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
   }
 
   void _confirmExecution() {
+    if (_shortfall != null) {
+      setState(() => _isConfirming = false);
+      return;
+    }
     _executeOrder();
   }
 
@@ -473,13 +498,21 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                 if (amount <= 0) {
                   return isRu ? 'Сумма должна быть больше 0' : 'Amount must be greater than 0';
                 }
-                if (_isBuy && amount > _usdtBalance) {
-                  // Warning only, do not strictly block in demo mode if balance is 0
-                }
-                return null;
+                return _shortfall;
               },
               onChanged: (val) => setState(() {}),
             ),
+            if (_shortfall != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _shortfall!,
+                style: const TextStyle(
+                  color: GuardianColors.danger,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
 
             // ── Preview/Total Value ────────────────────────────────────────────
@@ -606,7 +639,9 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: _isExecuting ? null : _handleExecute,
+                    onPressed: _isExecuting || _shortfall != null
+                        ? null
+                        : _handleExecute,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       backgroundColor: _isBuy

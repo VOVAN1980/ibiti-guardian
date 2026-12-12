@@ -27,6 +27,10 @@ class TransactionExplanation {
   /// Bullet-point warnings derived from simulation flags.
   final List<String> warnings;
 
+  /// A warning the user must read before anything else (address poisoning):
+  /// shown in full at the top of the card, not as a badge.
+  final String? alert;
+
   const TransactionExplanation({
     required this.headline,
     required this.detail,
@@ -36,7 +40,20 @@ class TransactionExplanation {
     required this.riskSummary,
     required this.severity,
     required this.warnings,
+    this.alert,
   });
 
   bool get hasWarnings => warnings.isNotEmpty;
+
+  TransactionExplanation withAlert(String? alert) => TransactionExplanation(
+        headline: headline,
+        detail: detail,
+        signingExplanation: signingExplanation,
+        expectedOutcome: expectedOutcome,
+        simulationSummary: simulationSummary,
+        riskSummary: riskSummary,
+        severity: severity,
+        warnings: warnings,
+        alert: alert,
+      );
 }

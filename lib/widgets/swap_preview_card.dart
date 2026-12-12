@@ -161,23 +161,23 @@ class _SwapPreviewCardState extends State<SwapPreviewCard> {
               children: [
                 // ── Amounts ────────────────────────────────────────────────
                 _InfoRow(
-                  label: 'You send',
+                  label: LocalizationService.instance.t('swapYouSend'),
                   value: '${plan.swapStep.amount?.toStringAsFixed(4) ?? '?'} '
                       '${plan.swapStep.tokenSymbol ?? ''}',
                 ),
                 _InfoRow(
-                  label: 'Expected receive',
+                  label: LocalizationService.instance.t('swapExpectedReceive'),
                   value: '≈ ${expectedOutEth.toStringAsFixed(6)} '
                       '${plan.swapStep.targetTokenSymbol ?? ''}',
                 ),
                 _InfoRow(
-                  label: 'Min guaranteed',
+                  label: LocalizationService.instance.t('swapMinGuaranteed'),
                   value: '≥ ${minOutEth.toStringAsFixed(6)} '
                       '${plan.swapStep.targetTokenSymbol ?? ''}',
                   valueColor: GuardianColors.accent,
                 ),
                 _InfoRow(
-                  label: 'Price impact',
+                  label: LocalizationService.instance.t('swapPriceImpact'),
                   value: '${quote.priceImpactPct.toStringAsFixed(2)}%',
                   valueColor: quote.priceImpactPct > 5
                       ? GuardianColors.danger
@@ -186,21 +186,21 @@ class _SwapPreviewCardState extends State<SwapPreviewCard> {
                           : null,
                 ),
                 _InfoRow(
-                  label: 'Network fee',
+                  label: LocalizationService.instance.t('txDetailFee'),
                   value: '≈ ${feeEth.toStringAsFixed(6)} native',
                 ),
                 _InfoRow(
-                  label: 'Provider',
+                  label: LocalizationService.instance.t('swapProvider'),
                   value: quote.providerName,
                 ),
                 if (routeSummary.isNotEmpty)
                   _InfoRow(
-                    label: 'Route',
+                    label: LocalizationService.instance.t('swapRoute'),
                     value: routeSummary,
                     valueColor: GuardianColors.textSecondary,
                   ),
                 _InfoRow(
-                  label: 'Execution path',
+                  label: LocalizationService.instance.t('swapExecutionPath'),
                   value: widget.executionPath.label,
                   valueColor: GuardianColors.accent,
                 ),

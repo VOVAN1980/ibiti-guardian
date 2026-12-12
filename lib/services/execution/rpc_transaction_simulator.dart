@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/models/rpc_simulation_result.dart';
 import 'package:ibiti_guardian/models/transaction_request.dart';
 import 'package:ibiti_guardian/services/execution/clients/solana_rpc_client.dart';
@@ -123,9 +124,7 @@ class RpcTransactionSimulator implements RpcSimulator {
         tx.atomicAmount ?? BigInt.from((amount * 1000000000).round());
     final balance = await client.getBalanceLamports(tx.fromAddress);
     if (balance < lamports) {
-      return RpcSimulationResult.revert(
-        'Insufficient SOL balance for this transfer.',
-      );
+      return RpcSimulationResult.revert(_notEnough('SOL'));
     }
 
     return RpcSimulationResult.ok(
@@ -158,9 +157,7 @@ class RpcTransactionSimulator implements RpcSimulator {
         tx.atomicAmount ?? BigInt.from((amount * 1000000).round());
     final balance = await client.getBalanceSun(tx.fromAddress);
     if (balance < amountSun) {
-      return RpcSimulationResult.revert(
-        'Insufficient TRX balance for this transfer.',
-      );
+      return RpcSimulationResult.revert(_notEnough('TRX'));
     }
 
     await client.buildTransferTransaction(
@@ -268,10 +265,19 @@ class RpcTransactionSimulator implements RpcSimulator {
     return decoded['result'] as T;
   }
 
+  static String _notEnough(String symbol) =>
+      LocalizationService.instance.t('simNotEnoughForTransfer', {
+        'symbol': symbol,
+        'default': 'Not enough {symbol} for this transfer.',
+      });
+
   String _humanizeRpcError(Object error) {
     final raw = error.toString();
     if (raw.contains('insufficient funds')) {
-      return 'Insufficient native balance for value and gas.';
+      return LocalizationService.instance.t('simNotEnoughNative', {
+        'default':
+            "Not enough of the network's coin for the amount and the fee.",
+      });
     }
     if (raw.contains('execution reverted')) {
       return raw;

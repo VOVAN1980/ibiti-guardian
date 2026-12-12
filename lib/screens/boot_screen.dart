@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'dart:io' show Platform;
 import "package:flutter/material.dart";
 import "package:flutter/scheduler.dart";
@@ -328,7 +329,7 @@ class _BootScreenState extends State<BootScreen> with TickerProviderStateMixin {
                 ElevatedButton.icon(
                   onPressed: _retryInitialization,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Retry'),
+                  label: Text(LocalizationService.instance.t('btnRetry')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: GuardianColors.accent,
                     foregroundColor: Colors.black,

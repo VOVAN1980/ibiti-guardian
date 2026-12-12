@@ -16,7 +16,7 @@ IBITI Guardian is built with privacy as a core engineering specification. IBITI 
 * **No analytics**: There are no marketing trackers, analytics cookies or fingerprinting SDKs in the app.
 
 ## 3. Third-Party Services
-* **OpenAI**: Speech recognition (gpt-4o-mini-transcribe), voice synthesis (gpt-4o-mini-tts, or tts-1 for the stable voice) and the AI assistant. When you talk to the assistant, your message is sent together with wallet context:
+* **OpenAI**: Speech recognition (gpt-transcribe), voice synthesis (gpt-realtime-2.1-mini) and the AI assistant. When you talk to the assistant, your message is sent together with wallet context:
   * shortened addresses (for example `0x7376…9015`) and the active network;
   * asset balances and their USD value, and the status of your latest transaction;
   * your AI settings and limits, and your saved assistant preferences and voice macros.

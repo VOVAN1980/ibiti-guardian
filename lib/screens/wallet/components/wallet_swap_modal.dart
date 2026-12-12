@@ -5,6 +5,7 @@ import 'package:ibiti_guardian/screens/vault/vault_unlock_screen.dart';
 import 'package:ibiti_guardian/screens/vault/components/privy_auth_modal.dart';
 import 'package:ibiti_guardian/services/assistant/screen_context_service.dart';
 import 'package:ibiti_guardian/utils/token_symbol_normalizer.dart';
+import 'package:ibiti_guardian/utils/insufficient_funds.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -511,13 +512,12 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
     _executeInlineSwap();
   }
 
-  String _coinUnavailableNote(String symbol) => LocalizationService.instance
-      .t('swapAiCoinUnavailable', {
+  String _coinUnavailableNote(String symbol) =>
+      LocalizationService.instance.t('swapAiCoinUnavailable', {
         'symbol': symbol,
         'default': "{symbol} can't be picked on this network. Choose the "
             'coins and enter the amount yourself.',
-      })
-      .replaceAll('{symbol}', symbol);
+      }).replaceAll('{symbol}', symbol);
 
   String _checkAndTapNote() =>
       LocalizationService.instance.t('swapAiQuoteNotChecked', {
@@ -580,6 +580,26 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
   /// Inline swap: get quote → show preview → user confirms → execute.
   Future<void> _executeInlineSwap() async {
     if (_inputAmount <= 0 || _toAsset == null) return;
+
+    // More than the wallet holds of a coin it really has: say so before any
+    // quote. A stand-in row (a coin not in the wallet list) is not checked.
+    final from = _fromAsset;
+    if (from != null) {
+      final held = _assets.cast<WalletAsset?>().firstWhere(
+            (a) =>
+                a!.symbol.toUpperCase() == from.symbol.toUpperCase() &&
+                a.address.toLowerCase() == from.address.toLowerCase(),
+            orElse: () => null,
+          );
+      if (held != null && exceedsBalance(_inputAmount, held.balance)) {
+        setState(() {
+          _flowState = _SwapFlowState.error;
+          _swapError =
+              insufficientFundsText(held.symbol, held.balance, _inputAmount);
+        });
+        return;
+      }
+    }
 
     final fromSymbol = _fromAsset?.symbol ?? _nativeSymbol;
     final toSymbol = _toAsset?.symbol ?? _nativeSymbol;
@@ -1360,7 +1380,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
           child: Column(
             children: [
               _FeeRow(
-                label: 'Provider',
+                label: LocalizationService.instance.t('swapProvider'),
                 value: quote.providerName,
               ),
               const SizedBox(height: 6),
@@ -1390,7 +1410,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
               if (plan.requiresApproval) ...[
                 const SizedBox(height: 6),
                 _FeeRow(
-                  label: 'Steps',
+                  label: LocalizationService.instance.t('swapSteps'),
                   value: '1. Approve → 2. Swap',
                 ),
               ],
@@ -1472,7 +1492,8 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: const Text('TX hash copied'),
+                        content: Text(
+                            LocalizationService.instance.t('txHashCopied')),
                         duration: const Duration(seconds: 2),
                         backgroundColor: GuardianColors.surface,
                         behavior: SnackBarBehavior.floating,

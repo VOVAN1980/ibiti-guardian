@@ -82,7 +82,7 @@ class _AuditHistoryScreenState extends State<AuditHistoryScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                e.actionLabel.toUpperCase(),
+                                _auditLabel(e.actionLabel),
                                 style: GuardianTextStyles.titleMedium.copyWith(
                                   color: isBlock
                                       ? GuardianColors.danger
@@ -109,7 +109,7 @@ class _AuditHistoryScreenState extends State<AuditHistoryScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              e.summary,
+                              _auditSummary(e.summary),
                               style: GuardianTextStyles.bodyPrimary
                                   .copyWith(fontSize: 14),
                             ),
@@ -132,8 +132,8 @@ class _AuditHistoryScreenState extends State<AuditHistoryScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  LocalizationService.instance.t(
-                                      'auditBlocked', {
+                                  LocalizationService.instance
+                                      .t('auditBlocked', {
                                     'msg': e.result.message,
                                     'default': 'Blocked: ${e.result.message}',
                                   }),
@@ -179,4 +179,43 @@ class _AuditHistoryScreenState extends State<AuditHistoryScreen> {
     }
     return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} $timeStr';
   }
+}
+
+/// The entry kind in the app language. Entries are stored with English
+/// codes; the common ones are shown translated, the rest as they are.
+String _auditLabel(String code) {
+  const keys = {
+    'NETWORK': 'auditLabelNetwork',
+    'COPY': 'auditLabelCopy',
+    'SEND': 'auditLabelSend',
+    'SWAP': 'auditLabelSwap',
+    'APPROVE': 'auditLabelApprove',
+    'REVOKE': 'auditLabelRevoke',
+    'MARKET_SWAP_ALLOWED': 'auditLabelSwapAllowed',
+    'MARKET_SWAP_BLOCKED': 'auditLabelSwapBlocked',
+    'AUTOMATION_SYSTEM': 'auditLabelAutomation',
+    'RECONCILIATION_CORRECTION': 'auditLabelReconcile',
+    'AI WHITELIST': 'auditLabelWhitelist',
+  };
+  final key = keys[code.toUpperCase()];
+  return key == null
+      ? code.toUpperCase()
+      : LocalizationService.instance.t(key).toUpperCase();
+}
+
+/// The two most frequent summaries, translated; others as stored.
+String _auditSummary(String summary) {
+  final l = LocalizationService.instance;
+  final network =
+      RegExp(r'^Switched network (.+) -> (.+)$').firstMatch(summary);
+  if (network != null) {
+    return l.t('auditSummaryNetwork',
+        {'from': network.group(1)!, 'to': network.group(2)!});
+  }
+  final copy = RegExp(r'^Copied (.+) address (.+)$').firstMatch(summary);
+  if (copy != null) {
+    return l.t('auditSummaryCopy',
+        {'network': copy.group(1)!, 'address': copy.group(2)!});
+  }
+  return summary;
 }

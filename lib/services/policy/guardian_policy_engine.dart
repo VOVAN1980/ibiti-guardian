@@ -4,7 +4,9 @@ import 'package:ibiti_guardian/models/simulation_result.dart';
 import 'package:ibiti_guardian/models/rpc_simulation_result.dart';
 import 'package:ibiti_guardian/models/policy_profile.dart';
 import 'package:ibiti_guardian/models/execution_path.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
+import 'package:ibiti_guardian/services/security/lookalike_address.dart';
 import 'package:ibiti_guardian/services/policy/tx_usd_valuer.dart';
 import 'package:ibiti_guardian/services/swap/swap_provider.dart'
     show SwapSlippagePolicy;
@@ -153,8 +155,10 @@ class GuardianPolicyEngine {
     if (!usersOwnTx && aiSettings.mode == AiMode.manual) {
       rules.add('AI_MODE_MANUAL_BLOCK');
       return PolicyResult.block(
-        'AI mode is Advisor: the AI only advises and will not act. '
-        'Switch to Manual or Autonomous in AI Control to let it act.',
+        _r(
+            'policyReasonAdvisor',
+            'AI mode is Advisor: the AI only advises and will not act. '
+                'Switch to Manual or Autonomous in AI Control to let it act.'),
         rules: rules,
         severity: PolicySeverity.warning,
         epkAvailable: epkAvail,
@@ -172,8 +176,11 @@ class GuardianPolicyEngine {
         !aiSettings.allowedActions.contains(aiAction)) {
       rules.add('AI_ACTION_NOT_ALLOWED');
       return PolicyResult.block(
-        'The action "${tx.type.name}" is not enabled in your AI settings. '
-        'Enable it in AI Center → Allowed Actions.',
+        _r(
+            'policyReasonActionOff',
+            'The action "${tx.type.name}" is not enabled in your AI settings. '
+                'Enable it in AI Center → Allowed Actions.',
+            {'action': tx.type.name}),
         rules: rules,
         severity: PolicySeverity.warning,
         epkAvailable: epkAvail,
@@ -184,7 +191,10 @@ class GuardianPolicyEngine {
     if (!rpcSim.success) {
       rules.add('RPC_REVERT_DETECTED');
       return PolicyResult.block(
-        'Transaction would fail on-chain: ${rpcSim.revertReason ?? "Execution reverted."}',
+        _r(
+            'policyReasonWouldFail',
+            'Transaction would fail on-chain: ${rpcSim.revertReason ?? "Execution reverted."}',
+            {'reason': rpcSim.revertReason ?? 'Execution reverted.'}),
         rules: rules,
         epkAvailable: epkAvail,
       );
@@ -199,7 +209,8 @@ class GuardianPolicyEngine {
       } else {
         rules.add('STATIC_CRITICAL_BLOCK');
         return PolicyResult.block(
-          'Critical risk detected and destination is not trusted.',
+          _r('policyReasonCritical',
+              'Critical risk detected and destination is not trusted.'),
           severity: PolicySeverity.danger,
           rules: rules,
           epkAvailable: epkAvail,
@@ -225,7 +236,8 @@ class GuardianPolicyEngine {
         );
       case TransactionType.unknown:
         return PolicyResult.block(
-            'Unknown transaction type cannot be safely executed.',
+            _r('policyReasonUnknownType',
+                'Unknown transaction type cannot be safely executed.'),
             rules: rules);
     }
   }
@@ -254,7 +266,8 @@ class GuardianPolicyEngine {
 
     final nextRules = [...result.appliedRules, 'EPK_REQUIRED_UNAVAILABLE'];
     return PolicyResult.block(
-      'This action requires active on-chain EPK protection. Resume or deploy EPK before executing it.',
+      _r('policyReasonEpkRequired',
+          'This action requires active on-chain EPK protection. Resume or deploy EPK before executing it.'),
       severity: PolicySeverity.danger,
       rules: nextRules,
       epkRequired: true,
@@ -296,7 +309,23 @@ class GuardianPolicyEngine {
     if (tx.amount != null && usd > sendLimit) {
       rules.add('PROFILE_LIMIT_EXCEEDED');
       return PolicyResult.block(
-        'Send amount exceeds your active profile limit (\$${sendLimit.toStringAsFixed(0)}).',
+        _r(
+            'policyReasonSendLimit',
+            'Send amount exceeds your active profile limit (\$${sendLimit.toStringAsFixed(0)}).',
+            {'limit': sendLimit.toStringAsFixed(0)}),
+        rules: rules,
+        epkAvailable: epkAvail,
+      );
+    }
+
+    // A look-alike of a known address (address poisoning): the owner's own
+    // Send window warns and asks for an explicit "I checked" (danger
+    // severity below); the AI, automation and anything else never send there.
+    if (staticSim.flags.contains(SimulationFlag.lookalikeRecipient) &&
+        !isUserWalletTx(tx)) {
+      rules.add('LOOKALIKE_RECIPIENT_BLOCK');
+      return PolicyResult.block(
+        lookalikeBlockReason(tx.toAddress),
         rules: rules,
         epkAvailable: epkAvail,
       );
@@ -305,7 +334,7 @@ class GuardianPolicyEngine {
     if (staticSim.risk == SimulationRisk.warning) {
       rules.add('STATIC_WARNING_CONFIRM');
       return PolicyResult.confirm(
-        'Transaction has warnings. Review carefully.',
+        _r('policyReasonWarnings', 'Transaction has warnings. Review carefully.'),
         severity: PolicySeverity.danger,
         rules: rules,
         epkAvailable: epkAvail,
@@ -314,7 +343,7 @@ class GuardianPolicyEngine {
 
     rules.add('SEND_STANDARD_CONFIRM');
     return PolicyResult.confirm(
-      'Please confirm the transaction.',
+      _r('policyReasonConfirm', 'Please confirm the transaction.'),
       severity: PolicySeverity.info,
       rules: rules,
       epkAvailable: epkAvail,
@@ -322,11 +351,35 @@ class GuardianPolicyEngine {
     );
   }
 
+  /// A refusal or confirmation reason in the app language. [fallback] is the
+  /// English text (also what tests read when no language is loaded).
+  static String _r(String key, String fallback,
+          [Map<String, Object> args = const {}]) =>
+      LocalizationService.instance.t(key, {...args, 'default': fallback});
+
+  /// Why an AI send to a look-alike address is refused, in the app language.
+  static String lookalikeBlockReason(String recipient) {
+    final loc = LocalizationService.instance;
+    final known = LookalikeAddress.find(recipient);
+    final name = known == null
+        ? loc.t('lookalikeKnownAddress', {'default': 'an address you know'})
+        : known.own
+            ? loc.t('lookalikeOwnWallet', {'default': 'your own wallet'})
+            : '«${known.label ?? known.address}»';
+    return loc.t('lookalikeAiBlock', {
+      'name': name,
+      'default': 'The AI will not send to this address: it looks like '
+          '$name but is a different address (possible address poisoning). '
+          'If it is right, send it yourself after checking every character.',
+    });
+  }
+
   // ─── Revoke V3 ────────────────────────────────────────────────────────────
 
   static PolicyResult _checkRevokeV3() {
     return PolicyResult.confirm(
-      'Revoking this approval requires a gas transaction. Confirm?',
+      _r('policyReasonRevokeGas',
+          'Revoking this approval requires a gas transaction. Confirm?'),
       severity: PolicySeverity.warning,
       rules: const ['REVOKE_CONFIRM'],
     );
@@ -352,9 +405,15 @@ class GuardianPolicyEngine {
     if (slippageBps > SwapSlippagePolicy.maxBps) {
       rules.add('SWAP_SLIPPAGE_CAP_EXCEEDED');
       return PolicyResult.block(
-        'Swap slippage (${(slippageBps / 100).toStringAsFixed(1)}%) exceeds the '
-        'maximum allowed (${(SwapSlippagePolicy.maxBps / 100).toStringAsFixed(1)}%). '
-        'Reduce slippage in your request.',
+        _r(
+            'policyReasonSlippage',
+            'Swap slippage (${(slippageBps / 100).toStringAsFixed(1)}%) exceeds the '
+                'maximum allowed (${(SwapSlippagePolicy.maxBps / 100).toStringAsFixed(1)}%). '
+                'Reduce slippage in your request.',
+            {
+              'slippage': (slippageBps / 100).toStringAsFixed(1),
+              'max': (SwapSlippagePolicy.maxBps / 100).toStringAsFixed(1),
+            }),
         severity: PolicySeverity.danger,
         rules: rules,
         epkAvailable: epkAvail,
@@ -368,7 +427,10 @@ class GuardianPolicyEngine {
     if (tx.amount != null && usd > swapLimit) {
       rules.add('SWAP_PROFILE_LIMIT_EXCEEDED');
       return PolicyResult.block(
-        'Swap amount exceeds your active profile limit (\$${swapLimit.toStringAsFixed(0)}).',
+        _r(
+            'policyReasonSwapLimit',
+            'Swap amount exceeds your active profile limit (\$${swapLimit.toStringAsFixed(0)}).',
+            {'limit': swapLimit.toStringAsFixed(0)}),
         rules: rules,
         epkAvailable: epkAvail,
       );
@@ -380,8 +442,11 @@ class GuardianPolicyEngine {
     if (priceImpact > 5.0) {
       rules.add('SWAP_HIGH_PRICE_IMPACT');
       return PolicyResult.confirm(
-        'High price impact (${priceImpact.toStringAsFixed(1)}%). '
-        'You may receive significantly less than expected.',
+        _r(
+            'policyReasonPriceImpact',
+            'High price impact (${priceImpact.toStringAsFixed(1)}%). '
+                'You may receive significantly less than expected.',
+            {'impact': priceImpact.toStringAsFixed(1)}),
         severity: PolicySeverity.danger,
         rules: rules,
         epkAvailable: epkAvail,
@@ -400,7 +465,7 @@ class GuardianPolicyEngine {
 
     rules.add('SWAP_STANDARD_CONFIRM');
     return PolicyResult.confirm(
-      'Review the swap route and confirm.',
+      _r('policyReasonReviewSwap', 'Review the swap route and confirm.'),
       severity:
           (priceImpact > 1.0) ? PolicySeverity.warning : PolicySeverity.info,
       rules: rules,
@@ -432,9 +497,15 @@ class GuardianPolicyEngine {
       rules.add('APPROVE_LIMIT_EXCEEDED');
       return PolicyResult.block(
         tx.isUnlimitedApproval
-            ? 'Unlimited approval exceeds your Approve limit (\$${approveLimit.toStringAsFixed(0)}). '
-                'It would let the contract spend your entire balance.'
-            : 'Approve amount exceeds your Approve limit (\$${approveLimit.toStringAsFixed(0)}).',
+            ? _r(
+                'policyReasonUnlimitedLimit',
+                'Unlimited approval exceeds your Approve limit (\$${approveLimit.toStringAsFixed(0)}). '
+                    'It would let the contract spend your entire balance.',
+                {'limit': approveLimit.toStringAsFixed(0)})
+            : _r(
+                'policyReasonApproveLimit',
+                'Approve amount exceeds your Approve limit (\$${approveLimit.toStringAsFixed(0)}).',
+                {'limit': approveLimit.toStringAsFixed(0)}),
         severity: PolicySeverity.danger,
         rules: rules,
         epkAvailable: epkAvail,
@@ -449,7 +520,8 @@ class GuardianPolicyEngine {
               .contains(tx.spenderAddress!.toLowerCase())) {
         rules.add('PROFILE_UNKNOWN_CONTRACT_DENIED');
         return PolicyResult.block(
-          'Approving unknown/unverified contracts is disabled in your active policy profile.',
+          _r('policyReasonUnknownApprove',
+              'Approving unknown/unverified contracts is disabled in your active policy profile.'),
           severity: PolicySeverity.danger,
           rules: rules,
           epkAvailable: epkAvail,
@@ -459,7 +531,8 @@ class GuardianPolicyEngine {
 
     rules.add('APPROVE_CONFIRM');
     return PolicyResult.confirm(
-      'You are granting spending permission to a contract. Confirm?',
+      _r('policyReasonApproveConfirm',
+          'You are granting spending permission to a contract. Confirm?'),
       severity: PolicySeverity.warning,
       rules: rules,
       epkAvailable: epkAvail,

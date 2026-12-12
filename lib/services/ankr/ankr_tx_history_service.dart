@@ -18,6 +18,9 @@ class AnkrTxHistoryService implements TxHistorySource {
   static const _endpoint = 'https://rpc.ankr.com/multichain';
   static const pageSize = 25;
 
+  /// Pause before the one retry after HTTP 429 (shortened in tests).
+  static Duration retryPause = const Duration(milliseconds: 1500);
+
   /// Guardian chain key -> Ankr blockchain name.
   static const chains = {
     'bsc': 'bsc',
@@ -198,22 +201,29 @@ class AnkrTxHistoryService implements TxHistorySource {
   ) async {
     // The key is part of the URL; it must never appear in an error message.
     final uri = Uri.parse('$_endpoint/${_config.apiKey}');
-    final http.Response response;
-    try {
-      response = await _client
-          .post(
-            uri,
-            headers: const {'content-type': 'application/json'},
-            body: jsonEncode({
-              'jsonrpc': '2.0',
-              'id': 1,
-              'method': method,
-              'params': params,
-            }),
-          )
-          .timeout(const Duration(seconds: 25));
-    } catch (e) {
-      throw TxHistoryUnavailable('request failed (${e.runtimeType})');
+    final request = jsonEncode({
+      'jsonrpc': '2.0',
+      'id': 1,
+      'method': method,
+      'params': params,
+    });
+    http.Response response;
+    // "Too many requests" is a moment, not an answer (seen on Polygon,
+    // 2026-12-10): one more try after a pause before the screen says so.
+    for (var attempt = 0;; attempt++) {
+      try {
+        response = await _client
+            .post(
+              uri,
+              headers: const {'content-type': 'application/json'},
+              body: request,
+            )
+            .timeout(const Duration(seconds: 25));
+      } catch (e) {
+        throw TxHistoryUnavailable('request failed (${e.runtimeType})');
+      }
+      if (response.statusCode != 429 || attempt >= 1) break;
+      await Future<void>.delayed(retryPause);
     }
     if (response.statusCode != 200) {
       throw TxHistoryUnavailable('HTTP ${response.statusCode}');
@@ -368,6 +378,7 @@ class AnkrTxMapper {
           isSuccess: isSuccess,
           gasUsed: tx == null ? null : _bigInt(tx['gasUsed'])?.toString(),
           chainKey: chainKey,
+          signer: txFrom.isEmpty ? null : txFrom,
           feeNative: fee,
           feeSymbol: fee == null ? null : nativeSymbol,
           sellSymbol: sellSymbol,

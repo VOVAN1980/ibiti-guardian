@@ -307,7 +307,8 @@ class ExchangeChartService {
       queryParameters: {
         'instId': pair,
         'bar': config.okxInterval,
-        'limit': '${config.limit}',
+        // OKX serves at most 300 candles per request.
+        'limit': '${config.limit > 300 ? 300 : config.limit}',
       },
     );
 
@@ -428,6 +429,34 @@ class ExchangeChartService {
           gateioInterval: '1d',
           okxInterval: '1D',
           limit: 90,
+        );
+      case '1D':
+        // Wallet coin page: one day in 5-minute steps, as detailed as
+        // MetaMask's day chart.
+        return const _KlineConfig(
+          binanceInterval: '5m',
+          mexcInterval: '5m',
+          gateioInterval: '5m',
+          okxInterval: '5m',
+          limit: 288,
+        );
+      case '1y':
+      case '1Y':
+        return const _KlineConfig(
+          binanceInterval: '1d',
+          mexcInterval: '1d',
+          gateioInterval: '1d',
+          okxInterval: '1D',
+          limit: 365,
+        );
+      case 'all':
+      case 'ALL':
+        return const _KlineConfig(
+          binanceInterval: '1w',
+          mexcInterval: '1W',
+          gateioInterval: '7d',
+          okxInterval: '1W',
+          limit: 500,
         );
       default:
         return const _KlineConfig(

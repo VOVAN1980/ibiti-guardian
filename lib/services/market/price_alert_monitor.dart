@@ -6,6 +6,7 @@ import 'package:ibiti_guardian/services/exchanges/exchange_registry.dart';
 import 'package:ibiti_guardian/services/wallet/market_price_alert_service.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
+import 'package:ibiti_guardian/utils/price_formatter.dart';
 
 // ─── Price Alert Monitor ────────────────────────────────────────────────────────
 //
@@ -139,8 +140,9 @@ class PriceAlertMonitor {
         body: l.t('priceAlertNotifBody', {
           'symbol': symbol,
           'verb': verb,
-          'target': alert.targetPrice.toStringAsFixed(2),
-          'current': currentPrice.toStringAsFixed(2),
+          // Small coins keep their digits: 0.1236 read «0.12» before.
+          'target': PriceFormatter.price(alert.targetPrice),
+          'current': PriceFormatter.price(currentPrice),
         }),
         payload: {
           'type': 'price_alert',

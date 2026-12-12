@@ -48,12 +48,14 @@ class LocalizationService {
   String t(String key, [Map<String, dynamic>? args]) {
     String? found = _localizedStrings[key];
 
-    // If key not found, use the 'default' from args as fallback
+    // If key not found, use the 'default' from args as fallback; its
+    // placeholders are filled the same way as a translation's.
     if (found == null) {
       if (args != null && args.containsKey('default')) {
-        return args['default'].toString();
+        found = args['default'].toString();
+      } else {
+        return key; // last resort: show the key name
       }
-      return key; // last resort: show the key name
     }
 
     String text = found;

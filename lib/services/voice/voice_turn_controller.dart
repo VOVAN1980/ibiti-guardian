@@ -225,7 +225,10 @@ class VoiceTurnController extends ChangeNotifier {
   // service code. These outer limits guarantee the UI never freezes.
   static const _sttTimeout = Duration(seconds: 15);
   static const _llmTimeout = Duration(seconds: 30);
-  static const _ttsTimeout = Duration(seconds: 45);
+  /// A last-resort guard only: TtsService bounds itself (voicing 2 × 30 s,
+  /// playback = the reply's own length + 5 s). The old 45 s cut every reply
+  /// longer than about 40 s of speech mid-sentence.
+  static const _ttsTimeout = Duration(minutes: 3);
 
   Future<void> _runPipeline(Uint8List audioBytes, int myTurn) async {
     final pipelineStart = DateTime.now();
@@ -369,6 +372,9 @@ class VoiceTurnController extends ChangeNotifier {
     if (_turnId == myTurn && _state == VoiceTurnState.speaking) {
       _setState(VoiceTurnState.idle);
     }
+    // The session's 2.5 min of silence count from the end of the reply,
+    // not from when the question was asked.
+    if (_turnId == myTurn && isSessionActive) _resetInactivityTimer();
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────────

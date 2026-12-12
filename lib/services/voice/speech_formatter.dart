@@ -14,6 +14,10 @@ class SpeechFormatter {
 
     result = _stripMarkdown(result);
     result = _stripEmoji(result);
+    // «≈» is read aloud as a word anyway («это примерно»): say it plainly,
+    // so the voice reads exactly what it is given.
+    result = result.replaceAll(RegExp(r'\(\s*≈\s*'), language == 'ru' ? '(примерно ' : '(about ');
+    result = result.replaceAll('≈', language == 'ru' ? ' примерно ' : ' about ');
     result = _humanizeTechnicalIdentifiers(result, language);
     result = _normalizeDollarAmounts(result, language);
     result = _normalizeCryptoAmounts(result, language);

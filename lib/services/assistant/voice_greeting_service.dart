@@ -6,7 +6,7 @@ import 'package:ibiti_guardian/services/voice/ai_voice.dart';
 
 /// Thin voice orchestrator facade.
 ///
-/// Routes speak() calls to [TtsService] (gpt-4o-mini-tts).
+/// Routes speak() calls to [TtsService] (gpt-realtime-2.1-mini).
 /// Manages voice preference persistence and persona mode selection.
 ///
 /// Previously proxied through RealtimeSessionManager (WebRTC) —
@@ -54,7 +54,7 @@ class VoiceGreetingService extends ChangeNotifier {
     _log.d('init: voice=$selectedVoiceId');
   }
 
-  /// Speak text through TtsService (gpt-4o-mini-tts).
+  /// Speak text through TtsService (gpt-realtime-2.1-mini).
   Future<void> speak(String text) async {
     final cleanText = _normalizeForSpeech(text);
     if (cleanText.isEmpty) return;

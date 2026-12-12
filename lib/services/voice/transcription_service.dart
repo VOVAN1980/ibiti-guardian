@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:http/http.dart' as http;
@@ -5,17 +7,17 @@ import 'package:ibiti_guardian/services/assistant/openai_http.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/assistant/api_key_provider.dart';
 
-/// Thrown when Whisper API returns 429 after all retries.
+/// Thrown when the transcription API returns 429 after all retries.
 class SttRateLimitException implements Exception {
   const SttRateLimitException();
   @override
-  String toString() => 'Whisper API rate limit (429) after retries';
+  String toString() => 'Transcription API rate limit (429) after retries';
 }
 
-/// Sends recorded audio to OpenAI Whisper (gpt-4o-mini-transcribe)
-/// and returns the recognised text.
+/// Sends recorded audio to OpenAI gpt-transcribe and returns the recognised
+/// text. (gpt-4o-mini-transcribe, used before, shuts down on 2027-02-26.)
 ///
-/// Cost: ~$0.003 / minute of audio.
+/// Cost: $0.0045 / minute of audio.
 class TranscriptionService {
   TranscriptionService._();
   static final instance = TranscriptionService._();
@@ -23,10 +25,10 @@ class TranscriptionService {
   static const _log = GuardianLogger('STT');
 
   static const _endpoint = 'https://api.openai.com/v1/audio/transcriptions';
-  static const _model = 'gpt-4o-mini-transcribe';
+  static const _model = 'gpt-transcribe';
 
   /// Transcribe [audioBytes] (m4a/aac format from MicRecorderService).
-  /// [languageCode] hint speeds up Whisper (e.g. 'ru', 'en').
+  /// [languageCode] is sent as the expected language (e.g. 'ru', 'en').
   /// When [autoDetectLanguage] is true no language hint is sent, allowing a
   /// user to switch languages without changing the app setting first.
   /// Returns the transcript text, or null on failure.
@@ -49,7 +51,7 @@ class TranscriptionService {
                 .first;
 
     _log.d(
-      'Uploading ${audioBytes.length}B to Whisper '
+      'Uploading ${audioBytes.length}B to $_model '
       '(lang=${lang ?? 'auto'})',
     );
 
@@ -58,14 +60,15 @@ class TranscriptionService {
         final request = http.MultipartRequest('POST', Uri.parse(_endpoint))
           ..headers['Authorization'] = 'Bearer $apiKey'
           ..fields['model'] = _model
-          ..fields['response_format'] = 'text'
           ..files.add(http.MultipartFile.fromBytes(
             'file',
             audioBytes,
             filename: 'audio.m4a',
           ));
+        // gpt-transcribe takes a list of expected languages ('languages[]')
+        // instead of the single 'language' field; never send both.
         if (lang != null && lang.isNotEmpty) {
-          request.fields['language'] = lang;
+          request.fields['languages[]'] = lang;
         }
         return request;
       }
@@ -76,12 +79,14 @@ class TranscriptionService {
       final body = await streamed.stream.bytesToString();
 
       if (streamed.statusCode == 200) {
-        final transcript = body.trim();
-        _log.d('Transcript received');
+        final transcript = transcriptFrom(body);
+        _log.d(transcript == null
+            ? 'No transcript text in the reply'
+            : 'Transcript received');
         _log.i('[AiLatency] stt ms='
             '${DateTime.now().difference(sttStarted).inMilliseconds} '
             'bytes=${audioBytes.length}');
-        return transcript.isEmpty ? null : transcript;
+        return transcript;
       } else if (streamed.statusCode == 429) {
         _log.w('HTTP 429 — rate limited, retrying...');
         // Retry with backoff: 1s, 3s
@@ -91,9 +96,9 @@ class TranscriptionService {
               .timeout(const Duration(seconds: 30));
           final retryBody = await retryRes.stream.bytesToString();
           if (retryRes.statusCode == 200) {
-            final transcript = retryBody.trim();
+            final transcript = transcriptFrom(retryBody);
             _log.d('Transcript received after retry');
-            return transcript.isEmpty ? null : transcript;
+            return transcript;
           }
           if (retryRes.statusCode != 429) {
             _log.e('HTTP ${retryRes.statusCode} on retry');
@@ -113,5 +118,20 @@ class TranscriptionService {
       _log.e('Exception', e);
       return null;
     }
+  }
+
+  /// The text of a gpt-transcribe JSON reply (`{"text": ..., "languages":
+  /// [...]}`), or null when the reply has no usable text. Anything else in
+  /// the body is never passed on as the user's words.
+  @visibleForTesting
+  static String? transcriptFrom(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded['text'] is String) {
+        final text = (decoded['text'] as String).trim();
+        return text.isEmpty ? null : text;
+      }
+    } catch (_) {}
+    return null;
   }
 }

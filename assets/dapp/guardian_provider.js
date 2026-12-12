@@ -63,18 +63,29 @@
     request(payload).then(result => callback(null, { id: payload.id, jsonrpc: '2.0', result }),
       error => callback(error, { id: payload.id, jsonrpc: '2.0', error: { code: error.code, message: error.message } }));
   };
-  const provider = Object.freeze({
-    isGuardian: true,
-    request, on, removeListener,
-    isConnected: () => connected,
-    get chainId() { return chainId; },
-    get networkVersion() { return chainId ? String(parseInt(chainId, 16)) : null; },
-    get selectedAddress() { return accounts[0] || null; },
-    enable: () => request({ method: 'eth_requestAccounts' }),
-    sendAsync,
-    send: (payload, paramsOrCallback) => typeof paramsOrCallback === 'function'
+  // The wallet's own members cannot be replaced or deleted, but the object
+  // stays extensible: sites write flags of their own on it (Uniswap's code
+  // runs window.ethereum.autoRefreshOnNetworkChange = false in strict mode,
+  // which threw on a frozen provider and left the page blank). Every request
+  // is still authorized natively by the WebView origin.
+  const provider = {};
+  const fixed = (get, value) => (get
+    ? { get, enumerable: true, configurable: false }
+    : { value, enumerable: true, writable: false, configurable: false });
+  Object.defineProperties(provider, {
+    isGuardian: fixed(null, true),
+    request: fixed(null, request),
+    on: fixed(null, on),
+    removeListener: fixed(null, removeListener),
+    isConnected: fixed(null, () => connected),
+    chainId: fixed(() => chainId),
+    networkVersion: fixed(() => (chainId ? String(parseInt(chainId, 16)) : null)),
+    selectedAddress: fixed(() => accounts[0] || null),
+    enable: fixed(null, () => request({ method: 'eth_requestAccounts' })),
+    sendAsync: fixed(null, sendAsync),
+    send: fixed(null, (payload, paramsOrCallback) => typeof paramsOrCallback === 'function'
       ? sendAsync(payload, paramsOrCallback)
-      : request(typeof payload === 'string' ? { method: payload, params: paramsOrCallback || [] } : payload),
+      : request(typeof payload === 'string' ? { method: payload, params: paramsOrCallback || [] } : payload)),
   });
   Object.defineProperty(window, 'ethereum', { value: provider, writable: false, configurable: false });
   const uuid = typeof crypto.randomUUID === 'function' ? crypto.randomUUID()

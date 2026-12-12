@@ -31,12 +31,16 @@ class VaultUnlockScreen extends StatefulWidget {
             backgroundColor: GuardianColors.surface,
             title: Row(
               children: [
-                const Icon(Icons.shield_outlined, color: GuardianColors.danger, size: 24),
+                const Icon(Icons.shield_outlined,
+                    color: GuardianColors.danger, size: 24),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     loc.t('securityRequiredTitle') ?? 'Security Required',
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -57,7 +61,8 @@ class VaultUnlockScreen extends StatefulWidget {
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: GuardianColors.accent,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () {
                   Navigator.of(ctx).pop();
@@ -67,7 +72,8 @@ class VaultUnlockScreen extends StatefulWidget {
                 },
                 child: Text(
                   loc.t('configureProtection') ?? 'Настроить защиту',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -261,11 +267,11 @@ class _VaultUnlockScreenState extends State<VaultUnlockScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(LocalizationService.instance.t('automationCancel')),
               ),
               ElevatedButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Continue'),
+                child: Text(LocalizationService.instance.t('commonContinue')),
               ),
             ],
           ),

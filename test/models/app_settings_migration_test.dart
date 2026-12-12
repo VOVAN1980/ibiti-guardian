@@ -32,7 +32,8 @@ void main() {
     });
     expect(s.languageCode, 'ru');
     expect(s.hasSelectedLanguage, true);
-    expect(s.useStableVoice, true);
+    // The old tts-1 switch is ignored; its key does not break loading.
+    expect(s.toJson().containsKey('useStableVoice'), isFalse);
     expect(s.notificationSettings.revokeResultAlerts, false);
     expect(s.soundSettings.singleVibrationEnabled, false);
     expect(s.soundSettings.doubleVibrationEnabled, false);

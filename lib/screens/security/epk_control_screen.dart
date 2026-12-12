@@ -77,12 +77,17 @@ class _EPKControlScreenState extends State<EPKControlScreen> {
     return l.t('policyExpiryHours', {'hours': diff.inHours});
   }
 
-  String _fmtEpkMode(EPKExecutionMode mode) => switch (mode) {
-        EPKExecutionMode.local => 'Local protected',
-        EPKExecutionMode.guarded => 'Guarded confirm',
-        EPKExecutionMode.onChainEpk => 'On-chain EPK',
-        EPKExecutionMode.fallback => 'Fallback',
-      };
+  /// Where the checks run, in the app language: «Проверка в приложении»
+  /// unless the network has a deployed kernel.
+  String _fmtEpkMode(EPKExecutionMode mode) {
+    final l = LocalizationService.instance;
+    return switch (mode) {
+      EPKExecutionMode.local => l.t('securityExecLocalOnly'),
+      EPKExecutionMode.guarded => l.t('securityExecGuarded'),
+      EPKExecutionMode.onChainEpk => l.t('securityExecOnChain'),
+      EPKExecutionMode.fallback => l.t('securityExecFallback'),
+    };
+  }
 
   String _fmtAddr(String address) {
     if (address.isEmpty) return 'Not initialized';
@@ -184,11 +189,16 @@ class _EPKControlScreenState extends State<EPKControlScreen> {
                       ? GuardianColors.success
                       : GuardianColors.warning),
               _divider(),
+              // Said as it is: the kernel runs on a network only where it is
+              // deployed (today the BSC testnet); elsewhere the app checks.
               _row(
-                  LocalizationService.instance.t('epkDeployedOnChain'),
+                  LocalizationService.instance.t('epkKernelRow'),
                   epk.isDeployed
-                      ? LocalizationService.instance.t('epkDeployedOnChain')
-                      : LocalizationService.instance.t('epkDeployedLocal')),
+                      ? LocalizationService.instance.t('epkKernelConnected')
+                      : LocalizationService.instance.t('epkKernelLocal'),
+                  valueColor: epk.isDeployed
+                      ? GuardianColors.success
+                      : GuardianColors.warning),
               _divider(),
               _row(LocalizationService.instance.t('securityExecutionMode'),
                   _fmtEpkMode(epk.executionMode)),
@@ -238,7 +248,9 @@ class _EPKControlScreenState extends State<EPKControlScreen> {
             const SizedBox(height: 20),
 
             // ── Validators ─────────────────────────────────────────────────
-            _sectionHeader(LocalizationService.instance.t('epkValidators')),
+            _sectionHeader(epk.isDeployed
+                ? LocalizationService.instance.t('epkValidators')
+                : LocalizationService.instance.t('securityExecLocalOnly')),
             _card([
               _checkRow('SpendLimitValidator', epk.hasSpendLimitValidator),
               _divider(),
@@ -246,11 +258,17 @@ class _EPKControlScreenState extends State<EPKControlScreen> {
               _divider(),
               _checkRow('CompositeValidator', epk.hasCompositeValidator),
               _divider(),
+              // «Онлайн» only for a kernel on the network; checks inside the
+              // app are «Активен» / «Приостановлен».
               _row(
                   LocalizationService.instance.t('aiControlStatus'),
-                  epk.isActive
-                      ? LocalizationService.instance.t('epkOnline')
-                      : LocalizationService.instance.t('epkOffline'),
+                  epk.isDeployed
+                      ? (epk.isActive
+                          ? LocalizationService.instance.t('epkOnline')
+                          : LocalizationService.instance.t('epkOffline'))
+                      : (epk.isActive
+                          ? LocalizationService.instance.t('epkStatusActive')
+                          : LocalizationService.instance.t('epkStatusPaused')),
                   valueColor: epk.isActive
                       ? GuardianColors.success
                       : GuardianColors.danger),
@@ -300,8 +318,10 @@ class _EPKControlScreenState extends State<EPKControlScreen> {
               _row(LocalizationService.instance.t('epkAgentScope'),
                   epk.agentScope),
               _divider(),
-              _row(LocalizationService.instance.t('epkAgentTtl'),
-                  _fmtExpiry(epk.agentExpiry)),
+              _row(
+                  LocalizationService.instance.t('epkAgentTtl'),
+                  // No agent, no term: a made-up «18 h» was shown before.
+                  epk.agentAddress == null ? '—' : _fmtExpiry(epk.agentExpiry)),
             ]),
             const SizedBox(height: 20),
 
@@ -309,10 +329,10 @@ class _EPKControlScreenState extends State<EPKControlScreen> {
             _sectionHeader(LocalizationService.instance.t('epkOpLog')),
             _card([
               _row(LocalizationService.instance.t('epkLastAction'),
-                  epk.lastAction),
+                  epk.lastAction == 'None' ? '—' : epk.lastAction),
               _divider(),
               _row(LocalizationService.instance.t('epkLastBlock'),
-                  epk.lastBlock),
+                  epk.isDeployed ? epk.lastBlock : '—'),
               _divider(),
               _row(LocalizationService.instance.t('epkPanicEvents'),
                   '${epk.panicEventsCount}',

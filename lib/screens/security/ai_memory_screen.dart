@@ -1234,7 +1234,8 @@ class _MacroTile extends StatelessWidget {
                   _badge(l.t('memoryMacroConfirm'), GuardianColors.warning),
                 if (isRisky)
                   _badge(l.t('memoryMacroRisky'), GuardianColors.danger),
-                _badge('${macro.actions.length} ${l.t('memoryMacroSteps')}',
+                _badge(
+                    '${l.t('memoryMacroSteps')}: ${macro.actions.length}', // «Шагов: 1», never «1 шагов»
                     GuardianColors.textSecondary),
                 _badge(modesLabel, GuardianColors.primary),
               ],

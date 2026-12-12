@@ -62,7 +62,9 @@ class AllWalletsScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                child: Text('${wallets.length} wallets connected',
+                child: Text(
+                    LocalizationService.instance
+                        .t('allWalletsCount', {'count': wallets.length}),
                     style: TextStyle(
                         color: Colors.white.withOpacity(0.4),
                         fontSize: 13,

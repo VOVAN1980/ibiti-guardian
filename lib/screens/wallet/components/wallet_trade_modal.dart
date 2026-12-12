@@ -4,6 +4,7 @@ import 'package:ibiti_guardian/screens/vault/vault_unlock_screen.dart';
 import 'package:ibiti_guardian/screens/vault/components/privy_auth_modal.dart';
 import 'package:ibiti_guardian/services/assistant/screen_context_service.dart';
 import 'package:ibiti_guardian/utils/token_symbol_normalizer.dart';
+import 'package:ibiti_guardian/utils/insufficient_funds.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -128,7 +129,6 @@ class WalletTradeModal extends StatefulWidget {
 
   @override
   State<WalletTradeModal> createState() => _WalletTradeModalState();
-
 }
 
 class _WalletTradeModalState extends State<WalletTradeModal> {
@@ -239,22 +239,28 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
     super.initState();
     _isBuy = widget.isBuy;
     _swapChainKey = IBITIVaultService.instance.chainKey;
-    
+
     final stables = ['USDT', 'USDC'];
-    final defaultAsset = _assets.where((a) => stables.contains(a.symbol.toUpperCase()) || a.isNative).firstOrNull ?? _assets.firstOrNull;
-    
+    final defaultAsset = _assets
+            .where(
+                (a) => stables.contains(a.symbol.toUpperCase()) || a.isNative)
+            .firstOrNull ??
+        _assets.firstOrNull;
+
     final bus = UICommandBus.instance;
     WalletAsset? resolvedMarketAsset = widget.marketAsset;
-    
+
     if (resolvedMarketAsset == null) {
       final payloadKey = _isBuy ? 'swap_to_token' : 'swap_from_token';
       final payload = bus.latestPayload(payloadKey);
       if (payload != null && payload['symbol'] != null) {
         final symbol = payload['symbol'].toString().toLowerCase();
-        resolvedMarketAsset = _pickerAssets.where((a) => a.symbol.toLowerCase() == symbol).firstOrNull;
+        resolvedMarketAsset = _pickerAssets
+            .where((a) => a.symbol.toLowerCase() == symbol)
+            .firstOrNull;
       }
     }
-    
+
     if (_isBuy) {
       _toAsset = resolvedMarketAsset;
       _fromAsset = defaultAsset;
@@ -262,8 +268,9 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
       _fromAsset = resolvedMarketAsset;
       _toAsset = defaultAsset;
     }
-    
-    ScreenContextService.instance.setModal(_isBuy ? 'wallet_buy' : 'wallet_sell');
+
+    ScreenContextService.instance
+        .setModal(_isBuy ? 'wallet_buy' : 'wallet_sell');
     _publishTokenContext();
     final cachedAmount = bus.latestFieldValue('swap_amount');
     if (cachedAmount != null && cachedAmount.isNotEmpty) {
@@ -301,12 +308,13 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
       _swapError = null;
       _quoteResponse = null;
       _swapPlan = null;
-      
+
       final temp = _fromAsset;
       _fromAsset = _toAsset;
       _toAsset = temp;
-      
-      ScreenContextService.instance.setModal(_isBuy ? 'wallet_buy' : 'wallet_sell');
+
+      ScreenContextService.instance
+          .setModal(_isBuy ? 'wallet_buy' : 'wallet_sell');
       _publishTokenContext();
     });
   }
@@ -382,6 +390,26 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
   /// Inline swap: get quote → show preview → user confirms → execute.
   Future<void> _executeInlineSwap() async {
     if (_inputAmount <= 0 || _toAsset == null) return;
+
+    // More than the wallet holds of a coin it really has: say so before any
+    // quote. A stand-in row (a coin not in the wallet list) is not checked.
+    final from = _fromAsset;
+    if (from != null) {
+      final held = _assets.cast<WalletAsset?>().firstWhere(
+            (a) =>
+                a!.symbol.toUpperCase() == from.symbol.toUpperCase() &&
+                a.address.toLowerCase() == from.address.toLowerCase(),
+            orElse: () => null,
+          );
+      if (held != null && exceedsBalance(_inputAmount, held.balance)) {
+        setState(() {
+          _flowState = _SwapFlowState.error;
+          _swapError =
+              insufficientFundsText(held.symbol, held.balance, _inputAmount);
+        });
+        return;
+      }
+    }
 
     final fromSymbol = _fromAsset?.symbol ?? _nativeSymbol;
     final toSymbol = _toAsset?.symbol ?? _nativeSymbol;
@@ -633,7 +661,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final locale = Localizations.localeOf(context).languageCode;
     final isRu = locale == 'ru' || locale == 'uk';
-    
+
     final fromSymbol = _fromAsset?.symbol ?? _nativeSymbol;
     final toSymbol = _toAsset?.symbol ?? '—';
     final fromBalance = _fromAsset?.balance;
@@ -691,9 +719,13 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _isBuy 
-                                  ? (isRu ? 'Купить $toSymbol' : 'Buy $toSymbol')
-                                  : (isRu ? 'Продать $fromSymbol' : 'Sell $fromSymbol'),
+                              _isBuy
+                                  ? (isRu
+                                      ? 'Купить $toSymbol'
+                                      : 'Buy $toSymbol')
+                                  : (isRu
+                                      ? 'Продать $fromSymbol'
+                                      : 'Sell $fromSymbol'),
                               style: GuardianTextStyles.titleMedium,
                             ),
                           ],
@@ -722,7 +754,9 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                             child: Container(
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: _isBuy ? GuardianColors.success : Colors.transparent,
+                                color: _isBuy
+                                    ? GuardianColors.success
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -741,13 +775,16 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                             child: Container(
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: !_isBuy ? GuardianColors.danger : Colors.transparent,
+                                color: !_isBuy
+                                    ? GuardianColors.danger
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 isRu ? 'ПРОДАТЬ' : 'SELL',
                                 style: GuardianTextStyles.button.copyWith(
-                                  color: !_isBuy ? Colors.white : Colors.white70,
+                                  color:
+                                      !_isBuy ? Colors.white : Colors.white70,
                                   fontSize: 14,
                                 ),
                               ),
@@ -773,7 +810,8 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                         isRu
                             ? 'Доступно: ${fromBalance?.toStringAsFixed(4) ?? '0.00'} $fromSymbol'
                             : 'Available: ${fromBalance?.toStringAsFixed(4) ?? '0.00'} $fromSymbol',
-                        style: GuardianTextStyles.caption.copyWith(color: Colors.white70),
+                        style: GuardianTextStyles.caption
+                            .copyWith(color: Colors.white70),
                       ),
                     ],
                   ),
@@ -782,8 +820,12 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                   // ── Amount Input ─────────────────────────────────────────────
                   Text(
                     _isBuy
-                        ? (isRu ? 'Сумма покупки ($fromSymbol)' : 'Buy amount ($fromSymbol)')
-                        : (isRu ? 'Количество $fromSymbol' : 'Amount ($fromSymbol)'),
+                        ? (isRu
+                            ? 'Сумма покупки ($fromSymbol)'
+                            : 'Buy amount ($fromSymbol)')
+                        : (isRu
+                            ? 'Количество $fromSymbol'
+                            : 'Amount ($fromSymbol)'),
                     style: GuardianTextStyles.caption.copyWith(
                       color: GuardianColors.textSecondary,
                       fontWeight: FontWeight.bold,
@@ -792,9 +834,11 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _amountController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*[\.\,]?\d*$')),
+                      FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*[\.\,]?\d*$')),
                     ],
                     style: const TextStyle(color: Colors.white, fontSize: 16),
                     decoration: InputDecoration(
@@ -802,24 +846,30 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                       hintStyle: const TextStyle(color: Colors.white30),
                       filled: true,
                       fillColor: GuardianColors.surfaceElevated,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 14),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: GuardianColors.accent, width: 1),
+                        borderSide: const BorderSide(
+                            color: GuardianColors.accent, width: 1),
                       ),
                       suffixIcon: fromBalance != null && fromBalance > 0
                           ? TextButton(
                               onPressed: () {
                                 HapticFeedback.lightImpact();
                                 setState(() {
-                                  _amountController.text = fromBalance.toStringAsFixed(4);
+                                  _amountController.text =
+                                      fromBalance.toStringAsFixed(4);
                                 });
                               },
-                              child: const Text('MAX', style: TextStyle(color: GuardianColors.accent, fontWeight: FontWeight.bold)),
+                              child: const Text('MAX',
+                                  style: TextStyle(
+                                      color: GuardianColors.accent,
+                                      fontWeight: FontWeight.bold)),
                             )
                           : null,
                     ),
@@ -833,8 +883,11 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          isRu ? 'Получите (примерно):' : 'Receive (approximate):',
-                          style: GuardianTextStyles.caption.copyWith(color: GuardianColors.textSecondary),
+                          isRu
+                              ? 'Получите (примерно):'
+                              : 'Receive (approximate):',
+                          style: GuardianTextStyles.caption
+                              .copyWith(color: GuardianColors.textSecondary),
                         ),
                         Text(
                           '${_estimatedOutput!.toStringAsFixed(6)} $toSymbol',
@@ -928,20 +981,29 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                         ),
                         const SizedBox(height: 6),
                         GestureDetector(
-                          onTap: () => setState(() => _showSlippageOptions = !_showSlippageOptions),
+                          onTap: () => setState(() =>
+                              _showSlippageOptions = !_showSlippageOptions),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                isRu ? 'Допуск проскальзывания' : 'Slippage Tolerance',
-                                style: GuardianTextStyles.caption.copyWith(color: GuardianColors.textSecondary),
+                                isRu
+                                    ? 'Допуск проскальзывания'
+                                    : 'Slippage Tolerance',
+                                style: GuardianTextStyles.caption.copyWith(
+                                    color: GuardianColors.textSecondary),
                               ),
                               Row(
                                 children: [
-                                  Text('$_slippage%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                  Text('$_slippage%',
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold)),
                                   const SizedBox(width: 4),
                                   Icon(
-                                    _showSlippageOptions ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                                    _showSlippageOptions
+                                        ? Icons.keyboard_arrow_up
+                                        : Icons.keyboard_arrow_down,
                                     size: 16,
                                     color: Colors.white54,
                                   ),
@@ -963,17 +1025,23 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                                   }),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 160),
-                                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                                    padding: const EdgeInsets.symmetric(vertical: 6),
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 3),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 6),
                                     decoration: BoxDecoration(
-                                      color: isActive ? GuardianColors.accent : const Color(0xFF161B26),
+                                      color: isActive
+                                          ? GuardianColors.accent
+                                          : const Color(0xFF161B26),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Center(
                                       child: Text(
                                         '$s%',
                                         style: TextStyle(
-                                          color: isActive ? Colors.black : Colors.white70,
+                                          color: isActive
+                                              ? Colors.black
+                                              : Colors.white70,
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -988,12 +1056,14 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                         const SizedBox(height: 6),
                         _FeeRow(
                           label: isRu ? 'Сетевая комиссия' : 'Network Fee',
-                          value: '\$${_estimatedNetworkFeeUsd.toStringAsFixed(2)}',
+                          value:
+                              '\$${_estimatedNetworkFeeUsd.toStringAsFixed(2)}',
                         ),
                         const SizedBox(height: 6),
                         _FeeRow(
                           label: isRu ? 'Влияние на цену' : 'Price Impact',
-                          value: '${_estimatedPriceImpactPct.toStringAsFixed(2)}%',
+                          value:
+                              '${_estimatedPriceImpactPct.toStringAsFixed(2)}%',
                         ),
                       ],
                     ),
@@ -1024,21 +1094,25 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed:
-                    _toAsset != null && _amountController.text.isNotEmpty
-                        ? _executeInlineSwap
-                        : null,
+                onPressed: _toAsset != null && _amountController.text.isNotEmpty
+                    ? _executeInlineSwap
+                    : null,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: _isBuy ? GuardianColors.success : GuardianColors.danger,
+                  backgroundColor:
+                      _isBuy ? GuardianColors.success : GuardianColors.danger,
                   foregroundColor: _isBuy ? Colors.black : Colors.white,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
                 child: Text(
-                  _isBuy 
-                      ? (isRu ? 'Купить ${widget.marketAsset?.symbol ?? _toAsset?.symbol ?? ''}' : 'Buy ${widget.marketAsset?.symbol ?? _toAsset?.symbol ?? ''}')
-                      : (isRu ? 'Продать ${widget.marketAsset?.symbol ?? _fromAsset?.symbol ?? ''}' : 'Sell ${widget.marketAsset?.symbol ?? _fromAsset?.symbol ?? ''}'),
+                  _isBuy
+                      ? (isRu
+                          ? 'Купить ${widget.marketAsset?.symbol ?? _toAsset?.symbol ?? ''}'
+                          : 'Buy ${widget.marketAsset?.symbol ?? _toAsset?.symbol ?? ''}')
+                      : (isRu
+                          ? 'Продать ${widget.marketAsset?.symbol ?? _fromAsset?.symbol ?? ''}'
+                          : 'Sell ${widget.marketAsset?.symbol ?? _fromAsset?.symbol ?? ''}'),
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700),
                 ),
@@ -1099,7 +1173,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
       case _SwapFlowState.swapping:
         return _flowStatusCard(
           icon: Icons.swap_horiz_rounded,
-        label: _isBuy ? 'Выполняю покупку...' : 'Выполняю продажу...',
+          label: _isBuy ? 'Выполняю покупку...' : 'Выполняю продажу...',
           showSpinner: true,
         );
 
@@ -1176,7 +1250,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
           child: Column(
             children: [
               _FeeRow(
-                label: 'Provider',
+                label: LocalizationService.instance.t('swapProvider'),
                 value: quote.providerName,
               ),
               const SizedBox(height: 6),
@@ -1206,7 +1280,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
               if (plan.requiresApproval) ...[
                 const SizedBox(height: 6),
                 _FeeRow(
-                  label: 'Steps',
+                  label: LocalizationService.instance.t('swapSteps'),
                   value: '1. Approve → 2. Swap',
                 ),
               ],
@@ -1286,7 +1360,8 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: const Text('TX hash copied'),
+                        content: Text(
+                            LocalizationService.instance.t('txHashCopied')),
                         duration: const Duration(seconds: 2),
                         backgroundColor: GuardianColors.surface,
                         behavior: SnackBarBehavior.floating,

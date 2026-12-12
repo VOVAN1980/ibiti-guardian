@@ -24,6 +24,8 @@ import 'package:ibiti_guardian/models/app_settings.dart';
 import 'package:ibiti_guardian/models/portfolio_summary.dart';
 import 'package:ibiti_guardian/models/wallet_asset.dart';
 import 'package:ibiti_guardian/services/adapters/vault_portfolio_listener.dart';
+import 'package:ibiti_guardian/services/assistant/holdings.dart';
+import 'package:ibiti_guardian/services/assistant/holdings_source.dart';
 import 'package:ibiti_guardian/services/voice/transcription_service.dart';
 import 'package:ibiti_guardian/services/intents/intent_parser.dart';
 import 'package:ibiti_guardian/models/intent_data.dart';
@@ -95,6 +97,19 @@ class SlowExchangeExecutionAdapter extends MockExchangeExecutionAdapter {
     return super.executeMarketOrder(
         symbol: symbol, isBuy: isBuy, amount: amount, price: price);
   }
+}
+
+/// The assistant, then one event-loop turn: [UICommandBus] delivers windows
+/// asynchronously, and an answer can return before its window arrives.
+Future<AssistantResponse> _process(
+  String input, {
+  required AssistantInputSource source,
+  String? languageCode,
+}) async {
+  final response = await GuardianAssistantService.instance
+      .process(input, source: source, languageCode: languageCode);
+  await Future<void>.delayed(Duration.zero);
+  return response;
 }
 
 void main() {
@@ -244,7 +259,7 @@ void main() {
       setLivePrice('mexc', 'SOL', 'USDT', 100.0);
       mockMexc.balances['USDT'] = 500.0; // sufficient balance
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       );
@@ -273,7 +288,7 @@ void main() {
 
       // 1. sell all SOL — selling a share of the balance always asks for
       // confirmation, even in Full Autonomy: no order, a prefilled window.
-      var response = await GuardianAssistantService.instance.process(
+      var response = await _process(
         'sell all SOL',
         source: AssistantInputSource.voice,
       );
@@ -283,7 +298,7 @@ void main() {
       expect(dispatchedCommands.last.payload?['initialAmount'], 10.0);
 
       // 2. sell 50% SOL — same
-      response = await GuardianAssistantService.instance.process(
+      response = await _process(
         'sell 50% SOL',
         source: AssistantInputSource.voice,
       );
@@ -292,7 +307,7 @@ void main() {
       expect(dispatchedCommands.last.payload?['initialAmount'], 5.0);
 
       // 3. sell 2 SOL (by voice the order runs after the turn)
-      response = await GuardianAssistantService.instance.process(
+      response = await _process(
         'sell 2 SOL',
         source: AssistantInputSource.voice,
       );
@@ -302,7 +317,7 @@ void main() {
       expect(mockMexc.ordersPlaced.last['amount'], 2.0); // 2.0 SOL
 
       // 4. sell SOL for 200 dollars
-      response = await GuardianAssistantService.instance.process(
+      response = await _process(
         'sell SOL for 200',
         source: AssistantInputSource.voice,
       );
@@ -316,7 +331,7 @@ void main() {
       setLivePrice('mexc', 'SOL', 'USDT', 100.0);
       mockMexc.balances['SOL'] = 10.0;
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'sell SOL',
         source: AssistantInputSource.voice,
       );
@@ -335,7 +350,7 @@ void main() {
       setLivePrice('mexc', 'SOL', 'USDT', 100.0);
       mockMexc.balances['USDT'] = 200.0;
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 50',
         source: AssistantInputSource.voice,
       );
@@ -358,6 +373,53 @@ void main() {
       expect(payload['quoteAsset'], 'USDT');
     });
 
+    test('«Ручной»: not enough on the exchange — said, and no window', () async {
+      AiControlService.instance.setSettingsForTest(const AiControlSettings(
+        mode: AiMode.guarded,
+        activeSources: ['mexc'],
+      ));
+      setLivePrice('mexc', 'SOL', 'USDT', 100.0);
+      mockMexc.balances['USDT'] = 2.0;
+
+      final buy = await _process('купи SOL на 5',
+          source: AssistantInputSource.voice);
+      expect(
+          buy.message,
+          anyOf(contains('Не хватает USDT на MEXC: есть 2, нужно 5.'),
+              contains('Not enough USDT on MEXC: you have 2, need 5.')));
+      expect(buy.message,
+          anyOf(contains('Окно не открываю'), contains('not opening the window')));
+      // Said aloud the same way when asked by voice.
+      expect(buy.speechText, buy.message);
+      expect(dispatchedCommands.where((c) => c.target == 'cex_trade'), isEmpty);
+      expect(mockMexc.ordersPlaced, isEmpty);
+
+      mockMexc.balances['SOL'] = 0.4;
+      dispatchedCommands.clear();
+      final sell = await _process('продай 1 SOL',
+          source: AssistantInputSource.marketChat);
+      expect(
+          sell.message,
+          anyOf(contains('Не хватает SOL на MEXC: есть 0.4, нужно 1.'),
+              contains('Not enough SOL on MEXC: you have 0.4, need 1.')));
+      expect(dispatchedCommands.where((c) => c.target == 'cex_trade'), isEmpty);
+    });
+
+    test('«Ручной»: an unreadable (zero) balance still opens the window',
+        () async {
+      AiControlService.instance.setSettingsForTest(const AiControlSettings(
+        mode: AiMode.guarded,
+        activeSources: ['mexc'],
+      ));
+      setLivePrice('mexc', 'SOL', 'USDT', 100.0);
+      mockMexc.balances.remove('USDT');
+
+      final res = await _process('купи SOL на 5',
+          source: AssistantInputSource.marketChat);
+      expect(res.message, anyOf(matches(RegExp('Подготовила? ордер')), contains('Prepared')));
+      expect(dispatchedCommands.where((c) => c.target == 'cex_trade'), hasLength(1));
+    });
+
     test('Manual Mode strictly blocks CEX trades', () async {
       AiControlService.instance.setSettingsForTest(const AiControlSettings(
         mode: AiMode.manual,
@@ -367,7 +429,7 @@ void main() {
       setLivePrice('mexc', 'SOL', 'USDT', 100.0);
       mockMexc.balances['USDT'] = 200.0;
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 50',
         source: AssistantInputSource.voice,
       );
@@ -382,30 +444,30 @@ void main() {
 
       // 1. Buy fails when quote balance is below 10 (e.g. 5.0)
       mockMexc.balances['USDT'] = 5.0;
-      var response = await GuardianAssistantService.instance.process(
+      var response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       );
-      expect(response.message, anyOf(contains('Недостаточный баланс'), contains('Insufficient')));
+      expect(response.message, anyOf(contains('Не хватает'), contains('Not enough')));
       expect(mockMexc.ordersPlaced.isEmpty, true);
 
       // 2. Buy fails when quote balance is >= 10 but below order amount (e.g. 15.0 for a $20 order)
       mockMexc.balances['USDT'] = 15.0;
-      response = await GuardianAssistantService.instance.process(
+      response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       );
-      expect(response.message, anyOf(contains('Недостаточный баланс'), contains('Insufficient')));
+      expect(response.message, anyOf(contains('Не хватает'), contains('Not enough')));
       expect(mockMexc.ordersPlaced.isEmpty, true);
 
       // 3. Sell fails when SOL balance is too low (even if USDT is 0)
       mockMexc.balances['USDT'] = 0.0;
       mockMexc.balances['SOL'] = 0.5; // too low for 1.0 SOL sell
-      response = await GuardianAssistantService.instance.process(
+      response = await _process(
         'sell 1.0 SOL',
         source: AssistantInputSource.voice,
       );
-      expect(response.message, anyOf(contains('Недостаточный баланс'), contains('Insufficient')));
+      expect(response.message, anyOf(contains('Не хватает'), contains('Not enough')));
       expect(mockMexc.ordersPlaced.isEmpty, true);
     });
 
@@ -413,7 +475,7 @@ void main() {
       mockMexc.balances['USDT'] = 200.0;
       // Do not set price in LiveEngine
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       );
@@ -451,7 +513,7 @@ void main() {
       setLivePrice('okx', 'SOL', 'USDC', 150.0);
       mockOkx.balances['USDC'] = 300.0;
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 50',
         source: AssistantInputSource.voice,
       );
@@ -476,7 +538,7 @@ void main() {
       mockMexc.balances['USDT'] = 500.0;
 
       // 1. Automated signals never place exchange orders.
-      var response = await GuardianAssistantService.instance.process(
+      var response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.automated,
       );
@@ -485,7 +547,7 @@ void main() {
 
       // 2. General chat, «Автономный» (PIN OFF): the order goes through the
       // gate like voice and the market chat (D8).
-      response = await GuardianAssistantService.instance.process(
+      response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.generalChat,
       );
@@ -500,7 +562,7 @@ void main() {
         mode: AiMode.guarded,
         activeSources: ['mexc'],
       ));
-      response = await GuardianAssistantService.instance.process(
+      response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.generalChat,
       );
@@ -805,7 +867,9 @@ void main() {
       expect(mockOkx.ordersPlaced.length, 1);
       expect(mockOkx.ordersPlaced[0]['isBuy'], false);
 
-      // 7. Guarded sell opens CexSpotTradeModal even with 0 quote balance
+      // 7. Guarded sell opens CexSpotTradeModal even with 0 quote balance.
+      // SOL now trades on MEXC only: with two venues «Ручной» asks which.
+      OkxExchangeService.instance.clearTickersForTest();
       AiControlService.instance.setSettingsForTest(const AiControlSettings(
         mode: AiMode.guarded,
         activeSources: ['mexc'],
@@ -813,7 +877,7 @@ void main() {
       ));
       dispatchedCommands.clear();
 
-      final guardedRes = await GuardianAssistantService.instance.process(
+      final guardedRes = await _process(
         'sell 2 SOL',
         source: AssistantInputSource.voice,
       );
@@ -831,7 +895,7 @@ void main() {
       ));
       mockMexc.ordersPlaced.clear();
 
-      final autoRes = await GuardianAssistantService.instance.process(
+      final autoRes = await _process(
         'sell 2 SOL',
         source: AssistantInputSource.voice,
       );
@@ -874,7 +938,7 @@ void main() {
       ));
       dispatchedCommands.clear();
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 50 долларов',
         source: AssistantInputSource.voice,
       );
@@ -918,7 +982,7 @@ void main() {
         aiPinConfirm: false,
       ));
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 50 долларов',
         source: AssistantInputSource.voice,
       );
@@ -963,7 +1027,7 @@ void main() {
         activeSources: ['mexc'],
       ));
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 50 долларов',
         source: AssistantInputSource.voice,
       );
@@ -1002,7 +1066,7 @@ void main() {
       ));
       dispatchedCommands.clear();
 
-      await GuardianAssistantService.instance.process(
+      await _process(
         'купи BNB на 50 долларов',
         source: AssistantInputSource.voice,
       );
@@ -1042,13 +1106,16 @@ void main() {
       ));
       dispatchedCommands.clear();
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 50 долларов',
         source: AssistantInputSource.voice,
       );
 
       expect(dispatchedCommands.any((cmd) => cmd.target == 'wallet_buy' || cmd.target == 'wallet_sell' || cmd.target == 'wallet_swap'), false);
-      expect(response.message, anyOf(matches(RegExp('Подготовила? ордер')), contains('Prepared trade modal')));
+      // «Ручной» opens an order window only on a connected exchange: with
+      // none connected it says so and opens nothing.
+      expect(dispatchedCommands.any((cmd) => cmd.target == 'cex_trade'), false);
+      expect(response.message, contains('Ни одна биржа не подключена'));
     });
 
     // ── «Автономный»: every AI exchange order goes through AiActionGate ──────
@@ -1069,7 +1136,7 @@ void main() {
         return card.future;
       };
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       ).timeout(const Duration(seconds: 5));
@@ -1109,7 +1176,7 @@ void main() {
       ));
       gate.confirmUiOverride = (_) async => false;
 
-      await GuardianAssistantService.instance.process(
+      await _process(
         'купи SOL на 20',
         source: AssistantInputSource.marketChat,
       );
@@ -1130,7 +1197,7 @@ void main() {
       // The card stays open until it is answered.
       gate.confirmUiOverride = (_) => Completer<bool>().future;
 
-      await GuardianAssistantService.instance.process(
+      await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       );
@@ -1138,13 +1205,13 @@ void main() {
       expect(gate.hasOpenCard, true);
 
       // A second money request while the card is open is not started.
-      final second = await GuardianAssistantService.instance.process(
+      final second = await _process(
         'купи SOL на 30',
         source: AssistantInputSource.voice,
       );
       expect(second.message, contains('карточку'));
 
-      final yes = await GuardianAssistantService.instance.process(
+      final yes = await _process(
         'Да.',
         source: AssistantInputSource.voice,
       );
@@ -1155,13 +1222,13 @@ void main() {
 
       // «нет» on the next card: nothing is placed.
       mockMexc.ordersPlaced.clear();
-      await GuardianAssistantService.instance.process(
+      await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       );
       await Future<void>.delayed(Duration.zero);
       expect(gate.hasOpenCard, true);
-      final no = await GuardianAssistantService.instance.process(
+      final no = await _process(
         'нет, отмена',
         source: AssistantInputSource.voice,
       );
@@ -1186,7 +1253,7 @@ void main() {
         return true;
       };
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       );
@@ -1295,7 +1362,7 @@ void main() {
       setLivePrice('mexc', 'SOL', 'USDT', 100.0);
       mockMexc.balances['USDT'] = 500.0;
 
-      await GuardianAssistantService.instance.process(
+      await _process(
         'купи SOL на 20',
         source: AssistantInputSource.voice,
       );
@@ -1333,7 +1400,7 @@ void main() {
         return true;
       };
 
-      await GuardianAssistantService.instance.process(
+      await _process(
         'sell all SOL',
         source: AssistantInputSource.voice,
       );
@@ -1378,7 +1445,7 @@ void main() {
         () async {
       setLivePrice('mexc', 'SOL', 'USDT', 100.0);
       mockMexc.balances['USDT'] = 500.0;
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 20',
         source: AssistantInputSource.generalChat,
       );
@@ -1492,7 +1559,7 @@ void main() {
         mandate: AutonomyMandate(allowedAssets: ['BTC']),
       ));
       dispatchedCommands.clear();
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'sell all SOL',
         source: AssistantInputSource.voice,
       );
@@ -1524,7 +1591,7 @@ void main() {
         AssistantInputSource.voice,
         AssistantInputSource.generalChat,
       ]) {
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'купи SOL на 20',
           source: source,
         );
@@ -1552,7 +1619,7 @@ void main() {
       ));
       dispatchedCommands.clear();
       for (final text in ['купи SOL', 'купи на 50 долларов']) {
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           text,
           source: AssistantInputSource.voice,
         );
@@ -1609,7 +1676,7 @@ void main() {
           () async {
         listBnbOnCoinGecko();
         dispatchedCommands.clear();
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'купи BNB на 50 долларов',
           source: AssistantInputSource.voice,
         );
@@ -1634,7 +1701,7 @@ void main() {
           AssistantInputSource.marketChat,
           AssistantInputSource.generalChat,
         ]) {
-          final response = await GuardianAssistantService.instance.process(
+          final response = await _process(
             'купи BNB на 50 долларов',
             source: source,
           );
@@ -1658,7 +1725,7 @@ void main() {
         ));
         listBnbOnCoinGecko();
         dispatchedCommands.clear();
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'купи BNB на 50 долларов',
           source: AssistantInputSource.voice,
         );
@@ -1678,7 +1745,7 @@ void main() {
         ));
         listBnbOnCoinGecko();
         dispatchedCommands.clear();
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'купи BNB на 50 долларов',
           source: AssistantInputSource.voice,
         );
@@ -1696,7 +1763,7 @@ void main() {
         ));
         listBnbOnCoinGecko();
         dispatchedCommands.clear();
-        await GuardianAssistantService.instance.process(
+        await _process(
           'купи BNB на 50 долларов',
           source: AssistantInputSource.voice,
         );
@@ -1721,7 +1788,7 @@ void main() {
         AssistantInputSource.marketChat,
       ]) {
         dispatchedCommands.clear();
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'отправь 10 USDT на 0x1111111111111111111111111111111111111111',
           source: source,
         );
@@ -1755,7 +1822,7 @@ void main() {
         activeSources: ['mexc'],
       ));
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 0,50',
         source: AssistantInputSource.voice,
       );
@@ -1777,7 +1844,7 @@ void main() {
         activeSources: ['mexc'],
       ));
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL на 50 центов',
         source: AssistantInputSource.voice,
       );
@@ -1823,7 +1890,7 @@ void main() {
         activeSources: ['mexc'],
       ));
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи эту монету на 50 центов',
         source: AssistantInputSource.voice,
       );
@@ -1871,7 +1938,7 @@ void main() {
         activeSources: ['mexc'],
       ));
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи на 0,50',
         source: AssistantInputSource.voice,
       );
@@ -1893,7 +1960,7 @@ void main() {
         activeSources: ['mexc'],
       ));
 
-      final response = await GuardianAssistantService.instance.process(
+      final response = await _process(
         'купи SOL',
         source: AssistantInputSource.voice,
       );
@@ -1906,6 +1973,7 @@ void main() {
     test('MarketVoiceBrain resolves slang, context, and filler words', () async {
       dispatchedCommands.clear();
       ScreenContextService.instance.setFocusedToken('SOL', price: 100.0);
+      setLivePrice('mexc', 'SOL', 'USDT', 100.0);
 
       AiControlService.instance.setSettingsForTest(const AiControlSettings(
         mode: AiMode.guarded,
@@ -1913,7 +1981,7 @@ void main() {
       ));
 
       // 1. Filler words, slang amount, context token
-      final response1 = await GuardianAssistantService.instance.process(
+      final response1 = await _process(
         'давай купи её на пол бакса',
         source: AssistantInputSource.voice,
       );
@@ -1924,7 +1992,7 @@ void main() {
 
       // 2. Filler words, quote value sell
       dispatchedCommands.clear();
-      final response2 = await GuardianAssistantService.instance.process(
+      final response2 = await _process(
         'пожалуйста слей её на сотку',
         source: AssistantInputSource.voice,
       );
@@ -1935,7 +2003,7 @@ void main() {
 
       // 3. Sell quantity mode
       dispatchedCommands.clear();
-      await GuardianAssistantService.instance.process(
+      await _process(
         'продай 2 SOL',
         source: AssistantInputSource.voice,
       );
@@ -1943,7 +2011,7 @@ void main() {
 
       // 4. Strict token validation
       dispatchedCommands.clear();
-      final response4 = await GuardianAssistantService.instance.process(
+      final response4 = await _process(
         'купи blabla на 50',
         source: AssistantInputSource.voice,
       );
@@ -1952,7 +2020,7 @@ void main() {
 
       // 5. Vague amount check ("чуть-чуть")
       dispatchedCommands.clear();
-      final response5 = await GuardianAssistantService.instance.process(
+      final response5 = await _process(
         'купи SOL чуть-чуть',
         source: AssistantInputSource.voice,
       );
@@ -1965,7 +2033,7 @@ void main() {
       expect(intent6?.isQuantity, true);
 
       dispatchedCommands.clear();
-      await GuardianAssistantService.instance.process(
+      await _process(
         'слей всё SOL',
         source: AssistantInputSource.voice,
       );
@@ -1977,7 +2045,7 @@ void main() {
       expect(intent7?.isQuantity, true);
 
       dispatchedCommands.clear();
-      await GuardianAssistantService.instance.process(
+      await _process(
         'продай половину SOL',
         source: AssistantInputSource.voice,
       );
@@ -2048,7 +2116,7 @@ void main() {
         );
         await OpenAIChatService.instance.init();
 
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'монеты покупать можешь?',
           source: AssistantInputSource.voice,
         );
@@ -2110,6 +2178,11 @@ void main() {
           networkName: 'BSC',
           chainKey: 'bsc',
         ));
+        // The same holdings for the answer, without waiting for a unified
+        // portfolio refresh (alone, that refresh raced the summary above).
+        HoldingsSource.holdingsForTest = Holdings.fromAssets(
+            VaultPortfolioListener.instance.summary!.allAssets);
+        addTearDown(() => HoldingsSource.holdingsForTest = null);
 
         for (final input in [
           'сколько у меня USDT?',
@@ -2120,15 +2193,21 @@ void main() {
           dispatchedCommands.clear();
           mockMexc.ordersPlaced.clear();
 
-          final response = await GuardianAssistantService.instance.process(
+          final response = await _process(
             input,
             source: AssistantInputSource.voice,
           );
 
           expect(response.type, ResponseType.info, reason: input);
           expect(response.message, contains('USDT'), reason: input);
-          expect(response.message, contains('321.5000'), reason: input);
-          expect(overrides.requestedUrls, isEmpty, reason: input);
+          // Every network of the wallet, in the new wording.
+          expect(response.message, contains('321,5 USDT'), reason: input);
+          // No model call (the wallet's own background refreshes may run).
+          expect(
+              overrides.requestedUrls
+                  .where((u) => u.contains('openai') || u.contains('completions')),
+              isEmpty,
+              reason: input);
           expect(dispatchedCommands, isEmpty, reason: input);
           expect(mockMexc.ordersPlaced, isEmpty, reason: input);
         }
@@ -2179,7 +2258,7 @@ void main() {
         dispatchedCommands.clear();
         mockMexc.ordersPlaced.clear();
 
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'Почему люди продают SOL?',
           languageCode: 'ru',
           source: AssistantInputSource.voice,
@@ -2240,7 +2319,7 @@ void main() {
         await OpenAIChatService.instance.init();
         dispatchedCommands.clear();
 
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'Чем Safe Scan отличается от Panic Mode?',
           languageCode: 'ru',
           source: AssistantInputSource.voice,
@@ -2280,7 +2359,7 @@ void main() {
         dispatchedCommands.clear();
         mockMexc.ordersPlaced.clear();
 
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'Как купить SOL и какие здесь риски?',
           languageCode: 'ru',
           source: AssistantInputSource.voice,
@@ -2297,7 +2376,8 @@ void main() {
         () async {
       final overrides = MockHttpOverrides();
       await HttpOverrides.runWithHttpOverrides(() async {
-        overrides.mockResponses['audio/transcriptions'] = 'hello';
+        overrides.mockResponses['audio/transcriptions'] =
+            '{"text":"hello","languages":[{"code":"en"}]}';
         SettingsService.instance.settingsForTest = AppSettings(
           languageCode: 'ru',
           openaiApiKey: 'mock_key',
@@ -2311,7 +2391,10 @@ void main() {
         expect(transcript, 'hello');
         expect(overrides.requestedUrls.single, contains('audio/transcriptions'));
         expect(overrides.requestBodies.single, contains('name="model"'));
+        expect(overrides.requestBodies.single, contains('gpt-transcribe'));
         expect(overrides.requestBodies.single, isNot(contains('name="language"')));
+        expect(
+            overrides.requestBodies.single, isNot(contains('name="languages[]"')));
       }, overrides);
     });
 
@@ -2341,7 +2424,7 @@ void main() {
         await OpenAIChatService.instance.init();
         mockMexc.balances['USDT'] = 200.0;
 
-        final response = await GuardianAssistantService.instance.process(
+        final response = await _process(
           'купи SOL на 20 долларов',
           source: AssistantInputSource.voice,
         );
@@ -2467,7 +2550,7 @@ void main() {
                 OpenAIChatService.instance.clearHistory();
                 dispatchedCommands.clear();
                 final response =
-                    await GuardianAssistantService.instance.process(
+                    await _process(
                   text,
                   languageCode: 'ru',
                   source: source,
@@ -2503,7 +2586,7 @@ void main() {
           for (final entry in requests.entries) {
             mockMexc.ordersPlaced.clear();
             DelegationController.instance.resetUsageForTest();
-            await GuardianAssistantService.instance.process(
+            await _process(
               entry.key,
               languageCode: 'ru',
               source: entry.value,
@@ -2543,7 +2626,7 @@ void main() {
           );
           await OpenAIChatService.instance.init();
 
-          await GuardianAssistantService.instance.process(
+          await _process(
             'А можешь купить BTC на 10\$?',
             languageCode: 'ru',
             source: AssistantInputSource.marketChat,
@@ -2553,7 +2636,7 @@ void main() {
 
           // Without a coin and an amount it stays the capability answer.
           mockMexc.ordersPlaced.clear();
-          final capability = await GuardianAssistantService.instance.process(
+          final capability = await _process(
             'can you buy coin?',
             languageCode: 'en',
             source: AssistantInputSource.voice,

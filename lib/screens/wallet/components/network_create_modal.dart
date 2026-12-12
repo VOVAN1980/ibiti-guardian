@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:flutter/services.dart';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
@@ -185,12 +186,12 @@ class _NetworkCreateModalState extends State<NetworkCreateModal>
           ),
           _FeatureBullet(
             icon: Icons.shield_rounded,
-            text: 'Protected by the same IBITI Guardian vault',
+            text: LocalizationService.instance.t('networkCreateProtected'),
             color: _networkColor,
           ),
           _FeatureBullet(
             icon: Icons.autorenew_rounded,
-            text: 'Created once — instant switching every time after',
+            text: LocalizationService.instance.t('networkCreateOnce'),
             color: _networkColor,
           ),
 

@@ -151,8 +151,9 @@ class _WalletSpaceScreenState extends State<WalletSpaceScreen>
     // Card creation only available for EVM networks
     if (vault.chainKey == 'tron' || vault.chainKey == 'solana') {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Card creation for this network is in development.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text(LocalizationService.instance.t('walletCardCreationDev')),
           behavior: SnackBarBehavior.floating,
         ));
       }
@@ -293,155 +294,162 @@ class _WalletSpaceScreenState extends State<WalletSpaceScreen>
                   child: RefreshIndicator(
                     onRefresh: () => VaultPortfolioListener.instance.refresh(),
                     child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: FadeTransition(
-                          opacity: _headerFade,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // ── TOTAL BALANCE & TOP ICONS ───────────────────────────
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _TotalBalanceBlock(
-                                      totalUsd: totalUsd,
-                                      isLoading: isLoading,
-                                      isStale: isStale,
-                                      lastUpdatedAt: lastUpdatedAt,
-                                      isVisible: walletSettings.balanceVisible,
-                                      totalChangeUsd:
-                                          summary?.totalChangeUsd ?? 0,
-                                      totalChangePct:
-                                          summary?.totalChangePct ?? 0,
-                                      hasPerformanceData:
-                                          summary?.hasPerformanceData ?? false,
-                                      hasUnpricedAssets:
-                                          summary?.hasUnpricedAssets ?? false,
-                                    ),
-                                    const Spacer(),
-                                    _GlassBtn(
-                                      icon: Icons.qr_code_scanner_rounded,
-                                      onTap: () =>
-                                          WalletReceiveModal.show(context),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    _GlassBtn(
-                                      icon: Icons.refresh_rounded,
-                                      onTap: () => VaultPortfolioListener
-                                          .instance
-                                          .refresh(),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 22),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: FadeTransition(
+                            opacity: _headerFade,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // ── TOTAL BALANCE & TOP ICONS ───────────────────────────
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _TotalBalanceBlock(
+                                        totalUsd: totalUsd,
+                                        isLoading: isLoading,
+                                        isStale: isStale,
+                                        lastUpdatedAt: lastUpdatedAt,
+                                        isVisible:
+                                            walletSettings.balanceVisible,
+                                        totalChangeUsd:
+                                            summary?.totalChangeUsd ?? 0,
+                                        totalChangePct:
+                                            summary?.totalChangePct ?? 0,
+                                        hasPerformanceData:
+                                            summary?.hasPerformanceData ??
+                                                false,
+                                        hasUnpricedAssets:
+                                            summary?.hasUnpricedAssets ?? false,
+                                      ),
+                                      const Spacer(),
+                                      _GlassBtn(
+                                        icon: Icons.qr_code_scanner_rounded,
+                                        onTap: () =>
+                                            WalletReceiveModal.show(context),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      _GlassBtn(
+                                        icon: Icons.refresh_rounded,
+                                        onTap: () => VaultPortfolioListener
+                                            .instance
+                                            .refresh(),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 22),
 
-                                // ── PRIMARY CARD CAROUSEL ────────────────────────────
-                                SizedBox(
-                                  height: 196,
-                                  child: PageView.builder(
-                                    controller: _pageController,
-                                    physics: const BouncingScrollPhysics(),
-                                    itemCount: wallets.length,
-                                    onPageChanged: (index) async {
-                                      setState(() => _currentCardIndex = index);
-                                      if (index >= 0 &&
-                                          index < wallets.length) {
-                                        final card = wallets[index];
-                                        // Within EVM — switch card address
-                                        if (card.chainKey != 'tron' &&
-                                            card.chainKey != 'solana') {
-                                          await vault.setActiveEvmCard(
-                                            card.fullAddress,
-                                          );
+                                  // ── PRIMARY CARD CAROUSEL ────────────────────────────
+                                  SizedBox(
+                                    height: 196,
+                                    child: PageView.builder(
+                                      controller: _pageController,
+                                      physics: const BouncingScrollPhysics(),
+                                      itemCount: wallets.length,
+                                      onPageChanged: (index) async {
+                                        setState(
+                                            () => _currentCardIndex = index);
+                                        if (index >= 0 &&
+                                            index < wallets.length) {
+                                          final card = wallets[index];
+                                          // Within EVM — switch card address
+                                          if (card.chainKey != 'tron' &&
+                                              card.chainKey != 'solana') {
+                                            await vault.setActiveEvmCard(
+                                              card.fullAddress,
+                                            );
+                                          }
                                         }
-                                      }
-                                    },
-                                    itemBuilder: (context, index) {
-                                      final wallet = wallets[index];
-                                      final isActive =
-                                          index == _currentCardIndex;
-                                      return AnimatedScale(
-                                        scale: isActive ? 1.0 : 0.93,
-                                        duration:
-                                            const Duration(milliseconds: 360),
-                                        curve: Curves.easeOutCubic,
-                                        child: AnimatedOpacity(
-                                          opacity: isActive ? 1.0 : 0.6,
+                                      },
+                                      itemBuilder: (context, index) {
+                                        final wallet = wallets[index];
+                                        final isActive =
+                                            index == _currentCardIndex;
+                                        return AnimatedScale(
+                                          scale: isActive ? 1.0 : 0.93,
                                           duration:
                                               const Duration(milliseconds: 360),
-                                          child: _PrimaryCard(
-                                            wallet: wallet,
-                                            displayAddress: wallet.fullAddress,
-                                            onTap: () => _openCardDetail(
-                                                context, wallet),
+                                          curve: Curves.easeOutCubic,
+                                          child: AnimatedOpacity(
+                                            opacity: isActive ? 1.0 : 0.6,
+                                            duration: const Duration(
+                                                milliseconds: 360),
+                                            child: _PrimaryCard(
+                                              wallet: wallet,
+                                              displayAddress:
+                                                  wallet.fullAddress,
+                                              onTap: () => _openCardDetail(
+                                                  context, wallet),
+                                            ),
                                           ),
-                                        ),
-                                      );
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+
+                                  // ── ALL WALLETS pill ────────────────────────
+                                  _AllWalletsPill(
+                                    count: wallets.length,
+                                    onTap: () =>
+                                        _openAllWallets(context, wallets),
+                                  ),
+                                  const SizedBox(height: 24),
+
+                                  // ── QUICK ACTIONS ───────────────────────────
+                                  _QuickActionsRow(
+                                    onSend: () => WalletSendModal.show(context),
+                                    onReceive: () =>
+                                        WalletReceiveModal.show(context),
+                                    onSwap: () => WalletSwapModal.show(context),
+                                    onScan: () => _openAiIntent(
+                                        context,
+                                        const AppIntent.scan(
+                                            origin: 'wallet_button')),
+                                  ),
+                                  const SizedBox(height: 28),
+
+                                  // Network selector — always visible
+                                  _NetworkSelectorCarousel(
+                                    selectedChainKey: vault.chainKey,
+                                    onSelected: (key) {
+                                      _handleChainSelected(context, key);
                                     },
                                   ),
-                                ),
-                                const SizedBox(height: 14),
+                                  const SizedBox(height: 18),
 
-                                // ── ALL WALLETS pill ────────────────────────
-                                _AllWalletsPill(
-                                  count: wallets.length,
-                                  onTap: () =>
-                                      _openAllWallets(context, wallets),
-                                ),
-                                const SizedBox(height: 24),
+                                  // ── ASSETS ──────────────────────────────────
+                                  _AssetsBlock(
+                                    assets: filtered,
+                                    isLoading: isLoading,
+                                    isSupported: summary?.isSupported ?? true,
+                                    isStale: isStale,
+                                    loadError: loadError,
+                                    onRetry: () => VaultPortfolioListener
+                                        .instance
+                                        .refresh(),
+                                    onAssetTap: (asset) =>
+                                        _showAssetActions(context, asset),
+                                    onAssetLongPress: (asset) =>
+                                        _showTokenManagementSheet(
+                                            context, asset),
+                                  ),
+                                  const SizedBox(height: 20),
 
-                                // ── QUICK ACTIONS ───────────────────────────
-                                _QuickActionsRow(
-                                  onSend: () => WalletSendModal.show(context),
-                                  onReceive: () =>
-                                      WalletReceiveModal.show(context),
-                                  onSwap: () => WalletSwapModal.show(context),
-                                  onScan: () => _openAiIntent(
-                                      context,
-                                      const AppIntent.scan(
-                                          origin: 'wallet_button')),
-                                ),
-                                const SizedBox(height: 28),
-
-                                // Network selector — always visible
-                                _NetworkSelectorCarousel(
-                                  selectedChainKey: vault.chainKey,
-                                  onSelected: (key) {
-                                    _handleChainSelected(context, key);
-                                  },
-                                ),
-                                const SizedBox(height: 18),
-
-                                // ── ASSETS ──────────────────────────────────
-                                _AssetsBlock(
-                                  assets: filtered,
-                                  isLoading: isLoading,
-                                  isSupported: summary?.isSupported ?? true,
-                                  isStale: isStale,
-                                  loadError: loadError,
-                                  onRetry: () =>
-                                      VaultPortfolioListener.instance.refresh(),
-                                  onAssetTap: (asset) =>
-                                      _showAssetActions(context, asset),
-                                  onAssetLongPress: (asset) =>
-                                      _showTokenManagementSheet(context, asset),
-                                ),
-                                const SizedBox(height: 20),
-
-                                // ── SYSTEM STATUS ───────────────────────────
-                                const _SystemStatusCard(),
-                                const SizedBox(height: 32),
-                              ],
+                                  // ── SYSTEM STATUS ───────────────────────────
+                                  const _SystemStatusCard(),
+                                  const SizedBox(height: 32),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -551,7 +559,7 @@ class _WalletSpaceScreenState extends State<WalletSpaceScreen>
           fromNetwork: fromNetwork,
           toNetwork: toNetwork,
           success: false,
-          message: 'Network profile creation was cancelled or failed.',
+          message: LocalizationService.instance.t('walletNetworkCreateFailed'),
         );
       }
     }
@@ -559,7 +567,8 @@ class _WalletSpaceScreenState extends State<WalletSpaceScreen>
 
   void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('$feature coming soon.'),
+      content: Text(LocalizationService.instance
+          .t('walletFeatureSoon', {'feature': feature})),
       behavior: SnackBarBehavior.floating,
     ));
   }
@@ -1686,7 +1695,10 @@ class _AssetsBlockState extends State<_AssetsBlock> {
                 ),
               TextButton(
                 onPressed: widget.isLoading ? null : widget.onRetry,
-                child: Text(widget.isStale ? 'Retry' : 'Refresh',
+                child: Text(
+                    widget.isStale
+                        ? LocalizationService.instance.t('btnRetry')
+                        : LocalizationService.instance.t('portfolioRefresh'),
                     style: TextStyle(
                         color: Colors.white.withOpacity(0.5), fontSize: 13)),
               ),
@@ -1940,27 +1952,27 @@ class _SystemStatusCardState extends State<_SystemStatusCard>
           constraints: BoxConstraints(
               maxHeight: MediaQuery.of(sheetContext).size.height * 0.8),
           child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(t.t('systemStatusSheetTitle'),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900)),
-              const SizedBox(height: 16),
-              for (final p in problems)
-                _ProblemTile(
-                  problem: p,
-                  onAction: () {
-                    Navigator.of(sheetContext).pop();
-                    _fix(context, p);
-                  },
-                ),
-            ],
-          ),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t.t('systemStatusSheetTitle'),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900)),
+                const SizedBox(height: 16),
+                for (final p in problems)
+                  _ProblemTile(
+                    problem: p,
+                    onAction: () {
+                      Navigator.of(sheetContext).pop();
+                      _fix(context, p);
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2036,8 +2048,8 @@ class _SystemStatusCardState extends State<_SystemStatusCard>
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: statusColor
-                              .withOpacity(0.2 + _glow.value * 0.25),
+                          color:
+                              statusColor.withOpacity(0.2 + _glow.value * 0.25),
                           blurRadius: 12 + _glow.value * 8,
                         )
                       ],

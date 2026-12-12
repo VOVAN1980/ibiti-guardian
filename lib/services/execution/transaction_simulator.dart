@@ -1,5 +1,6 @@
 import 'package:ibiti_guardian/models/transaction_request.dart';
 import 'package:ibiti_guardian/models/simulation_result.dart';
+import 'package:ibiti_guardian/services/security/lookalike_address.dart';
 
 /// Deterministic static analyzer for [TransactionRequest].
 ///
@@ -55,6 +56,11 @@ class TransactionSimulator {
     // Unknown token contract (no contract address provided)
     if (tx.tokenContract == null) {
       flags.add(SimulationFlag.unknownContract);
+    }
+
+    // A planted look-alike of a contact or of the wallet's own address.
+    if (LookalikeAddress.find(tx.toAddress) != null) {
+      flags.add(SimulationFlag.lookalikeRecipient);
     }
   }
 
@@ -115,6 +121,7 @@ class TransactionSimulator {
       SimulationFlag.proxyContract,
       SimulationFlag.upgradeableContract,
       SimulationFlag.ownerPrivileges,
+      SimulationFlag.lookalikeRecipient,
     };
     if (flags.any(warningFlags.contains)) return SimulationRisk.warning;
 

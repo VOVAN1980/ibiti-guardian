@@ -90,7 +90,6 @@ class SettingsService extends ChangeNotifier {
     String? openaiApiKey,
     String? selectedMascotPath,
     String? preferredAiVoiceId,
-    bool? useStableVoice,
   }) async {
     _settings = _settings.copyWith(
       isNeuralOperatorEnabled: isNeuralOperatorEnabled,
@@ -98,7 +97,6 @@ class SettingsService extends ChangeNotifier {
       openaiApiKey: openaiApiKey,
       selectedMascotPath: selectedMascotPath,
       preferredAiVoiceId: preferredAiVoiceId,
-      useStableVoice: useStableVoice,
     );
     await save();
   }

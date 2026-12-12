@@ -32,6 +32,9 @@ import 'package:ibiti_guardian/services/exchanges/exchange_registry.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_interface.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
+import 'package:ibiti_guardian/services/assistant/contact_matcher.dart';
+import 'package:ibiti_guardian/services/assistant/holdings.dart';
+import 'package:ibiti_guardian/services/assistant/holdings_source.dart';
 import 'package:ibiti_guardian/services/assistant/user_memory_service.dart';
 import 'package:ibiti_guardian/models/user_memory.dart';
 import 'package:ibiti_guardian/models/wallet_asset.dart';
@@ -62,6 +65,7 @@ import 'package:ibiti_guardian/services/market/token_registry_service.dart';
 import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
 import 'package:ibiti_guardian/services/swap/zerox_swap_provider.dart';
 import 'package:ibiti_guardian/utils/address_key.dart';
+import 'package:ibiti_guardian/utils/insufficient_funds.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 
 
@@ -2113,16 +2117,241 @@ class GuardianAssistantService {
       return intent;
     }
 
-    final input = intent.rawInput.toLowerCase();
-    for (final entry in AddressBookService.instance.entries) {
-      final label = entry.label.trim().toLowerCase();
-      if (label.isNotEmpty && input.contains(label)) {
-        return intent.copyWith(toAddress: entry.address);
-      }
+    // The contact the user picked when two matched (_sendClarification).
+    final chosen = _recipientChosen;
+    if (chosen != null && chosen.$1 == intent.rawInput) {
+      _recipientChosen = null;
+      return intent.copyWith(toAddress: chosen.$2);
     }
-
+    // «Васе», «Васи», «Васю» find «Вася». Two matching contacts are never
+    // guessed between: _sendClarification asks which one.
+    final found = ContactMatcher.match(
+        intent.rawInput, AddressBookService.instance.entries);
+    if (found.length == 1) {
+      return intent.copyWith(toAddress: found.single.address);
+    }
     return intent;
   }
+
+  // ── One precise question, one short answer ─────────────────────────────────
+  // A vague balance question, a send whose coin sits in several networks, or
+  // a send to a name two contacts share gets ONE question with the real
+  // options. The next message is read as its answer («USDT», «из BNB»,
+  // «Вася работа»); the original request then continues without asking
+  // again. Anything else drops the question.
+
+  _PendingFollowUp? _pendingFollowUp;
+
+  /// The send request that continues after a network was picked: it is not
+  /// asked about again.
+  String? _networkChosenFor;
+
+  /// (send request, address) after a contact was picked.
+  (String, String)? _recipientChosen;
+
+  /// (trade request, exchange id) after an exchange was picked.
+  (String, String)? _exchangeChosenFor;
+
+  @visibleForTesting
+  void clearFollowUpForTest() {
+    _pendingFollowUp = null;
+    _networkChosenFor = null;
+    _recipientChosen = null;
+    _exchangeChosenFor = null;
+  }
+
+  static final _cancelPattern = RegExp(
+      r'^(нет|не надо|не нужно|отмена|отмени|стоп|cancel|no|stop|never mind)'
+      r'[\s.!]*$');
+
+  Future<AssistantResponse?> _answerFollowUp(
+    String trimmed, {
+    String? languageCode,
+    required AssistantInputSource source,
+    required _TurnTrace turn,
+  }) async {
+    final pending = _pendingFollowUp;
+    if (pending == null) return null;
+    _pendingFollowUp = null; // one answer only
+    if (pending.expired) return null;
+    final lower = trimmed.toLowerCase();
+    final ru = pending.ru;
+
+    if (_cancelPattern.hasMatch(lower)) {
+      final msg = ru ? 'Хорошо, ничего не делаю.' : 'OK, nothing done.';
+      return AssistantResponse.info(msg, speechText: msg);
+    }
+    // A long message is a new request, not an answer.
+    if (lower.split(RegExp(r'\s+')).length > 6) return null;
+
+    switch (pending.kind) {
+      case _FollowUpKind.balance:
+        final holdings = await HoldingsSource.load();
+        if (holdings == null) return null;
+        final symbol = Holdings.mentionedSymbol(
+            lower, holdings.map((h) => h.symbol));
+        final wantsTotal =
+            RegExp(r'общ|всего|весь|все монет|total|all|everything')
+                .hasMatch(lower);
+        if (symbol == null && !wantsTotal) return null;
+        final text = symbol != null
+            ? Holdings.balanceAnswer(holdings,
+                symbol: symbol,
+                ru: ru,
+                missingNetworks: HoldingsSource.missingNetworks)
+            : Holdings.totalAnswer(holdings, ru: ru);
+        return AssistantResponse.info(text, speechText: text);
+
+      case _FollowUpKind.network:
+        final key = Holdings.mentionedNetwork(lower, pending.networks);
+        if (key == null) return null;
+        if (!await _useNetwork(key)) return null;
+        _networkChosenFor = pending.input;
+        return _processTurn(pending.input,
+            languageCode: languageCode, source: source, turn: turn);
+
+      case _FollowUpKind.recipient:
+        var entry = ContactMatcher.pick(trimmed, pending.contacts);
+        if (entry == null) {
+          final i = const [
+            ['первый', 'первому', 'первая', 'первой', 'first', '1'],
+            ['второй', 'второму', 'вторая', 'second', '2'],
+            ['третий', 'третьему', 'третья', 'third', '3'],
+          ].indexWhere((words) => words.any(
+              (w) => RegExp('(^|\\s)$w(\\s|\$|[.!,])').hasMatch(lower)));
+          if (i >= 0 && i < pending.contacts.length) {
+            entry = pending.contacts[i];
+          }
+        }
+        if (entry == null) return null;
+        _recipientChosen = (pending.input, entry.address);
+        return _processTurn(pending.input,
+            languageCode: languageCode, source: source, turn: turn);
+
+      case _FollowUpKind.exchange:
+        var exchange = _namedExchange(lower);
+        if (exchange == null) {
+          final i = const [
+            ['первой', 'первая', 'первую', 'first', '1'],
+            ['второй', 'вторая', 'вторую', 'second', '2'],
+            ['третьей', 'третья', 'третью', 'third', '3'],
+          ].indexWhere((words) => words.any(
+              (w) => RegExp('(^|\\s)$w(\\s|\$|[.!,])').hasMatch(lower)));
+          if (i >= 0 && i < pending.exchanges.length) {
+            exchange = pending.exchanges[i];
+          }
+        }
+        if (exchange == null || !pending.exchanges.contains(exchange)) {
+          return null;
+        }
+        _exchangeChosenFor = (pending.input, exchange);
+        return _processTurn(pending.input,
+            languageCode: languageCode, source: source, turn: turn);
+    }
+  }
+
+  /// Makes [chainKey] the active network for a send. False when the vault
+  /// has no address there.
+  Future<bool> _useNetwork(String chainKey) async {
+    final vault = IBITIVaultService.instance;
+    if (vault.chainKey == chainKey) return true;
+    if (!vault.hasAddressForChain(chainKey)) return false;
+    try {
+      await vault.setActiveChain(chainKey);
+    } catch (e) {
+      _log.w('network switch to $chainKey failed', e);
+      return false;
+    }
+    return vault.chainKey == chainKey;
+  }
+
+  /// A balance answer from every network of the wallet: the coin the user
+  /// named, or — for a vague question — the coins held (up to
+  /// [Holdings.listUpTo]) and one question which to show. Null when the
+  /// portfolio cannot be read (the older single-network answer follows).
+  Future<AssistantResponse?> _holdingsBalanceAnswer(String input,
+      {String? symbol}) async {
+    final holdings = await HoldingsSource.load();
+    if (holdings == null) return null;
+    final ru = _cannedReplyLang(input) == 'ru';
+    final named =
+        symbol ?? Holdings.mentionedSymbol(input, holdings.map((h) => h.symbol));
+    final text = Holdings.balanceAnswer(holdings,
+        symbol: named, ru: ru, missingNetworks: HoldingsSource.missingNetworks);
+    _pendingFollowUp = (named == null && holdings.length > 1)
+        ? _PendingFollowUp.balance(ru: ru)
+        : null;
+    return AssistantResponse.info(text, speechText: text);
+  }
+
+  /// Before a send goes on: a name two contacts share, or a coin that sits
+  /// in several networks with enough for the amount, gets one question. A
+  /// coin enough in one network only makes that network active. Null = go
+  /// on with the send as it is.
+  Future<AssistantResponse?> _sendClarification(
+      IntentData intent, String input) async {
+    if (intent.type != IntentType.sendAsset) return null;
+    final ru = _cannedReplyLang(input) == 'ru';
+
+    if (intent.toAddress == null) {
+      final contacts = ContactMatcher.match(
+          intent.rawInput, AddressBookService.instance.entries);
+      if (contacts.length > 1) {
+        _pendingFollowUp =
+            _PendingFollowUp.recipient(input: input, contacts: contacts, ru: ru);
+        final names = contacts
+            .map((c) => '${c.label} (${_shortAddress(c.address)})')
+            .toList();
+        final list = names.length == 2
+            ? '${names[0]}${ru ? ' или ' : ' or '}${names[1]}'
+            : names.join(', ');
+        final msg = ru
+            ? 'В адресной книге несколько подходящих контактов: $list. '
+                'Кому отправить?'
+            : 'Several contacts match: $list. Who should I send to?';
+        return AssistantResponse.info(msg, speechText: msg);
+      }
+      return null;
+    }
+
+    if (_networkChosenFor == input) {
+      _networkChosenFor = null;
+      return null;
+    }
+    final symbol = intent.tokenSymbol;
+    final amount = intent.amount;
+    if (symbol == null || amount == null || amount <= 0) return null;
+    final holdings = await HoldingsSource.load();
+    if (holdings == null) return null;
+    final holding = Holdings.find(holdings, symbol);
+    if (holding == null) return null;
+    final enough = Holdings.sendableNetworks(holding, intent.toAddress!)
+        .where((n) => n.balance >= amount)
+        .toList();
+    if (enough.isEmpty) return null; // the send flow says what is missing
+    if (enough.length == 1) {
+      await _useNetwork(enough.single.chainKey);
+      return null;
+    }
+    final contact = AddressBookService.instance.entries
+        .where((e) => AddressKey.same(e.address, intent.toAddress!))
+        .map((e) => e.label)
+        .firstOrNull;
+    _pendingFollowUp = _PendingFollowUp.network(
+        input: input, networks: enough.map((n) => n.chainKey).toList(), ru: ru);
+    final msg = Holdings.networkQuestion(
+      recipientLabel: contact ?? _shortAddress(intent.toAddress!),
+      amountToSend: amount,
+      holding: holding,
+      options: enough,
+      ru: ru,
+    );
+    return AssistantResponse.info(msg, speechText: msg);
+  }
+
+  static String _shortAddress(String a) => a.length > 12
+      ? '${a.substring(0, 6)}…${a.substring(a.length - 4)}'
+      : a;
 
   // ── Known slang / alias map for asset matching ────────────────────────────
   static const _assetAliases = <String, String>{
@@ -2175,6 +2404,20 @@ class GuardianAssistantService {
   /// question such as "сколько у меня USDT?" through that schema can coerce it
   /// into a buy proposal before the existing balance fast path gets a chance
   /// to answer. Explicit execution intents remain on their original route.
+  /// «сколько у меня на счету?», «что на счёте», «что у меня есть»,
+  /// «какие у меня монеты».
+  static bool _asksWhatIsOnAccount(String lower) {
+    final onAccount = lower.contains('на счету') ||
+        lower.contains('на счёте') ||
+        lower.contains('на счете');
+    final asks = RegExp(r'сколько|что|какой|какая|какие').hasMatch(lower);
+    return (onAccount && asks) ||
+        lower.contains('что у меня есть') ||
+        lower.contains('какие у меня монеты') ||
+        lower.contains('какие у меня токены') ||
+        lower.contains('какие монеты у меня');
+  }
+
   static bool _isExplicitBalanceReadQuestion(String input) {
     final lower = input.trim().toLowerCase();
     final localIntent = IntentParser.parse(input);
@@ -2184,6 +2427,7 @@ class GuardianAssistantService {
 
     return lower.contains('баланс') ||
         lower.contains('balance') ||
+        _asksWhatIsOnAccount(lower) ||
         lower.contains('сколько у меня') ||
         lower.contains('сколько у нас') ||
         lower.contains('сколько usdt') ||
@@ -2857,6 +3101,7 @@ class GuardianAssistantService {
         !asksCost;
     final isBalanceQuery = lower.contains('баланс') ||
         lower.contains('balance') ||
+        _asksWhatIsOnAccount(lower) ||
         lower.contains('сколько у меня') ||
         lower.contains('сколько у нас') ||
         lower.contains('сколько денег') ||
@@ -2867,6 +3112,11 @@ class GuardianAssistantService {
         lower.contains('what do i have') ||
         (lower.contains('how much') && lower.contains('do i have')) ||
         asksAmountOfAsset;
+    if (isBalanceQuery && !lower.contains('истор')) {
+      final answer =
+          await _holdingsBalanceAnswer(input, symbol: specificSym);
+      if (answer != null) return answer;
+    }
     if (isBalanceQuery && specificSym != null && !lower.contains('истор')) {
       final portfolio = VaultPortfolioListener.instance.summary;
       if (portfolio != null && portfolio.allAssets.isNotEmpty) {
@@ -4650,6 +4900,11 @@ class GuardianAssistantService {
       return AssistantResponse.info(msg, speechText: msg);
     }
 
+    // The answer to the one question asked last turn («USDT», «из BNB»).
+    final followUp = await _answerFollowUp(trimmed,
+        languageCode: languageCode, source: source, turn: turn);
+    if (followUp != null) return followUp;
+
     // ── 0. Hard Greeting Fast-Path (Isolate "Hello" from Operational Context) ──
     // Strictly matching pure greetings to prevent LLM operational hallucinations.
     const pureGreetings = [
@@ -4894,6 +5149,13 @@ class GuardianAssistantService {
           AiControlService.instance.settings.mode == AiMode.manual) {
         return _advisorScanRefusal(detectedLang);
       }
+
+      if (parsedIntent.type == IntentType.showBalances) {
+        final answer = await _holdingsBalanceAnswer(expanded);
+        if (answer != null) return answer;
+      }
+      final clarification = await _sendClarification(parsedIntent, expanded);
+      if (clarification != null) return clarification;
 
       // A "go to screen" request while the AI may not open windows (always
       // so in Manual): say so instead of "Opening market." with nothing open.
@@ -5244,7 +5506,7 @@ class GuardianAssistantService {
     }
 
     // Operator Mode
-    final intent = effectiveIntent!;
+    final intent = effectiveIntent;
 
     if (intent.type == IntentType.swapAsset) {
       if (aiRunsIntent) {
@@ -5910,9 +6172,8 @@ class GuardianAssistantService {
         // ignore: avoid_print
 
         if (balance <= 0) {
-          final errMsg = isRu
-              ? 'Недостаточно $balanceSymbol. Баланс: 0.'
-              : 'Insufficient $balanceSymbol. Balance: 0.';
+          final errMsg =
+              insufficientFundsText(balanceSymbol!, 0, requestedAmount);
           if (commands.isNotEmpty) {
             UICommandBus.instance.dispatchAll(commands);
           }
@@ -5932,10 +6193,14 @@ class GuardianAssistantService {
                 .replaceAll(RegExp(r'0*$'), '')
                 .replaceAll(RegExp(r'\.$'), '');
           }
+          final shortfall =
+              insufficientFundsText(balanceSymbol!, balance, requestedAmount);
           requestedAmount = balance;
-          messageParts.add(isRu
-              ? 'Баланс $balanceSymbol: $normalizedAmount. Ставлю максимум $normalizedAmount $balanceSymbol.'
-              : 'Balance $balanceSymbol: $normalizedAmount. Setting maximum $normalizedAmount $balanceSymbol.');
+          messageParts.add('$shortfall ${LocalizationService.instance.t('assistantSetMax', {
+                'amount': normalizedAmount,
+                'symbol': balanceSymbol,
+                'default': 'Setting the maximum: {amount} {symbol}.',
+              })}');
         }
       }
 
@@ -6301,24 +6566,14 @@ class GuardianAssistantService {
         return AssistantResponse.info(msg, speechText: speech);
       }
 
-      final markets = MarketDataService.instance.cachedMarkets;
-      final cachedAsset = markets.cast<MarketAsset?>().firstWhere(
-            (a) => a!.symbol.toUpperCase() == symbol,
-            orElse: () => null,
-          );
-
-      String exchangeId = 'mexc';
-      String quoteAsset = 'USDT';
-      double price = 1.0;
-
-      if (cachedAsset != null) {
-        final rawSrc = cachedAsset.sourceId.toLowerCase();
-        exchangeId = rawSrc == 'gate.io' ? 'gateio' : rawSrc;
-        price = cachedAsset.price > 0 ? cachedAsset.price : 1.0;
-        if (cachedAsset.sourcePair.contains('-')) {
-          quoteAsset = cachedAsset.sourcePair.split('-')[1];
-        }
-      }
+      // The window opens only on an exchange the user has connected and
+      // that trades this coin. The market list's price source is not that:
+      // it once offered «Binance Spot» with no Binance key at all.
+      final venue = await _pickManualExchange(intent, symbol, isBuy, isRu);
+      if (venue.$2 != null) return venue.$2!;
+      final String exchangeId = venue.$1!.exchangeId;
+      final String quoteAsset = venue.$1!.quoteAsset;
+      final double price = venue.$1!.price;
 
       double? orderAmount;
       final double amt = intent.amount!;
@@ -6338,6 +6593,28 @@ class GuardianAssistantService {
         } else {
           orderAmount = amt / price;
         }
+      }
+
+      // Not enough on that exchange: say so — in text or by voice, as the
+      // request came — and open no window.
+      final shortfall = await _manualShortfall(
+          exchangeId, quoteAsset, symbol, isBuy, orderAmount);
+      if (shortfall != null) {
+        final msg = '$shortfall ${LocalizationService.instance.t('assistantWindowNotOpened', {
+              'default': "I'm not opening the window."
+            })}';
+        MarketMemoryService.instance.record(
+          action: isBuy ? 'buy' : 'sell',
+          symbol: symbol,
+          source: source.name,
+          aiMode: modeStr,
+          result: 'failed',
+          amount: orderAmount,
+          priceThen: price,
+          reason: shortfall,
+          rawInput: intent.rawInput,
+        );
+        return AssistantResponse.info(msg, speechText: msg);
       }
 
       final modalPayload = {
@@ -6439,9 +6716,9 @@ class GuardianAssistantService {
       final quoteBalance = await adapter.fetchAssetBalance(quoteAsset);
       final minTradeBal = settings.minTradeBalance;
       if (quoteBalance < minTradeBal || quoteBalance < orderAmount) {
-        final msg = isRu
-            ? 'Недостаточный баланс $quoteAsset на ${exchangeId.toUpperCase()}. Доступно: $quoteBalance, требуется: $orderAmount'
-            : 'Insufficient $quoteAsset balance on ${exchangeId.toUpperCase()}. Available: $quoteBalance, required: $orderAmount';
+        final msg = insufficientFundsText(
+            quoteAsset, quoteBalance, orderAmount,
+            exchangeId: exchangeId);
         await MarketMemoryService.instance.record(
           action: 'buy',
           symbol: symbol,
@@ -6458,9 +6735,8 @@ class GuardianAssistantService {
     } else {
       final baseBalance = await adapter.fetchAssetBalance(symbol);
       if (orderAmount <= 0.0 || baseBalance < orderAmount) {
-        final msg = isRu
-            ? 'Недостаточный баланс $symbol на ${exchangeId.toUpperCase()}. Доступно: $baseBalance, требуется: $orderAmount'
-            : 'Insufficient $symbol balance on ${exchangeId.toUpperCase()}. Available: $baseBalance, required: $orderAmount';
+        final msg = insufficientFundsText(symbol, baseBalance, orderAmount,
+            exchangeId: exchangeId);
         await MarketMemoryService.instance.record(
           action: 'sell',
           symbol: symbol,
@@ -6976,6 +7252,189 @@ class GuardianAssistantService {
     return s;
   }
 
+  /// Words that name an exchange in a request or an answer.
+  static const _exchangeWords = {
+    'mexc': ['mexc', 'мекс', 'мэкс'],
+    'binance': ['binance', 'бинанс', 'байнанс'],
+    'gateio': ['gate', 'гейт'],
+    'okx': ['okx', 'окх', 'окекс'],
+  };
+
+  /// The exchange [text] names, or null.
+  static String? _namedExchange(String text) {
+    final lower = text.toLowerCase();
+    for (final e in _exchangeWords.entries) {
+      if (e.value
+          .any((w) => RegExp('(^|[^a-zа-яё])$w').hasMatch(lower))) {
+        return e.key;
+      }
+    }
+    return null;
+  }
+
+  /// Connected exchanges that trade [symbol], with its price there. A price
+  /// comes from that exchange's own live ticker, never from another venue.
+  Future<List<_ExchangeQuote>> _connectedExchangeQuotes(String symbol) async {
+    final out = <_ExchangeQuote>[];
+    for (final ex in const ['mexc', 'binance', 'gateio', 'okx']) {
+      if (!await ExchangeAccountStore.instance.isConnected(ex)) continue;
+      var quoteAsset = 'USDT';
+      if (ex == 'okx') {
+        // No OKX tickers loaded yet means no OKX price: never wait for a
+        // REST refresh inside the user's request.
+        if (OkxExchangeService.instance.currentTickers.isEmpty) continue;
+        try {
+          final region =
+              await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
+          final pair =
+              await OkxExchangeService.instance.findBestPair(symbol, region);
+          if (pair == null || !pair.contains('-')) continue;
+          quoteAsset = pair.split('-')[1];
+        } catch (_) {
+          continue;
+        }
+      }
+      final price = _resolveLivePrice(
+              exchangeId: ex, baseSymbol: symbol, quoteAsset: quoteAsset) ??
+          _snapshotPrice(ex, symbol, quoteAsset);
+      if (price == null || price <= 0) continue;
+      out.add(_ExchangeQuote(ex, quoteAsset, price));
+    }
+    return out;
+  }
+
+  /// The price of [base]/[quote] in [exchangeId]'s own ticker snapshot.
+  static double? _snapshotPrice(String exchangeId, String base, String quote) {
+    ExchangeId? id;
+    for (final e in ExchangeId.values) {
+      if (e.name == exchangeId) id = e;
+    }
+    if (id == null) return null;
+    for (final t in ExchangeRegistry.instance.serviceFor(id).currentTickers) {
+      if (t.baseAsset.toUpperCase() == base.toUpperCase() &&
+          t.quoteAsset.toUpperCase() == quote.toUpperCase() &&
+          t.lastPrice > 0) {
+        return t.lastPrice;
+      }
+    }
+    return null;
+  }
+
+  /// «Ручной»: the exchange for the prepared order window. One connected
+  /// exchange with the coin is used; several are asked about once; none is
+  /// explained and no window opens. A named exchange is used only when it is
+  /// connected and trades the coin. Returns the venue, or the answer to give
+  /// instead of a window.
+  /// "Not enough USDT on MEXC: you have 2.15, need 5." when the exchange
+  /// clearly lacks what the prepared order needs; null when it is enough or
+  /// the balance cannot be read (the window then shows it).
+  Future<String?> _manualShortfall(String exchangeId, String quoteAsset,
+      String symbol, bool isBuy, double? orderAmount) async {
+    if (orderAmount == null || !(orderAmount > 0)) return null;
+    final asset = isBuy ? quoteAsset : symbol;
+    try {
+      double? have;
+      if (isBuy &&
+          asset.toUpperCase() == 'USDT' &&
+          exchangeId.toLowerCase() != 'okx') {
+        // null here means "could not read", unlike the adapters' 0.
+        have = await ExchangeAccountStore.instance
+            .fetchUsdtBalance(exchangeId)
+            .timeout(const Duration(seconds: 8));
+      }
+      if (have == null) {
+        final adapter = ExchangeOrderService.instance.adapterFor(exchangeId);
+        if (adapter == null) return null;
+        final b = await adapter
+            .fetchAssetBalance(asset)
+            .timeout(const Duration(seconds: 8));
+        // These reads also return 0 on a failure: only a positive
+        // answer is a known balance.
+        have = b > 0 ? b : null;
+      }
+      if (have == null || !exceedsBalance(orderAmount, have)) return null;
+      return insufficientFundsText(asset, have, orderAmount,
+          exchangeId: exchangeId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<(_ExchangeQuote?, AssistantResponse?)> _pickManualExchange(
+    IntentData intent,
+    String symbol,
+    bool isBuy,
+    bool isRu,
+  ) async {
+    AssistantResponse say(String msg) =>
+        AssistantResponse.info(msg, speechText: msg);
+    final quotes = await _connectedExchangeQuotes(symbol);
+
+    String? wanted;
+    final chosen = _exchangeChosenFor;
+    if (chosen != null && chosen.$1 == intent.rawInput) {
+      _exchangeChosenFor = null;
+      wanted = chosen.$2;
+    } else {
+      wanted = _namedExchange(intent.rawInput);
+    }
+
+    if (wanted != null) {
+      for (final q in quotes) {
+        if (q.exchangeId == wanted) return (q, null);
+      }
+      final label = _exchangeLabel(wanted);
+      final connected = await ExchangeAccountStore.instance.isConnected(wanted);
+      return (
+        null,
+        say(connected
+            ? (isRu
+                ? 'На $label сейчас нет цены $symbol, окно не открываю.'
+                : 'No $symbol price on $label right now; no window opened.')
+            : (isRu
+                ? '$label не подключена, окно не открываю. Подключить: «Рынок» → $label → API-ключ.'
+                : '$label is not connected; no window opened. To connect: Market → $label → API key.')),
+      );
+    }
+
+    if (quotes.length == 1) return (quotes.single, null);
+
+    if (quotes.length > 1) {
+      _pendingFollowUp = _PendingFollowUp.exchange(
+        input: intent.rawInput,
+        exchanges: [for (final q in quotes) q.exchangeId],
+        ru: isRu,
+      );
+      final names = [for (final q in quotes) _exchangeLabel(q.exchangeId)];
+      final list = names.length == 2
+          ? '${names[0]} ${isRu ? 'или' : 'or'} ${names[1]}'
+          : '${names.sublist(0, names.length - 1).join(', ')} '
+              '${isRu ? 'или' : 'or'} ${names.last}';
+      return (
+        null,
+        say(isRu
+            ? 'На какой бирже ${isBuy ? 'купить' : 'продать'} $symbol: $list?'
+            : 'Which exchange should I ${isBuy ? 'buy' : 'sell'} $symbol on: $list?'),
+      );
+    }
+
+    final connected = <String>[
+      for (final ex in const ['mexc', 'binance', 'gateio', 'okx'])
+        if (await ExchangeAccountStore.instance.isConnected(ex))
+          _exchangeLabel(ex),
+    ];
+    return (
+      null,
+      say(connected.isEmpty
+          ? (isRu
+              ? 'Ни одна биржа не подключена, окно не открываю. Подключить: «Рынок» → биржа → API-ключ.'
+              : 'No exchange is connected; no window opened. To connect: Market → an exchange → API key.')
+          : (isRu
+              ? 'На подключённых биржах (${connected.join(', ')}) сейчас нет цены $symbol, окно не открываю.'
+              : 'No $symbol price on your connected exchanges (${connected.join(', ')}) right now; no window opened.')),
+    );
+  }
+
   Future<Map<String, dynamic>?> _resolveBestExchangeAndPrice(String tokenSymbol) async {
     final settings = AiControlService.instance.settings;
     final candidates = ['mexc', 'gateio', 'binance', 'okx'];
@@ -7327,4 +7786,67 @@ class _TurnTrace {
   /// The turn of the [GuardianAssistantService.process] call running now,
   /// or null outside one.
   static _TurnTrace? get current => Zone.current[zoneKey] as _TurnTrace?;
+}
+
+enum _FollowUpKind { balance, network, recipient, exchange }
+
+/// A connected exchange that trades a coin, and the coin's price there.
+class _ExchangeQuote {
+  const _ExchangeQuote(this.exchangeId, this.quoteAsset, this.price);
+  final String exchangeId;
+  final String quoteAsset;
+  final double price;
+}
+
+/// The one question the assistant asked last turn, waiting for its answer.
+class _PendingFollowUp {
+  _PendingFollowUp.balance({required this.ru})
+      : kind = _FollowUpKind.balance,
+        input = '',
+        networks = const [],
+        contacts = const [],
+        exchanges = const [];
+
+  _PendingFollowUp.network({
+    required this.input,
+    required this.networks,
+    required this.ru,
+  })  : kind = _FollowUpKind.network,
+        contacts = const [],
+        exchanges = const [];
+
+  _PendingFollowUp.recipient({
+    required this.input,
+    required this.contacts,
+    required this.ru,
+  })  : kind = _FollowUpKind.recipient,
+        networks = const [],
+        exchanges = const [];
+
+  _PendingFollowUp.exchange({
+    required this.input,
+    required this.exchanges,
+    required this.ru,
+  })  : kind = _FollowUpKind.exchange,
+        networks = const [],
+        contacts = const [];
+
+  final _FollowUpKind kind;
+
+  /// The request that continues once the answer arrives.
+  final String input;
+
+  /// Network choices (chain keys), in the order they were offered.
+  final List<String> networks;
+
+  /// Contact choices, in the order they were offered.
+  final List<AddressEntry> contacts;
+
+  /// Exchange ids, in the order they were offered.
+  final List<String> exchanges;
+
+  final bool ru;
+  final DateTime at = DateTime.now();
+
+  bool get expired => DateTime.now().difference(at) > const Duration(minutes: 3);
 }

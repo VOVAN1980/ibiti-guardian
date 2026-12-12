@@ -270,7 +270,8 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
 
     final lang = LanguageDetector.detect(trimmed);
     _currentLang = lang; // persist for voice consistency
-    final response = await _assistant.process(trimmed, languageCode: lang, source: AssistantInputSource.generalChat);
+    final response = await _assistant.process(trimmed,
+        languageCode: lang, source: AssistantInputSource.generalChat);
 
     if (mounted) {
       // ── Handle Guardian Modal trigger from AI ──────────────────────────────
@@ -368,8 +369,8 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
     ));
     setState(() {
       _isThinking = true;
-      _thinkingText = loc.t('chatAiExecThinking',
-          {'default': 'Carrying out the operation…'});
+      _thinkingText = loc
+          .t('chatAiExecThinking', {'default': 'Carrying out the operation…'});
       _coreState = AICoreState.thinking;
     });
 
@@ -387,7 +388,8 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
         _coreState = AICoreState.danger;
       });
       _addMessage(_ChatMessage(
-        text: 'Execution aborted: $e',
+        text:
+            LocalizationService.instance.t('chatExecAborted', {'error': '$e'}),
         role: _MessageRole.assistant,
         responseType: ResponseType.error,
       ));
@@ -458,7 +460,7 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
     if (!proceed) {
       if (!mounted) return false;
       _addMessage(_ChatMessage(
-        text: 'Execution cancelled before signing.',
+        text: LocalizationService.instance.t('chatExecCancelled'),
         role: _MessageRole.assistant,
         responseType: ResponseType.info,
       ));
@@ -544,7 +546,8 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
         _coreState = AICoreState.danger;
       });
       _addMessage(_ChatMessage(
-        text: 'Execution aborted: $e',
+        text:
+            LocalizationService.instance.t('chatExecAborted', {'error': '$e'}),
         role: _MessageRole.assistant,
         responseType: ResponseType.error,
       ));
@@ -668,7 +671,8 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
         _coreState = AICoreState.danger;
       });
       _addMessage(_ChatMessage(
-        text: 'Step aborted: $e',
+        text:
+            LocalizationService.instance.t('chatStepAborted', {'error': '$e'}),
         role: _MessageRole.assistant,
         responseType: ResponseType.error,
       ));
@@ -744,7 +748,7 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(LocalizationService.instance.t('automationCancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: accent),
@@ -812,7 +816,7 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
     );
 
     _addMessage(_ChatMessage(
-      text: 'Transaction sent.',
+      text: LocalizationService.instance.t('chatTxSent'),
       role: _MessageRole.assistant,
       responseType: ResponseType.info,
       txHash: txHash,

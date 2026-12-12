@@ -7,6 +7,7 @@ import 'package:ibiti_guardian/models/transaction_explanation.dart';
 import 'package:ibiti_guardian/models/transaction_request.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/policy/guardian_policy_engine.dart';
+import 'package:ibiti_guardian/services/security/lookalike_address.dart';
 
 /// Converts execution context into the UI-ready [TransactionExplanation].
 class TransactionExplainer {
@@ -27,8 +28,32 @@ class TransactionExplainer {
         'Protected execution is unavailable on this route. Guardian is using local safeguards only.',
       );
     }
+    // Address poisoning first and in plain words: which known address the
+    // recipient copies, written out in full so the difference shows.
+    final imitated = staticSim.flags.contains(SimulationFlag.lookalikeRecipient)
+        ? LookalikeAddress.find(tx.toAddress)
+        : null;
+    String? alert;
+    if (imitated != null) {
+      final name = imitated.own
+          ? _l('lookalikeOwnWallet', 'your own wallet')
+          : '«${imitated.label ?? _shortAddr(imitated.address)}»';
+      alert = _l(
+        'lookalikeWarning',
+        'This address looks like $name (${imitated.address}) but it is a '
+            'different address. Scammers plant such look-alikes in wallet '
+            'history. Check every character or pick the recipient from the '
+            'address book.',
+        {'name': name, 'known': imitated.address},
+      );
+      warnings.add(alert);
+    }
     if (staticSim.hasFlags) {
-      warnings.addAll(staticSim.warningLabels);
+      warnings.addAll([
+        for (final f in staticSim.flags)
+          if (f != SimulationFlag.lookalikeRecipient || imitated == null)
+            f.label,
+      ]);
     }
     if (rpcSim.warnings.isNotEmpty) {
       warnings.addAll(rpcSim.warnings);
@@ -36,7 +61,8 @@ class TransactionExplainer {
 
     switch (tx.type) {
       case TransactionType.send:
-        return _explainSend(tx, staticSim, rpcSim, policy, warnings);
+        return _explainSend(tx, staticSim, rpcSim, policy, warnings)
+            .withAlert(alert);
       case TransactionType.revoke:
         return _explainRevoke(tx, rpcSim, warnings);
       case TransactionType.approve:

@@ -157,6 +157,10 @@ class _TransactionPreviewCardState extends State<TransactionPreviewCard>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (widget.explanation.alert != null) ...[
+                        _buildAlert(widget.explanation.alert!),
+                        const SizedBox(height: 16),
+                      ],
                       _buildRequestRow(),
                       const SizedBox(height: 20),
                       _buildRiskBadges(),
@@ -169,9 +173,11 @@ class _TransactionPreviewCardState extends State<TransactionPreviewCard>
                         _buildRiskAcknowledgement(),
                         const SizedBox(height: 16),
                       ],
-                      if (!widget.policyResult.blocked && widget.rpcResult.success)
+                      if (!widget.policyResult.blocked &&
+                          widget.rpcResult.success)
                         _buildPrimaryAction(),
-                      if (!widget.policyResult.blocked && widget.rpcResult.success)
+                      if (!widget.policyResult.blocked &&
+                          widget.rpcResult.success)
                         const SizedBox(height: 12),
                       _buildCancelAction(),
                     ],
@@ -181,6 +187,36 @@ class _TransactionPreviewCardState extends State<TransactionPreviewCard>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// A warning read before anything else (address poisoning), in full.
+  Widget _buildAlert(String text) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: GuardianColors.danger.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: GuardianColors.danger.withOpacity(0.6)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber_rounded,
+              color: GuardianColors.danger, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: GuardianTextStyles.bodyPrimary.copyWith(
+                color: GuardianColors.danger,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

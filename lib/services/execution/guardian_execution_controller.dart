@@ -32,6 +32,7 @@ import 'package:ibiti_guardian/services/execution/ai_onchain_executor.dart';
 import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
 import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
+import 'package:ibiti_guardian/utils/insufficient_funds.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/assistant/voice_script_mapper.dart' show detectLangFromText;
 import 'package:ibiti_guardian/services/policy/tx_usd_valuer.dart';
@@ -836,11 +837,17 @@ class GuardianExecutionController {
             quote.nativeValue;
 
         if (nativeBalance < totalGasRequired) {
+          final coin =
+              PrivyChainRegistry.getChain(effectiveChainKey).nativeSymbol ??
+                  'ETH';
           return AssistantResponse.error(
-            '⛽ Insufficient native token for gas. '
-            'Estimated needed: ~${_formatWei(totalGasRequired)}, '
-            'available: ~${_formatWei(nativeBalance)}. '
-            'Please top up your gas wallet before swapping.',
+            LocalizationService.instance.t('swapNoGas', {
+              'symbol': coin,
+              'need': fundsAmount(totalGasRequired.toDouble() / 1e18),
+              'have': fundsAmount(nativeBalance.toDouble() / 1e18),
+              'default':
+                  'Not enough {symbol} for the network fee: need about {need}, you have {have}.',
+            }),
             intent: intent,
           );
         }

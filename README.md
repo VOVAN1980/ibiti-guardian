@@ -34,8 +34,8 @@ Designed to combine push-to-talk voice execution with bank-grade security, Guard
 
 ### 1. Guardian Voice AI
 Push-to-talk trade execution and market intelligence powered by a customized speech processing pipeline:
-- **Speech-to-Text (STT)**: Powered by OpenAI speech-to-text (`gpt-4o-mini-transcribe`), translating raw vocal intents into structured crypto trade orders.
-- **Text-to-Speech (TTS)**: Built with OpenAI's `gpt-4o-mini-tts`, with TTS-1 as the stable-voice option, and optimized using custom pronunciation guidelines for precise crypto speech (e.g., *«Ибити»*, *«Ю-эс-ди-ти»*, *«ор-дер»*).
+- **Speech-to-Text (STT)**: Powered by OpenAI speech-to-text (`gpt-transcribe`), translating raw vocal intents into structured crypto trade orders.
+- **Text-to-Speech (TTS)**: Built with OpenAI's `gpt-realtime-2.1-mini` over the Realtime API, told to read each reply word for word, and optimized using custom pronunciation guidelines for precise crypto speech (e.g., *«Ибити»*, *«Ю-эс-ди-ти»*, *«ор-дер»*).
 - **Conversational Feedback**: Concise voice confirmations (e.g., *«Ордер исполнен, удачных торгов.»*) designed to keep speech short, clean, and professional.
 
 ### 2. AI Autonomy & Control Modes
@@ -117,7 +117,7 @@ graph TD
 | **Authentication & Web3** | Privy Flutter SDK (`privy_flutter`) |
 | **Database & Cache** | SQLite (`sqflite`) & SharedPreferences |
 | **Vault Encryption** | Flutter Secure Storage (`flutter_secure_storage`) |
-| **AI Models** | OpenAI GPT-4o mini (chat) · gpt-4o-mini-transcribe (STT) · gpt-4o-mini-tts / TTS-1 (TTS) |
+| **AI Models** | OpenAI gpt-6-luna (chat) · gpt-transcribe (STT) · gpt-realtime-2.1-mini (TTS) |
 | **Voice Processing** | Record (Audio Recording) & Audioplayers (Audio Output) |
 | **Local Security** | Local Auth (`local_auth`) for biometrics |
 

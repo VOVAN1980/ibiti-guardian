@@ -52,7 +52,7 @@ Future<void> main() async {
   }
 
   print('Loaded total of ${cases.length} cases.');
-  print('Evaluating queries against gpt-4o-mini...');
+  print('Evaluating queries against gpt-6-luna...');
 
   int passed = 0;
   int failed = 0;
@@ -206,9 +206,12 @@ Current Mode: ${mode.toUpperCase()}
 
     try {
       final requestBody = {
-        'model': 'gpt-4o-mini',
+        // The app's chat model (OpenAIChatService.chatModel) with its
+        // request shape; gpt-4o-mini shuts down on 2027-01-14.
+        'model': 'gpt-6-luna',
+        'reasoning_effort': 'none',
         'temperature': 0.0,
-        'max_tokens': 400,
+        'max_completion_tokens': 400,
         'messages': [
           {'role': 'system', 'content': systemPrompt},
           {'role': 'user', 'content': input},
@@ -377,7 +380,7 @@ Current Mode: ${mode.toUpperCase()}
   reportBuffer.writeln('# Guardian AI Live OpenAI Evaluation Report');
   reportBuffer.writeln();
   reportBuffer.writeln('**Date**: ${DateTime.now().toLocal()}');
-  reportBuffer.writeln('**Model Tested**: `gpt-4o-mini`');
+  reportBuffer.writeln('**Model Tested**: `gpt-6-luna`');
   reportBuffer.writeln();
   reportBuffer.writeln('## Summary');
   reportBuffer.writeln();

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dapp_approval_dialog.dart';
+import 'dapp_start_page.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import 'package:ibiti_guardian/services/dapp/dapp_protocol.dart';
 import 'package:ibiti_guardian/services/dapp/dapp_session.dart';
 import 'package:ibiti_guardian/services/dapp/dapp_wallet_backend.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 
 /// Native browser chrome and consent live outside web content.
 class DappBrowserScreen extends StatefulWidget {
@@ -36,12 +38,19 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
   int _progress = 0;
   BuildContext? _dialogContext;
   String _walletFingerprint = '';
+
+  /// The start page (popular sites) is over the web view.
+  bool _home = true;
+
+  /// A site chosen before the web view was ready; opened once it is.
+  String? _pendingUrl;
   bool get _ru => Localizations.localeOf(context).languageCode == 'ru';
   String _l(String ru, String en) => _ru ? ru : en;
 
   @override
   void initState() {
     super.initState();
+    _home = widget.initialUrl == null;
     _session = DappSession(
         wallet: _wallet,
         permissions: _permissions,
@@ -97,9 +106,15 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
     try {
       final url = DappOrigin.httpsUrl(
           raw.contains('://') ? raw.trim() : 'https://${raw.trim()}');
+      if (mounted && _home) setState(() => _home = false);
+      final web = _web;
+      if (web == null) {
+        _pendingUrl = url.toString();
+        return;
+      }
       _session.navigate(null);
       _dismissConsent();
-      await _web?.loadUrl(urlRequest: URLRequest(url: WebUri.uri(url)));
+      await web.loadUrl(urlRequest: URLRequest(url: WebUri.uri(url)));
       if (mounted) {
         setState(() {
           _error = null;
@@ -395,7 +410,7 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                   onPressed: () => _open(_address.text),
                   icon: const Icon(Icons.arrow_forward)),
             ])),
-        if (_url != null)
+        if (_url != null && !_home)
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(children: [
@@ -416,6 +431,8 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
               child:
                   Text(_error!, style: const TextStyle(color: Colors.amber))),
         Expanded(
+            child: Stack(children: [
+          Positioned.fill(
             child: FutureBuilder<String>(
                 future: _provider,
                 builder: (context, snapshot) {
@@ -478,9 +495,10 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                               injectionTime:
                                   UserScriptInjectionTime.AT_DOCUMENT_START,
                               forMainFrameOnly: true));
-                      if (widget.initialUrl != null) {
-                        await _open(widget.initialUrl.toString());
-                      }
+                      final first =
+                          _pendingUrl ?? widget.initialUrl?.toString();
+                      _pendingUrl = null;
+                      if (first != null) await _open(first);
                     },
                     shouldOverrideUrlLoading: (controller, action) async {
                       final url = action.request.url;
@@ -579,9 +597,33 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                     },
                   );
                 })),
+          if (_home)
+            Positioned.fill(
+              child: DappStartPage(onOpen: (url) {
+                _address.text = url;
+                _open(url);
+              }),
+            ),
+        ])),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           IconButton(
+              onPressed: () {
+                _address.clear();
+                setState(() => _home = true);
+              },
+              icon: const Icon(Icons.home_outlined),
+              tooltip: LocalizationService.instance
+                  .t('dappHome', {'default': 'Home'})),
+          IconButton(
               onPressed: () async {
+                if (_home) {
+                  // Back from the start page returns to the open site.
+                  if (_url != null) {
+                    _address.text = _url.toString();
+                    setState(() => _home = false);
+                  }
+                  return;
+                }
                 if (await _web?.canGoBack() ?? false) await _web?.goBack();
               },
               icon: const Icon(Icons.arrow_back)),

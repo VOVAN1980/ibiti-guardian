@@ -1,5 +1,5 @@
-// OpenAIChatService: the gpt-6-luna request shape, the 10-minute fallback to
-// gpt-4o-mini, the read-only status tools, tool routing for the System
+// OpenAIChatService: the gpt-6-luna request shape (no backup model), the
+// read-only status tools, tool routing for the System
 // status card, remembered canned turns, the app guide in the prompt, the AI
 // mode and AI PIN setting in the prompt («Советник» / «Ручной» /
 // «Автономный»), the voice's grammatical gender and the language of error
@@ -92,7 +92,6 @@ void main() {
       ),
     );
     service.clearHistory();
-    service.resetModelFallbackForTest();
     SystemStatusService.instance.resetForTest();
     ApprovalScanService.lastScanTime = null;
     ApprovalScanService.lastScannedApprovals = [];
@@ -100,7 +99,6 @@ void main() {
 
   tearDown(() {
     service.httpClientForTest = null;
-    service.resetModelFallbackForTest();
     service.clearHistory();
   });
 
@@ -175,86 +173,19 @@ void main() {
     });
   });
 
-  group('model fallback', () {
-    http.Response modelNotFound() => errorResponse(
-        404,
-        'model_not_found',
-        'The model `gpt-6-luna` does not exist or you do not have '
-            'access to it.');
-
-    test('a missing model falls back to gpt-4o-mini, for 10 minutes only',
+  group('model errors', () {
+    test('a rejected model is reported, never retried with another model',
         () async {
-      var now = DateTime(2026, 11, 19, 12);
-      service.clock = () => now;
-      var lunaRejected = true;
-      mockOpenAi((body) =>
-          body['model'] == OpenAIChatService.chatModel && lunaRejected
-              ? modelNotFound()
-              : chatResponse(answer('Привет!')));
+      mockOpenAi((_) => errorResponse(
+          404,
+          'model_not_found',
+          'The model `gpt-6-luna` does not exist or you do not have '
+              'access to it.'));
 
-      final first = await service.solve('привет', 'ru', false);
+      final result = await service.solve('привет', 'ru', false);
 
-      expect(first['displayMessage'], 'Привет!');
-      expect(requests.map((r) => r['model']), ['gpt-6-luna', 'gpt-4o-mini']);
-      final retry = requests[1];
-      expect(retry['max_tokens'], 1200);
-      expect(retry.containsKey('max_completion_tokens'), isFalse);
-      expect(retry.containsKey('reasoning_effort'), isFalse);
-      expect(service.usingFallbackModel, isTrue);
-
-      // Within 10 minutes the next turn goes straight to the fallback model.
-      requests.clear();
-      now = now.add(const Duration(minutes: 9));
-      await service.solve('как дела?', 'ru', false);
-      expect(requests.map((r) => r['model']), ['gpt-4o-mini']);
-
-      // After 10 minutes gpt-6-luna is tried first again.
-      requests.clear();
-      lunaRejected = false;
-      now = now.add(const Duration(minutes: 2));
-      expect(service.usingFallbackModel, isFalse);
-      await service.solve('а сейчас?', 'ru', false);
       expect(requests.map((r) => r['model']), ['gpt-6-luna']);
-      expect(service.usingFallbackModel, isFalse);
-    });
-
-    test('a model still rejected after 10 minutes falls back again',
-        () async {
-      var now = DateTime(2026, 11, 19, 12);
-      service.clock = () => now;
-      mockOpenAi((body) => body['model'] == OpenAIChatService.chatModel
-          ? modelNotFound()
-          : chatResponse(answer('Привет!')));
-
-      await service.solve('привет', 'ru', false);
-      requests.clear();
-      now = now.add(OpenAIChatService.fallbackRetryAfter);
-
-      final result = await service.solve('ещё раз', 'ru', false);
-
-      expect(result['displayMessage'], 'Привет!');
-      expect(requests.map((r) => r['model']), ['gpt-6-luna', 'gpt-4o-mini']);
-      expect(service.usingFallbackModel, isTrue);
-    });
-
-    test('an unsupported reasoning_effort falls back in solveTradeIntent',
-        () async {
-      mockOpenAi((body) => body['model'] == OpenAIChatService.chatModel
-          ? errorResponse(400, 'unsupported_parameter',
-              "Unsupported parameter: 'reasoning_effort'.",
-              param: 'reasoning_effort')
-          : chatResponse({
-              'role': 'assistant',
-              'content': jsonEncode({'type': 'unknown', 'confidence': 0.1}),
-            }));
-
-      final result = await service.solveTradeIntent('привет');
-
-      expect(result?['type'], 'unknown');
-      expect(requests.map((r) => r['model']), ['gpt-6-luna', 'gpt-4o-mini']);
-      expect(requests.last['max_tokens'], 150);
-      expect(requests.last['temperature'], 0);
-      expect(service.usingFallbackModel, isTrue);
+      expect('${result['displayMessage']}', isNotEmpty);
     });
 
     test('auth errors keep the model and never mention keys or Settings',
@@ -265,7 +196,6 @@ void main() {
       final result = await service.solve('привет', 'ru', false);
 
       expect(requests, hasLength(1));
-      expect(service.usingFallbackModel, isFalse);
       final text = '${result['displayMessage']} ${result['speechText']}';
       expect(text, contains('недоступен'));
       for (final word in ['API', 'ключ', 'key', 'Settings', 'OpenAI']) {
@@ -288,37 +218,6 @@ void main() {
       expect(result['displayMessage'], contains('Guardian AI'));
       expect(result['displayMessage'], isNot(contains('API')));
       expect(result['displayMessage'], isNot(contains('OpenAI')));
-    });
-
-    test('isModelRejection: only model / parameter errors', () {
-      String err(String code, {String? param, String message = 'x'}) =>
-          jsonEncode({
-            'error': {'code': code, 'param': param, 'message': message}
-          });
-
-      expect(OpenAIChatService.isModelRejection(404, err('model_not_found')),
-          isTrue);
-      expect(
-          OpenAIChatService.isModelRejection(
-              400, err('unsupported_parameter', param: 'reasoning_effort')),
-          isTrue);
-      expect(
-          OpenAIChatService.isModelRejection(
-              400,
-              err('invalid_request_error',
-                  message: 'Invalid model name passed in model=gpt-6-luna',
-                  param: 'model')),
-          isTrue);
-      expect(
-          OpenAIChatService.isModelRejection(
-              400, err('context_length_exceeded', param: 'messages')),
-          isFalse);
-      expect(OpenAIChatService.isModelRejection(401, err('invalid_api_key')),
-          isFalse);
-      expect(
-          OpenAIChatService.isModelRejection(429, err('insufficient_quota')),
-          isFalse);
-      expect(OpenAIChatService.isModelRejection(500, 'oops'), isFalse);
     });
   });
 
@@ -706,7 +605,24 @@ void main() {
       ]) {
         expect(guide, contains(fact), reason: fact);
       }
-      expect(guide.trim().split('\n').length, lessThanOrEqualTo(100));
+      expect(guide.trim().split('\n').length, lessThanOrEqualTo(125));
+    });
+
+    test('HOW TO: explain the way, act only when asked, one question', () {
+      final guide = AppGuide.text.replaceAll(RegExp(r'\s+'), ' ');
+      for (final fact in [
+        'act only when asked to act',
+        'Never ask again what the user already said',
+        'ask ONE question only for what is missing',
+        'Never ask for API keys or a seed in chat',
+        '«Счёт» shows ONE active network at a time',
+        'asks only from which network when several have enough',
+        '«Установить алерт»',
+        '«Источник средств»',
+        'withdrawals OFF',
+      ]) {
+        expect(guide, contains(fact), reason: fact);
+      }
     });
 
     test('states the AI mode rules the owner decided', () {

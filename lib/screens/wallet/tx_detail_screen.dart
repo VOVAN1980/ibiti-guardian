@@ -195,7 +195,7 @@ class TxDetailScreen extends StatelessWidget {
                   )
                 else if (tx.gasUsed != null)
                   _DetailRow(
-                    label: 'Gas',
+                    label: LocalizationService.instance.t('walletSettingsGas'),
                     value: tx.gasUsed!,
                   ),
                 if (tx.tokenName != null)

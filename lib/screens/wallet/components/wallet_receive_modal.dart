@@ -116,7 +116,8 @@ class WalletReceiveModal extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'Network: ${chain.displayName}',
+                    LocalizationService.instance.t(
+                        'receiveNetworkLabel', {'network': chain.displayName}),
                     style: GuardianTextStyles.caption.copyWith(
                       color: GuardianColors.accent,
                       fontWeight: FontWeight.w700,
@@ -125,7 +126,8 @@ class WalletReceiveModal extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Only send assets on ${chain.displayName} to this address.',
+                  LocalizationService.instance
+                      .t('receiveOnlySend', {'network': chain.displayName}),
                   textAlign: TextAlign.center,
                   style: GuardianTextStyles.caption.copyWith(
                     color: GuardianColors.warning,

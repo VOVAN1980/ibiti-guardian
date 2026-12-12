@@ -355,7 +355,8 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
             // ── BLOCK 2B: Funding Source ─────────────────────────────────────
             KeyedSubtree(
               key: _fundingKey,
-              child: _sectionHeader(t.t('policyFundingSource', {'default': 'Funding source'})),
+              child: _sectionHeader(
+                  t.t('policyFundingSource', {'default': 'Funding source'})),
             ),
             const FundingSourceSelector(),
             const SizedBox(height: 20),
@@ -485,11 +486,12 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
               // they are not offered here (they read like working limits).
               _divider(),
               _editableRow(
-                label: 'Disaster Stop %',
+                label: LocalizationService.instance.t('mandateDisasterStop'),
                 value: '${mandate.disasterStopPct.toStringAsFixed(1)}%',
                 onEdit: () async {
                   final v = await _editDouble(
-                      'Disaster Stop %', mandate.disasterStopPct,
+                      LocalizationService.instance.t('mandateDisasterStop'),
+                      mandate.disasterStopPct,
                       suffix: '%');
                   if (v != null)
                     await _ai
@@ -498,11 +500,14 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
               ),
               _divider(),
               _editableRow(
-                label: 'Trailing Activation %',
+                label:
+                    LocalizationService.instance.t('mandateTrailingActivation'),
                 value: '${mandate.ratchetActivationPct.toStringAsFixed(1)}%',
                 onEdit: () async {
                   final v = await _editDouble(
-                      'Trailing Activation %', mandate.ratchetActivationPct,
+                      LocalizationService.instance
+                          .t('mandateTrailingActivation'),
+                      mandate.ratchetActivationPct,
                       suffix: '%');
                   if (v != null)
                     await _ai.updateMandate(
@@ -511,28 +516,31 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
               ),
               _divider(),
               _editableRow(
-                label: 'Trailing Distance %',
+                label:
+                    LocalizationService.instance.t('mandateTrailingDistance'),
                 value: '${mandate.ratchetDistancePct.toStringAsFixed(1)}%',
                 onEdit: () async {
                   final v = await _editDouble(
-                      'Trailing Distance %', mandate.ratchetDistancePct,
+                      LocalizationService.instance.t('mandateTrailingDistance'),
+                      mandate.ratchetDistancePct,
                       suffix: '%');
                   if (v != null)
-                    await _ai.updateMandate(
-                        mandate.copyWith(ratchetDistancePct: v));
+                    await _ai
+                        .updateMandate(mandate.copyWith(ratchetDistancePct: v));
                 },
               ),
               _divider(),
               _editableRow(
-                label: 'Min Profit Floor %',
+                label: LocalizationService.instance.t('mandateMinProfitFloor'),
                 value: '${mandate.ratchetMinFloorPct.toStringAsFixed(1)}%',
                 onEdit: () async {
                   final v = await _editDouble(
-                      'Min Profit Floor %', mandate.ratchetMinFloorPct,
+                      LocalizationService.instance.t('mandateMinProfitFloor'),
+                      mandate.ratchetMinFloorPct,
                       suffix: '%');
                   if (v != null)
-                    await _ai.updateMandate(
-                        mandate.copyWith(ratchetMinFloorPct: v));
+                    await _ai
+                        .updateMandate(mandate.copyWith(ratchetMinFloorPct: v));
                 },
               ),
             ]),
@@ -577,7 +585,8 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
                       !await _authorizeLoosening()) {
                     return;
                   }
-                  await _store.setAllowUnknownContracts(!p.allowUnknownContracts);
+                  await _store
+                      .setAllowUnknownContracts(!p.allowUnknownContracts);
                 },
               ),
             ]),
@@ -1156,8 +1165,8 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
             color: GuardianColors.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             border: Border(
-                top:
-                    BorderSide(color: GuardianColors.glassBorder.withOpacity(0.4))),
+                top: BorderSide(
+                    color: GuardianColors.glassBorder.withOpacity(0.4))),
           ),
           padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + inset),
           child: Column(
@@ -1174,7 +1183,8 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: GuardianColors.textPrimary),
+                    icon: const Icon(Icons.close,
+                        color: GuardianColors.textPrimary),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -1183,14 +1193,15 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
               TextField(
                 controller: _controller,
                 focusNode: _focus,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 style: GuardianTextStyles.headline
                     .copyWith(fontSize: 28, color: GuardianColors.textPrimary),
                 decoration: InputDecoration(
                   prefixText: widget.suffix.isEmpty ? '\$ ' : null,
                   suffixText: widget.suffix.isNotEmpty ? widget.suffix : null,
-                  prefixStyle: GuardianTextStyles.headline
-                      .copyWith(fontSize: 28, color: GuardianColors.textSecondary),
+                  prefixStyle: GuardianTextStyles.headline.copyWith(
+                      fontSize: 28, color: GuardianColors.textSecondary),
                   filled: true,
                   fillColor: GuardianColors.background,
                   border: OutlineInputBorder(
@@ -1198,8 +1209,8 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
                       borderSide: BorderSide.none),
                   focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide:
-                          const BorderSide(color: GuardianColors.accent, width: 2)),
+                      borderSide: const BorderSide(
+                          color: GuardianColors.accent, width: 2)),
                 ),
                 onSubmitted: (_) => _submit(),
               ),
@@ -1213,7 +1224,9 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
                       borderRadius: BorderRadius.circular(14)),
                 ),
                 child: Text(
-                    LocalizationService.instance.t('policyEditSave').toUpperCase(),
+                    LocalizationService.instance
+                        .t('policyEditSave')
+                        .toUpperCase(),
                     style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
@@ -1317,7 +1330,8 @@ class _WalletLimitSheetState extends State<_WalletLimitSheet> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: GuardianColors.textPrimary),
+                icon:
+                    const Icon(Icons.close, color: GuardianColors.textPrimary),
                 onPressed: () => Navigator.pop(context),
               ),
             ],

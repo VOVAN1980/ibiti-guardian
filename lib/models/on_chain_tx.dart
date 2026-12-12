@@ -15,6 +15,11 @@ class OnChainTx {
   final String chainKey;
   final String? summary;
 
+  /// The account that signed the transaction (its top-level `from`), when the
+  /// history source reported it. A token transfer's [from] can be anything a
+  /// token contract chooses to log; only the signer shows who acted.
+  final String? signer;
+
   /// Network fee paid by this wallet for the transaction, in the chain's
   /// native coin (null when the wallet did not pay it or it is unknown).
   final double? feeNative;
@@ -44,6 +49,7 @@ class OnChainTx {
     this.gasUsed,
     required this.chainKey,
     this.summary,
+    this.signer,
     this.feeNative,
     this.feeSymbol,
     this.sellSymbol,
@@ -165,6 +171,8 @@ class OnChainTx {
       gasUsed: json['receipt_gas_used']?.toString(),
       chainKey: chainKey,
       summary: json['summary']?.toString(),
+      // Moralis wallet history: from_address is the transaction's sender.
+      signer: from.isEmpty ? null : from,
       // Swap legs
       sellSymbol: isSwapTx ? outgoingLeg.symbol : null,
       sellValue: isSwapTx ? outgoingLeg.value : null,

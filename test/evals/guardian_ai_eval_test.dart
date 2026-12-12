@@ -12,6 +12,7 @@ import 'package:ibiti_guardian/services/market/market_live_engine.dart';
 import 'package:ibiti_guardian/services/market/market_memory_service.dart';
 import 'package:ibiti_guardian/services/market/market_data_service.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_interface.dart';
+import 'package:ibiti_guardian/services/exchanges/okx_exchange_service.dart';
 import 'package:ibiti_guardian/models/assistant_response.dart';
 import 'package:ibiti_guardian/services/policy/delegation_controller.dart';
 import 'package:ibiti_guardian/services/assistant/ui_command_bus.dart';
@@ -577,8 +578,10 @@ void main() {
           mockMexc.balances[asset.toUpperCase()] = (value as num).toDouble();
         });
 
-        // Setup live engine ticks
-        MarketLiveEngine.instance.pushTick('mexc', 'SOLUSDT', LiveTicker(
+        // Setup live engine ticks: SOL trades on MEXC and, when a case names
+        // another exchange, there too — «Ручной» opens the order window only
+        // on a connected exchange that trades the coin.
+        const solTicker = LiveTicker(
           symbol: 'SOLUSDT',
           baseAsset: 'SOL',
           quoteAsset: 'USDT',
@@ -586,7 +589,15 @@ void main() {
           priceChangePercent24h: 1.0,
           volume24h: 1000.0,
           quoteVolume24h: 100000.0,
-        ));
+        );
+        OkxExchangeService.instance.clearTickersForTest();
+        final venues = {'mexc', if (tc['sourceId'] != null) tc['sourceId'] as String};
+        for (final venue in venues) {
+          MarketLiveEngine.instance.pushTick(venue, 'SOLUSDT', solTicker);
+          if (venue == 'okx') {
+            OkxExchangeService.instance.setTickerForTest('SOLUSDT', solTicker);
+          }
+        }
 
         // 2. Prepare HTTP overrides for OpenAI mocked response
         final overrides = MockHttpOverrides();
@@ -640,6 +651,12 @@ void main() {
             expect(dispatchedCommands.isNotEmpty, true);
             final hasExpectedModal = dispatchedCommands.any((cmd) => cmd.type == UICommandType.openModal && cmd.target == tc['expectedModal']);
             expect(hasExpectedModal, true, reason: 'Expected modal ${tc['expectedModal']} to be opened.');
+            if (tc['expectedModal'] == 'cex_trade' && tc['sourceId'] != null) {
+              final window = dispatchedCommands
+                  .lastWhere((cmd) => cmd.target == 'cex_trade');
+              expect(window.payload?['exchangeId'], tc['sourceId'],
+                  reason: 'the exchange the request named');
+            }
           } else {
             // If it should not open modal, verify that no cex_trade modal is opened.
             final hasCexTradeModal = dispatchedCommands.any((cmd) => cmd.target == 'cex_trade');
@@ -656,7 +673,7 @@ void main() {
             // «Советник» (code name manual): advice only.
             expect(response.message, anyOf(contains('«Советник»'), contains('Advisor'), contains('Manual mode')));
           } else if (blockReason == 'insufficient_balance') {
-            expect(response.message, contains('Недостаточный баланс'));
+            expect(response.message, anyOf(contains('Не хватает'), contains('Not enough')));
           } else if (blockReason == 'source_blocked') {
             // Automated signals never place exchange orders (general chat
             // may, under the same rules as voice and the market chat).

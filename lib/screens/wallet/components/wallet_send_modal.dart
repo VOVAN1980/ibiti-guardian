@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:ibiti_guardian/utils/insufficient_funds.dart';
 import 'package:ibiti_guardian/screens/vault/components/privy_auth_modal.dart';
 import 'package:ibiti_guardian/services/assistant/screen_context_service.dart';
 import 'package:ibiti_guardian/utils/token_symbol_normalizer.dart';
@@ -194,7 +195,8 @@ class _WalletSendModalState extends State<WalletSendModal>
   Map<String, WalletAsset> _chainTokens() {
     final chainKey = _activeChainKey;
     final nativeSymbol =
-        (PrivyChainRegistry.getChain(chainKey).nativeSymbol ?? '').toUpperCase();
+        (PrivyChainRegistry.getChain(chainKey).nativeSymbol ?? '')
+            .toUpperCase();
     final assets = VaultPortfolioListener.instance.summary?.allAssets ??
         const <WalletAsset>[];
 
@@ -363,15 +365,18 @@ class _WalletSendModalState extends State<WalletSendModal>
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
             t.t('walletSendInvalidEvmAddress', {
-              'default': 'Invalid EVM/BSC address. Must start with 0x and be 42 characters long.',
-              'ru': 'Неверный адрес EVM/BSC. Должен начинаться с 0x и иметь длину 42 символа.',
+              'default':
+                  'Invalid EVM/BSC address. Must start with 0x and be 42 characters long.',
+              'ru':
+                  'Неверный адрес EVM/BSC. Должен начинаться с 0x и иметь длину 42 символа.',
             }),
           ),
           backgroundColor: GuardianColors.danger,
         ));
         return;
       }
-    } else if (!TransactionBuilder.isValidRecipient(toAddress, _activeChainKey)) {
+    } else if (!TransactionBuilder.isValidRecipient(
+        toAddress, _activeChainKey)) {
       // Solana / Tron: catch a wrong address here with a clear message
       // instead of a failure deep in the signer.
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -395,6 +400,25 @@ class _WalletSendModalState extends State<WalletSendModal>
             Text(t.t('walletSendInvalidAmount', {'default': 'Invalid amount'})),
       ));
       return;
+    }
+
+    // More than the wallet holds: say so here, plainly, instead of a failed
+    // simulation further on. (The network fee is checked by the preview.)
+    final held = _selectedAsset;
+    final maxText = _maxAmountText();
+    if (held != null && maxText.isNotEmpty) {
+      final maxAtomic = parseDecimalToAtomic(maxText, _tokenDecimals);
+      if (atomicAmount > maxAtomic) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(insufficientFundsText(
+            held.symbol,
+            held.balance,
+            double.tryParse(amountStr.replaceAll(',', '.')) ?? 0,
+          )),
+          backgroundColor: GuardianColors.danger,
+        ));
+        return;
+      }
     }
 
     try {
@@ -509,7 +533,8 @@ class _WalletSendModalState extends State<WalletSendModal>
     final t = LocalizationProvider.of(context);
     if (!await ensurePrivySession(context)) return;
     if (!mounted) return;
-    final authorized = await VaultUnlockScreen.requireAuth(context, forceSetup: true);
+    final authorized =
+        await VaultUnlockScreen.requireAuth(context, forceSetup: true);
     if (!authorized) {
       return;
     }
@@ -746,8 +771,9 @@ class _WalletSendModalState extends State<WalletSendModal>
     final status = await Permission.camera.request();
     if (!status.isGranted) {
       if (ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
-          content: Text('Camera permission is required for QR scanning'),
+        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+          content:
+              Text(LocalizationService.instance.t('walletCameraPermission')),
           behavior: SnackBarBehavior.floating,
         ));
       }
@@ -762,7 +788,7 @@ class _WalletSendModalState extends State<WalletSendModal>
           backgroundColor: Colors.black,
           appBar: AppBar(
             backgroundColor: Colors.black,
-            title: const Text('Scan QR Code',
+            title: Text(LocalizationService.instance.t('walletScanQr'),
                 style: TextStyle(color: Colors.white)),
             leading: IconButton(
               icon: const Icon(Icons.close, color: Colors.white),
@@ -1028,7 +1054,8 @@ class _WalletSendModalState extends State<WalletSendModal>
                                   duration: const Duration(milliseconds: 300),
                                   decoration: _fieldDecoration(1),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
                                     children: [
                                       Expanded(
                                         child: TextField(

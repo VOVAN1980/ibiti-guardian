@@ -40,8 +40,7 @@ class RocketAlertSettingsCard extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(14, 10, 8, 0),
                   child: Row(
                     children: [
-                      const Text('🚀',
-                          style: TextStyle(fontSize: 18)),
+                      const Text('🚀', style: TextStyle(fontSize: 18)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -54,7 +53,16 @@ class RocketAlertSettingsCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        s.summary,
+                        // In the app language: «≥50% за 5 мин (★ Избранное)».
+                        s.enabled
+                            ? l.t('rocketAlertsSummary', {
+                                'pct': s.thresholdPct.toStringAsFixed(0),
+                                'min': s.windowMinutes,
+                                'scope': s.scope == RocketAlertScope.favorites
+                                    ? l.t('rocketAlertsScopeFavorites')
+                                    : l.t('rocketAlertsScopeAll'),
+                              })
+                            : l.t('rocketAlertsOff'),
                         style: TextStyle(
                           color: s.enabled
                               ? const Color(0xFFFF9100)
@@ -76,8 +84,7 @@ class RocketAlertSettingsCard extends StatelessWidget {
                 // ── Settings body (visible when enabled) ──
                 if (s.enabled) ...[
                   Divider(
-                      height: 1,
-                      color: Colors.white.withValues(alpha: 0.06)),
+                      height: 1, color: Colors.white.withValues(alpha: 0.06)),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                     child: Column(
@@ -119,10 +126,10 @@ class RocketAlertSettingsCard extends StatelessWidget {
                               child: Row(
                                 children: RocketAlertScope.values.map((scope) {
                                   final isSelected = s.scope == scope;
-                                  final label = scope ==
-                                          RocketAlertScope.favorites
-                                      ? l.t('rocketAlertsScopeFavorites')
-                                      : l.t('rocketAlertsScopeAll');
+                                  final label =
+                                      scope == RocketAlertScope.favorites
+                                          ? l.t('rocketAlertsScopeFavorites')
+                                          : l.t('rocketAlertsScopeAll');
                                   return Expanded(
                                     child: Padding(
                                       padding: EdgeInsets.only(
@@ -220,8 +227,7 @@ class _SettingRow extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color:
-                  GuardianColors.textSecondary.withValues(alpha: 0.7),
+              color: GuardianColors.textSecondary.withValues(alpha: 0.7),
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -242,14 +248,12 @@ class _SettingRow extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 7),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? const Color(0xFFFF9100)
-                                .withValues(alpha: 0.15)
+                            ? const Color(0xFFFF9100).withValues(alpha: 0.15)
                             : Colors.white.withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isSelected
-                              ? const Color(0xFFFF9100)
-                                  .withValues(alpha: 0.4)
+                              ? const Color(0xFFFF9100).withValues(alpha: 0.4)
                               : Colors.white.withValues(alpha: 0.08),
                         ),
                       ),

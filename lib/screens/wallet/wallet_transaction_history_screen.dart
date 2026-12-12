@@ -9,11 +9,8 @@ import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/history/tx_history_service.dart';
 import 'package:ibiti_guardian/services/history/tx_history_merge.dart';
 import 'package:ibiti_guardian/services/history/tx_spam_filter.dart';
-import 'package:ibiti_guardian/services/adapters/portfolio_adapter.dart';
-import 'package:ibiti_guardian/services/market/token_registry_service.dart';
-import 'package:ibiti_guardian/services/wallet/token_manager_service.dart';
+import 'package:ibiti_guardian/services/history/history_token_trust.dart';
 import 'package:ibiti_guardian/services/wallet/wallet_settings_service.dart';
-import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 import 'package:ibiti_guardian/theme/guardian_text_styles.dart';
@@ -200,11 +197,8 @@ class _WalletTransactionHistoryScreenState
   List<OnChainTx> get _visible {
     if (!WalletSettingsService.instance.spamFilter) return _txns;
     final chainKey = _chainKey;
-    final chainId = PrivyChainRegistry.getChain(chainKey).evmChainId;
-    final custom = TokenManagerService.instance.customTokens
-        .where((c) => chainId == null || c.chainId == chainId)
-        .map((c) => c.address.toLowerCase())
-        .toSet();
+    // Planted "sends" never reach this list (ForgedTransferGuard in
+    // TxHistoryService), so a token sent from here is the owner's own.
     final sentTokens = {
       for (final t in _txns)
         if (t.type == OnChainTxType.send &&
@@ -212,13 +206,7 @@ class _WalletTransactionHistoryScreenState
             (t.contractAddress ?? '').isNotEmpty)
           t.contractAddress!.toLowerCase(),
     };
-    bool known(String contract) =>
-        custom.contains(contract) ||
-        PortfolioAdapter.isCoreToken(chainKey, contract) ||
-        TokenRegistryService.instance
-                .resolveBuiltInAddress(contract, chainKey)
-                .address !=
-            null;
+    bool known(String contract) => isKnownHistoryToken(chainKey, contract);
     return _txns
         .where((t) => !TxSpamFilter.isSpam(t,
             isKnownToken: known, sentTokens: sentTokens))
@@ -264,8 +252,7 @@ class _WalletTransactionHistoryScreenState
     final rows = <_HistoryRow>[];
     var i = 0;
     for (final tx in txs) {
-      while (i < orders.length &&
-          !orders[i].time.isBefore(tx.blockTimestamp)) {
+      while (i < orders.length && !orders[i].time.isBefore(tx.blockTimestamp)) {
         rows.add(_OrderRow(orders[i++]));
       }
       rows.add(_TxRow(tx));
@@ -377,8 +364,7 @@ class _WalletTransactionHistoryScreenState
                                   child: GestureDetector(
                                     onTap: () => _ExchangeOrderSheet.show(
                                         context, row.order),
-                                    child:
-                                        _ExchangeOrderTile(order: row.order),
+                                    child: _ExchangeOrderTile(order: row.order),
                                   ),
                                 );
                               }
@@ -737,8 +723,8 @@ class _ExchangeOrderTile extends StatelessWidget {
         : (order.isBuy ? GuardianColors.success : GuardianColors.accent);
     final symbol = order.symbol;
     final title = order.isBuy
-        ? t.t('txExchangeBought',
-            {'token': symbol, 'default': 'Bought $symbol'})
+        ? t.t(
+            'txExchangeBought', {'token': symbol, 'default': 'Bought $symbol'})
         : t.t('txExchangeSold', {'token': symbol, 'default': 'Sold $symbol'});
     final coins = '${order.isBuy ? '+' : '-'}${_fmtQty(order.coinQty)} $symbol';
     final value = '≈ ${_fmtMoney(order.valueQuote)} ${order.quote}';
@@ -765,8 +751,7 @@ class _ExchangeOrderTile extends StatelessWidget {
                   color: color.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.show_chart_rounded,
-                    color: color, size: 18),
+                child: Icon(Icons.show_chart_rounded, color: color, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -785,8 +770,7 @@ class _ExchangeOrderTile extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         _Badge(
-                          text: t.t('txExchangeLabel',
-                              {'default': 'Exchange'}),
+                          text: t.t('txExchangeLabel', {'default': 'Exchange'}),
                           color: GuardianColors.warning,
                         ),
                         if (order.isAi)
@@ -811,9 +795,8 @@ class _ExchangeOrderTile extends StatelessWidget {
                     Text(
                       coins,
                       style: GuardianTextStyles.bodyPrimary.copyWith(
-                        color: order.isBuy
-                            ? GuardianColors.success
-                            : Colors.white,
+                        color:
+                            order.isBuy ? GuardianColors.success : Colors.white,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -841,8 +824,7 @@ class _ExchangeOrderTile extends StatelessWidget {
                 color: GuardianColors.danger.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(
-                  t.t('txExchangeFailed', {'default': 'Order failed'}),
+              child: Text(t.t('txExchangeFailed', {'default': 'Order failed'}),
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.danger)),
             ),
@@ -922,8 +904,10 @@ class _ExchangeOrderSheet extends StatelessWidget {
         '${time.minute.toString().padLeft(2, '0')}';
 
     final rows = <(String, String)>[
-      (t.t('txExchangeLabel', {'default': 'Exchange'}),
-          _exchangeName(order.exchange)),
+      (
+        t.t('txExchangeLabel', {'default': 'Exchange'}),
+        _exchangeName(order.exchange)
+      ),
       (t.t('txExchangePair', {'default': 'Pair'}), '$symbol/${order.quote}'),
       (
         t.t('txExchangeType', {'default': 'Type'}),
@@ -932,17 +916,25 @@ class _ExchangeOrderSheet extends StatelessWidget {
             : t.t('txExchangeSideSell', {'default': 'Sell (market)'}),
       ),
       if (order.isBuy)
-        (t.t('txExchangeSpent', {'default': 'Spent'}),
-            '${_fmtMoney(order.amount)} ${order.quote}')
+        (
+          t.t('txExchangeSpent', {'default': 'Spent'}),
+          '${_fmtMoney(order.amount)} ${order.quote}'
+        )
       else
-        (t.t('txExchangeSoldAmount', {'default': 'Sold'}),
-            '${_fmtQty(order.amount)} $symbol'),
+        (
+          t.t('txExchangeSoldAmount', {'default': 'Sold'}),
+          '${_fmtQty(order.amount)} $symbol'
+        ),
       if (!order.isFailed)
-        (t.t('txExchangeFilled', {'default': 'Filled'}),
-            '${_fmtQty(order.coinQty)} $symbol'),
+        (
+          t.t('txExchangeFilled', {'default': 'Filled'}),
+          '${_fmtQty(order.coinQty)} $symbol'
+        ),
       if (order.price > 0)
-        (t.t('txExchangePrice', {'default': 'Price'}),
-            '${_fmtQty(order.price)} ${order.quote}'),
+        (
+          t.t('txExchangePrice', {'default': 'Price'}),
+          '${_fmtQty(order.price)} ${order.quote}'
+        ),
       (t.t('txExchangeStatus', {'default': 'Status'}), status),
       (
         t.t('txExchangePlacedBy', {'default': 'Placed by'}),
@@ -1032,7 +1024,9 @@ class _ExchangeOrderSheet extends StatelessWidget {
                     child: Row(
                       children: [
                         Text(
-                          '${t.t('txExchangeOrderId', {'default': 'Order ID'})}: ',
+                          '${t.t('txExchangeOrderId', {
+                                'default': 'Order ID'
+                              })}: ',
                           style: GuardianTextStyles.caption,
                         ),
                         Expanded(

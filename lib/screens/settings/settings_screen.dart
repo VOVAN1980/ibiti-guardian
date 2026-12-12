@@ -120,14 +120,19 @@ class _SettingsBody extends StatelessWidget {
         _SectionHeader(label: t.t('settingsSectionApp')),
         _NavTile(
           icon: Icons.language,
-          title: Localizations.localeOf(context).languageCode == 'ru' ? 'Браузер dApp' : 'dApp Browser',
-          subtitle: Localizations.localeOf(context).languageCode == 'ru' ? 'Сайты Web3 и подключения кошелька' : 'Web3 websites and wallet connections',
+          title: Localizations.localeOf(context).languageCode == 'ru'
+              ? 'Браузер dApp'
+              : 'dApp Browser',
+          subtitle: Localizations.localeOf(context).languageCode == 'ru'
+              ? 'Сайты Web3 и подключения кошелька'
+              : 'Web3 websites and wallet connections',
           destination: const DappBrowserScreen(),
         ),
         _NavTile(
           icon: Icons.lock_outline,
           title: t.t('settingsSecurity'),
-          subtitle: t.t('settingsSecuritySub', {'default': 'Vault access control'}),
+          subtitle:
+              t.t('settingsSecuritySub', {'default': 'Vault access control'}),
           destination: const _SecurityVaultScreen(),
         ),
         _NavTile(
@@ -544,13 +549,15 @@ class _SoundsScreenState extends State<_SoundsScreen> {
               title: t.t('settingsVibrationSingle'),
               subtitle: t.t('settingsVibrationSingleSub'),
               value: _ss.singleVibrationEnabled,
-              onChanged: (v) => _update(_ss.copyWith(singleVibrationEnabled: v)),
+              onChanged: (v) =>
+                  _update(_ss.copyWith(singleVibrationEnabled: v)),
             ),
             _ToggleRow(
               title: t.t('settingsVibrationDouble'),
               subtitle: t.t('settingsVibrationDoubleSub'),
               value: _ss.doubleVibrationEnabled,
-              onChanged: (v) => _update(_ss.copyWith(doubleVibrationEnabled: v)),
+              onChanged: (v) =>
+                  _update(_ss.copyWith(doubleVibrationEnabled: v)),
             ),
             const SizedBox(height: 20),
             _SectionHeader(label: t.t('settingsTopUpSection')),
@@ -1397,7 +1404,8 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = LocalizationProvider.of(context);
-    final provider = context.dependOnInheritedWidgetOfExactType<LocalizationProvider>();
+    final provider =
+        context.dependOnInheritedWidgetOfExactType<LocalizationProvider>();
     final isRussian = provider?.locale.languageCode == 'ru';
     final settings = SettingsService.instance.settings;
 
@@ -1461,7 +1469,9 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
 
           // Personality Selection
           _SectionHeader(
-              label: isRussian ? 'Характер Guardian AI' : 'Guardian AI personality'),
+              label: isRussian
+                  ? 'Характер Guardian AI'
+                  : 'Guardian AI personality'),
           const SizedBox(height: 16),
           _PersonalitySelector(
             current: settings.jarvisPersonality,
@@ -1482,31 +1492,6 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
               await VoiceGreetingService.instance.updateVoice(voiceId);
               if (mounted) setState(() {});
             },
-          ),
-          const SizedBox(height: 32),
-
-          // Stable voice mode toggle
-          SwitchListTile(
-            title: Text(
-              settings.languageCode.startsWith('ru')
-                  ? 'Стабильный режим голоса'
-                  : 'Stable Voice Mode',
-              style: GuardianTextStyles.bodyPrimary,
-            ),
-            subtitle: Text(
-              settings.languageCode.startsWith('ru')
-                  ? 'Использовать tts-1 (меньше выразительности, но тембр всегда стабилен).'
-                  : 'Use tts-1 model (less expressive, but stable voice tone).',
-              style: GuardianTextStyles.caption
-                  .copyWith(color: GuardianColors.accent),
-            ),
-            value: settings.useStableVoice,
-            onChanged: (val) {
-              SettingsService.instance.updateAiSettings(useStableVoice: val);
-              setState(() {});
-            },
-            activeColor: GuardianColors.accent,
-            contentPadding: EdgeInsets.zero,
           ),
           const SizedBox(height: 32),
         ],
@@ -1640,8 +1625,7 @@ class _PersonalitySelector extends StatelessWidget {
   final JarvisPersonality current;
   final ValueChanged<JarvisPersonality> onSelect;
 
-  const _PersonalitySelector(
-      {required this.current, required this.onSelect});
+  const _PersonalitySelector({required this.current, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
@@ -1697,14 +1681,17 @@ class _PersonalitySelector extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Text(p.emoji,
-                              style: const TextStyle(fontSize: 18)),
+                          Text(p.emoji, style: const TextStyle(fontSize: 18)),
                           const SizedBox(width: 6),
+                          // Long names («Дружелюбный») shrink to fit
+                          // instead of being cut to «Дружелю…».
                           Expanded(
-                            child: Text(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
                               p.nameRu(),
-                              style:
-                                  GuardianTextStyles.bodyPrimary.copyWith(
+                              style: GuardianTextStyles.bodyPrimary.copyWith(
                                 color: isSelected
                                     ? Colors.white
                                     : GuardianColors.textSecondary,
@@ -1713,13 +1700,13 @@ class _PersonalitySelector extends StatelessWidget {
                                     : FontWeight.w500,
                                 fontSize: 14,
                               ),
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
                             ),
                           ),
                           if (isSelected)
                             Icon(Icons.check_circle_rounded,
-                                size: 16,
-                                color: GuardianColors.accent),
+                                size: 16, color: GuardianColors.accent),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -1792,7 +1779,7 @@ class _VoiceSelectorState extends State<_VoiceSelector> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Text(
-              'AI Voice (OpenAI TTS)',
+              LocalizationService.instance.t('settingsAiVoiceTitle'),
               style: GuardianTextStyles.caption
                   .copyWith(color: GuardianColors.accent),
             ),
