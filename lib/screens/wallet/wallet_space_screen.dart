@@ -144,7 +144,25 @@ class _WalletSpaceScreenState extends State<WalletSpaceScreen>
           wallet.fullAddress.toLowerCase() == vault.activeAddress.toLowerCase(),
     );
     _currentCardIndex = activeIndex >= 0 ? activeIndex : 0;
+
+    // A new network brings its own card list: scroll it to the active card.
+    // Without this the carousel kept the previous page, showing another
+    // card dimmed and small while the balance was the active card's.
+    // Only on a network change, never mid-swipe.
+    if (_syncedChainKey != chainKey) {
+      _syncedChainKey = chainKey;
+      final target = _currentCardIndex;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_pageController.hasClients) return;
+        if ((_pageController.page ?? 0).round() != target) {
+          _pageController.jumpToPage(target);
+        }
+      });
+    }
   }
+
+  /// The network the card carousel was last scrolled for.
+  String? _syncedChainKey;
 
   Future<void> _addNewCard(CardAccent accent) async {
     final vault = IBITIVaultService.instance;
