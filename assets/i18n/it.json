@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Trasferimenti tra reti",
   "dappDescRevoke": "Controlla e revoca le autorizzazioni",
   "dappDescNft": "Marketplace NFT",
-  "voiceTapToSend": "Tocca per inviare"
+  "voiceTapToSend": "Tocca per inviare",
+  "scanTooManyApprovals": "Questo wallet ha troppe autorizzazioni per controllarle in una volta (oltre 256). Revoca quelle che non usi più, ad esempio su revoke.cash nel browser, e riprova."
 }

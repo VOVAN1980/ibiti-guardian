@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Überweisungen zwischen Netzwerken",
   "dappDescRevoke": "Token-Freigaben prüfen und widerrufen",
   "dappDescNft": "NFT-Marktplatz",
-  "voiceTapToSend": "Tippen zum Senden"
+  "voiceTapToSend": "Tippen zum Senden",
+  "scanTooManyApprovals": "Diese Wallet hat zu viele Freigaben für eine Prüfung auf einmal (über 256). Widerrufen Sie nicht mehr benötigte, z. B. auf revoke.cash im Browser, und prüfen Sie erneut."
 }

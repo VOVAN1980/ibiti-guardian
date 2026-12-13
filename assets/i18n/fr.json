@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Transferts entre réseaux",
   "dappDescRevoke": "Vérifier et révoquer les autorisations",
   "dappDescNft": "Place de marché NFT",
-  "voiceTapToSend": "Appuyez pour envoyer"
+  "voiceTapToSend": "Appuyez pour envoyer",
+  "scanTooManyApprovals": "Ce portefeuille a trop d'autorisations pour être vérifié en une fois (plus de 256). Révoquez celles dont vous n'avez plus besoin, par exemple sur revoke.cash dans le navigateur, puis relancez l'analyse."
 }

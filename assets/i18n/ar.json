@@ -1189,5 +1189,6 @@
   "dappDescBridge": "تحويلات بين الشبكات",
   "dappDescRevoke": "فحص أذونات الرموز وإلغاؤها",
   "dappDescNft": "سوق NFT",
-  "voiceTapToSend": "انقر للإرسال"
+  "voiceTapToSend": "انقر للإرسال",
+  "scanTooManyApprovals": "لدى هذه المحفظة أذونات كثيرة جدًا لفحصها دفعة واحدة (أكثر من 256). ألغِ ما لم تعد تستخدمه، مثلًا عبر revoke.cash في المتصفح، ثم افحص مرة أخرى."
 }

@@ -1189,5 +1189,6 @@
   "dappDescBridge": "네트워크 간 전송",
   "dappDescRevoke": "토큰 승인 확인 및 취소",
   "dappDescNft": "NFT 마켓플레이스",
-  "voiceTapToSend": "탭하여 보내기"
+  "voiceTapToSend": "탭하여 보내기",
+  "scanTooManyApprovals": "이 지갑은 한 번에 확인하기에 승인이 너무 많습니다(256개 초과). 브라우저의 revoke.cash 등에서 쓰지 않는 승인을 취소한 뒤 다시 검사하세요."
 }

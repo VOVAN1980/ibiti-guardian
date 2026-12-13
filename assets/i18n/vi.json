@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Chuyển giữa các mạng",
   "dappDescRevoke": "Kiểm tra và thu hồi quyền token",
   "dappDescNft": "Chợ NFT",
-  "voiceTapToSend": "Nhấn để gửi"
+  "voiceTapToSend": "Nhấn để gửi",
+  "scanTooManyApprovals": "Ví này có quá nhiều quyền để kiểm tra một lần (hơn 256). Hãy thu hồi các quyền không dùng nữa, ví dụ trên revoke.cash trong trình duyệt, rồi quét lại."
 }

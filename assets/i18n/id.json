@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Transfer antar jaringan",
   "dappDescRevoke": "Periksa dan cabut izin token",
   "dappDescNft": "Pasar NFT",
-  "voiceTapToSend": "Ketuk untuk mengirim"
+  "voiceTapToSend": "Ketuk untuk mengirim",
+  "scanTooManyApprovals": "Dompet ini memiliki terlalu banyak izin untuk diperiksa sekaligus (lebih dari 256). Cabut yang tidak lagi dipakai, misalnya di revoke.cash melalui browser, lalu pindai lagi."
 }

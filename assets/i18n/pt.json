@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Transferências entre redes",
   "dappDescRevoke": "Verificar e revogar permissões de tokens",
   "dappDescNft": "Marketplace de NFT",
-  "voiceTapToSend": "Toque para enviar"
+  "voiceTapToSend": "Toque para enviar",
+  "scanTooManyApprovals": "Esta carteira tem permissões demais para verificar de uma vez (mais de 256). Revogue as que não usa mais, por exemplo no revoke.cash pelo navegador, e verifique de novo."
 }

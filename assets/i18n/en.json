@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Transfers between networks",
   "dappDescRevoke": "Check and revoke token approvals",
   "dappDescNft": "NFT marketplace",
-  "voiceTapToSend": "Tap to send"
+  "voiceTapToSend": "Tap to send",
+  "scanTooManyApprovals": "This wallet has too many permissions to check at once (over 256). Revoke the ones you no longer use, for example on revoke.cash in the browser, then scan again."
 }

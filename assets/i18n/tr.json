@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Ağlar arası transferler",
   "dappDescRevoke": "Token izinlerini kontrol et ve iptal et",
   "dappDescNft": "NFT pazarı",
-  "voiceTapToSend": "Göndermek için dokunun"
+  "voiceTapToSend": "Göndermek için dokunun",
+  "scanTooManyApprovals": "Bu cüzdanda tek seferde kontrol edilemeyecek kadar çok izin var (256’dan fazla). Kullanmadıklarınızı örneğin tarayıcıda revoke.cash üzerinden iptal edip tekrar tarayın."
 }

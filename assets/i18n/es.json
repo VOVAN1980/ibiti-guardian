@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Transferencias entre redes",
   "dappDescRevoke": "Revisar y revocar permisos de tokens",
   "dappDescNft": "Mercado de NFT",
-  "voiceTapToSend": "Toca para enviar"
+  "voiceTapToSend": "Toca para enviar",
+  "scanTooManyApprovals": "Esta billetera tiene demasiados permisos para revisarlos de una vez (más de 256). Revoca los que ya no uses, por ejemplo en revoke.cash desde el navegador, y vuelve a escanear."
 }

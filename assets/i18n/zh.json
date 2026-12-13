@@ -1189,5 +1189,6 @@
   "dappDescBridge": "跨网络转账",
   "dappDescRevoke": "检查并撤销代币授权",
   "dappDescNft": "NFT 市场",
-  "voiceTapToSend": "点击发送"
+  "voiceTapToSend": "点击发送",
+  "scanTooManyApprovals": "该钱包的授权过多，无法一次检查（超过 256 个）。请先撤销不再使用的授权（例如在浏览器中的 revoke.cash），然后再次扫描。"
 }

@@ -56,6 +56,14 @@ class ApprovalScanService {
               chainId: activeChainId, targetTokenAddress: targetTokenAddress);
     } on ApprovalSourceException catch (e) {
       _log.w('Read failed: ${e.code}');
+      // Too many approvals to check safely in one pass: say so plainly
+      // instead of a generic network error.
+      if (e.code == 'pair_limit') {
+        throw t.t('scanTooManyApprovals', {
+          'default':
+              'This wallet has too many permissions to check at once (over 256). Revoke the ones you no longer use, for example on revoke.cash in the browser, then scan again.'
+        });
+      }
       throw t.t(e.code == 'scan_timeout' ? 'errorTimeout' : 'errorApiFailed');
     }
     RiskEngine.evaluate(out);

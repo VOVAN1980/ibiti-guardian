@@ -1189,5 +1189,6 @@
   "dappDescBridge": "Przelewy między sieciami",
   "dappDescRevoke": "Sprawdzanie i cofanie uprawnień",
   "dappDescNft": "Rynek NFT",
-  "voiceTapToSend": "Kliknij, aby wysłać"
+  "voiceTapToSend": "Kliknij, aby wysłać",
+  "scanTooManyApprovals": "Portfel ma zbyt wiele uprawnień, by sprawdzić je naraz (ponad 256). Cofnij niepotrzebne, np. na revoke.cash w przeglądarce, i sprawdź ponownie."
 }
