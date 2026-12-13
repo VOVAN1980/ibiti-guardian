@@ -20,13 +20,15 @@ import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../helpers/i18n_test_strings.dart';
 
 /// «Ручной»: the prepared exchange order window opens only on an exchange
 /// the user has connected and that trades the coin. The market list's price
 /// source (here Binance) is not that.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => loadTestStrings());
 
   late List<UICommand> commands;
   StreamSubscription<UICommand>? sub;

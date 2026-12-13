@@ -195,7 +195,7 @@ class WalletCardDetailScreen extends StatelessWidget {
                       ),
                       _OptionItem(
                         icon: Icons.show_chart_rounded,
-                        label: t.t('shellMarket', {'default': 'Рынок'}),
+                        label: t.t('shellMarket', {'default': 'Market'}),
                         subtitle: t.t('walletMarketSubtitle', {
                           'default': 'Networks, platforms and price overview'
                         }),
@@ -263,29 +263,14 @@ class _ExpandedCard extends StatelessWidget {
                             fontSize: 24,
                             fontWeight: FontWeight.w900,
                             letterSpacing: -0.3)),
-                    Text(
-                        LocalizationService.instance
-                            .t('walletEpkProtected'),
+                    // Same as the main card: EPK is not live on the main
+                    // networks yet, so the card does not claim it.
+                    Text('Guardian Wallet',
                         style: TextStyle(
                             color: Colors.white.withOpacity(0.45),
                             fontSize: 10,
                             letterSpacing: 0.8)),
                   ],
-                ),
-                const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text('LIVE',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.2)),
                 ),
               ],
             ),

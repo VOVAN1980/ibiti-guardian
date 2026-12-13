@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:ibiti_guardian/services/audio_manager.dart';
 import 'package:ibiti_guardian/services/alerts/notification_service.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/models/portfolio_summary.dart';
 import 'package:ibiti_guardian/services/adapters/vault_portfolio_listener.dart';
@@ -295,7 +296,8 @@ class WalletTopUpDetector with WidgetsBindingObserver {
     playedInApp
         .catchError((Object _) => false)
         .then((played) => NotificationService.instance.showTopUpNotification(
-              title: 'Пополнение кошелька',
+              title: LocalizationService.instance
+                  .t('scrTopupTitle', {'default': 'Wallet top-up'}),
               body: body,
               chainLabel: summary.networkName,
               withSound: !played,
@@ -319,7 +321,10 @@ class WalletTopUpDetector with WidgetsBindingObserver {
           : '+${_fmt(e.delta)} ${e.symbol}';
     }
     final parts = entries.take(3).map((e) => '+${_fmt(e.delta)} ${e.symbol}');
-    final suffix = entries.length > 3 ? ', ещё ${entries.length - 3}' : '';
+    final suffix = entries.length > 3
+        ? LocalizationService.instance.t('scrTopupMore',
+            {'n': entries.length - 3, 'default': ', {n} more'})
+        : '';
     return '${parts.join(', ')}$suffix';
   }
 

@@ -10,6 +10,8 @@ import 'package:ibiti_guardian/services/assistant/contact_matcher.dart';
 import 'package:ibiti_guardian/services/assistant/holdings.dart';
 import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
 
+import '../../helpers/i18n_test_strings.dart';
+
 WalletAsset asset(String symbol, double balance, double usd, String chain) =>
     WalletAsset(
       name: symbol,
@@ -25,6 +27,8 @@ WalletAsset asset(String symbol, double balance, double usd, String chain) =>
     );
 
 void main() {
+  setUp(() => loadTestStrings());
+
   final usdtTwoNets = [
     asset('USDT', 35, 35, 'bsc'),
     asset('USDT', 60, 60, 'eth'),
@@ -90,7 +94,7 @@ void main() {
           asset(s, 1, 1, 'bsc'),
       ]);
       final text = Holdings.balanceAnswer(many, ru: true);
-      expect(text, 'На кошельке 6 монет, всего на \$6,00. '
+      expect(text, 'Монет на кошельке: 6, всего на \$6,00. '
           'По какой монете показать баланс?');
       expect(text, isNot(contains('A1')));
     });
@@ -107,7 +111,7 @@ void main() {
 
     test('total answer', () {
       expect(Holdings.totalAnswer(three, ru: true),
-          'Всего на кошельке ≈ \$175,00 в 3 монетах.');
+          'Всего на кошельке ≈ \$175,00. Монет: 3.');
     });
   });
 

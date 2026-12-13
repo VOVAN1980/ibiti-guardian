@@ -21,12 +21,14 @@ import 'package:ibiti_guardian/services/market/watchlist_service.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/voice/ai_voice.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../helpers/i18n_test_strings.dart';
 
 /// Conversation must not open windows or start money actions; explicit
 /// requests still must.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => loadTestStrings());
 
   setUp(() {
     AiControlService.instance.setSettingsForTest(

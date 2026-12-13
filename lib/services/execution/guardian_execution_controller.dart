@@ -67,6 +67,19 @@ class GuardianExecutionController {
   static const Duration _swapQuoteTtl = Duration(minutes: 5);
   static const _log = GuardianLogger('ExecController');
 
+  /// A message shown to the user, in the app language; [english] is the
+  /// fallback text.
+  static String _t(String key, String english,
+          [Map<String, Object> args = const {}]) =>
+      LocalizationService.instance.t(key, {...args, 'default': english});
+
+  /// "Wallet is not connected." in the language the user wrote [intent] in.
+  static String _walletNotConnected(IntentData intent) =>
+      LocalizationService.instance.tIn(
+          detectLangFromText(intent.rawInput),
+          'spkWalletNotConnected',
+          {'default': 'Wallet is not connected.'});
+
   /// A confirmation that stops before the transaction is dispatched used to
   /// leave no trace: nothing in the journal, nothing in the log. Every such
   /// stop is now written to both.
@@ -172,10 +185,7 @@ class GuardianExecutionController {
       return await _executor.handleInformational(intent);
     }
     if (!_wallet.isConnected) {
-      return AssistantResponse.error(
-          detectLangFromText(intent.rawInput) == 'ru'
-              ? 'Кошелёк не подключён.'
-              : 'Wallet is not connected.',
+      return AssistantResponse.error(_walletNotConnected(intent),
           intent: intent);
     }
     if (intent.type == IntentType.scanApprovals) {
@@ -192,7 +202,8 @@ class GuardianExecutionController {
     if (tx == null) {
       final unknownToken = _unknownSendTokenResponse(intent);
       if (unknownToken != null) return unknownToken;
-      return AssistantResponse.error('Could not build this transaction.',
+      return AssistantResponse.error(
+          _t('spkExecBuildFailed', 'Could not build this transaction.'),
           intent: intent);
     }
     // A preview never measures the AI limits in token units: without a
@@ -259,7 +270,7 @@ class GuardianExecutionController {
         case SandboxVerdict.blocked:
           // Hard block. Do not even show preview.
           return AssistantResponse.error(
-            '🤖 Automated task blocked by Sandbox constraints: ${decision.reason}',
+            '🤖 ${_t('spkExecSandboxBlocked', 'Automated task blocked by Sandbox constraints: {reason}', {'reason': decision.reason})}',
             intent: intent,
           );
       }
@@ -271,11 +282,13 @@ class GuardianExecutionController {
           actionLabel: tx.typeLabel,
           summary: tx.displaySummary,
           reason: policy.reason ??
-              'Transaction blocked by advanced Guardian enforcement.',
+              _t('spkExecPolicyBlockedAdvanced',
+                  'Transaction blocked by advanced Guardian enforcement.'),
         );
         return AssistantResponse.error(
           policy.reason ??
-              'Transaction blocked by advanced Guardian enforcement.',
+              _t('spkExecPolicyBlockedAdvanced',
+                  'Transaction blocked by advanced Guardian enforcement.'),
           detail: policyRefusalCode(policy, tx),
           intent: intent,
         );
@@ -335,7 +348,9 @@ class GuardianExecutionController {
     if (!aiDecision.mayExecute) {
       if (aiDecision.outcome == AiGateOutcome.blocked) {
         return AssistantResponse.error(
-          aiDecision.reason ?? 'Automated task blocked by AI Control.',
+          aiDecision.reason ??
+              _t('spkExecAiControlBlocked',
+                  'Automated task blocked by AI Control.'),
           intent: intent,
         );
       }
@@ -346,7 +361,8 @@ class GuardianExecutionController {
     if (!aiDecision.matches(summary)) {
       gate.release(aiDecision);
       return AssistantResponse.error(
-        'The AI confirmation does not match this transaction.',
+        _t('spkExecAiConfirmMismatch',
+            'The AI confirmation does not match this transaction.'),
         intent: intent,
       );
     }
@@ -394,8 +410,9 @@ class GuardianExecutionController {
       executionResult = await (automationDispatchOverride ??
           _executor.dispatchConfiguredPath)(tx, path);
     } catch (e) {
-      executionResult =
-          AssistantResponse.error('Send failed: $e', intent: intent);
+      executionResult = AssistantResponse.error(
+          _t('spkExecSendFailed', 'Send failed: {error}', {'error': e}),
+          intent: intent);
     }
     final dispatched = executionResult.type != ResponseType.error;
 
@@ -426,7 +443,7 @@ class GuardianExecutionController {
     if (!dispatched) return executionResult;
     return AssistantResponse(
       message:
-          '🤖 Automated Action Succeeded:\n${executionResult.message}\n(Sandbox: $sandboxReason)',
+          '🤖 ${_t('spkExecAutomationDone', 'Automated Action Succeeded:')}\n${executionResult.message}\n${_t('spkExecSandboxNote', '(Sandbox: {reason})', {'reason': sandboxReason})}',
       type: ResponseType.action,
       sourceIntent: intent,
       executionPath: path,
@@ -461,8 +478,8 @@ class GuardianExecutionController {
       return _stopBeforeDispatch(
         tx,
         'simulation',
-        'This action requires a successful simulation before it can be '
-            'confirmed.${rpcSim.revertReason != null ? ' ${rpcSim.revertReason}' : ''}',
+        '${_t('spkExecSimulationRequired', 'This action requires a successful simulation before it can be confirmed.')}'
+            '${rpcSim.revertReason != null ? ' ${rpcSim.revertReason}' : ''}',
       );
     }
 
@@ -473,10 +490,12 @@ class GuardianExecutionController {
         intentType: tx.sourceIntent.type,
         actionLabel: tx.typeLabel,
         summary: tx.displaySummary,
-        reason: policy.reason ?? 'Transaction blocked by Guardian policy.',
+        reason: policy.reason ??
+            _t('spkExecPolicyBlocked', 'Transaction blocked by Guardian policy.'),
       );
       return AssistantResponse.error(
-        policy.reason ?? 'Transaction blocked by Guardian policy.',
+        policy.reason ??
+            _t('spkExecPolicyBlocked', 'Transaction blocked by Guardian policy.'),
         detail: policyRefusalCode(policy, tx),
         intent: tx.sourceIntent,
       );
@@ -529,16 +548,19 @@ class GuardianExecutionController {
     // ── P0 Safety: Double-execution guard ──────────────────────────────────
     final key = _executionKey(tx);
     if (!_inFlightKeys.add(key)) {
-      return _stopBeforeDispatch(tx, 'in_flight',
-          'This transaction is already being processed. Please wait.');
+      return _stopBeforeDispatch(
+          tx,
+          'in_flight',
+          _t('spkExecInFlight',
+              'This transaction is already being processed. Please wait.'));
     }
 
     try {
       _log.i('confirm start: ${tx.typeLabel} ${tx.displaySummary} '
           'chain=${tx.chainKey} path=${path.name}');
       if (!_wallet.isConnected) {
-        return _stopBeforeDispatch(
-            tx, 'wallet', 'Wallet disconnected mid-execution.');
+        return _stopBeforeDispatch(tx, 'wallet',
+            _t('spkExecWalletDisconnected', 'Wallet disconnected mid-execution.'));
       }
 
       // ── P0 Safety: Daily limit pre-check ──────────────────────────────────
@@ -571,9 +593,11 @@ class GuardianExecutionController {
         return _stopBeforeDispatch(
           tx,
           'route',
-          'Execution route changed after preview '
-              '(${expectedPath.name} -> ${resolvedPath.name}). '
-              'Please review and confirm again.',
+          _t(
+              'spkExecRouteChanged',
+              'Execution route changed after preview ({from} -> {to}). '
+                  'Please review and confirm again.',
+              {'from': expectedPath.name, 'to': resolvedPath.name}),
         );
       }
 
@@ -590,7 +614,8 @@ class GuardianExecutionController {
       return result;
     } catch (e, st) {
       _log.e('confirm threw: $e\n$st');
-      return _stopBeforeDispatch(tx, 'exception', 'Send failed: $e');
+      return _stopBeforeDispatch(tx, 'exception',
+          _t('spkExecSendFailed', 'Send failed: {error}', {'error': e}));
     } finally {
       _inFlightKeys.remove(key);
     }
@@ -640,7 +665,8 @@ class GuardianExecutionController {
         intent.targetTokenAddress == null ||
         intent.amount == null) {
       return AssistantResponse.error(
-        'Cannot build swap: source token, target token, or amount is missing.',
+        _t('spkExecSwapMissingFields',
+            'Cannot build swap: source token, target token, or amount is missing.'),
         intent: intent,
       );
     }
@@ -665,10 +691,7 @@ class GuardianExecutionController {
 
     // ── Gate 2: Wallet connected ────────────────────────────────────────────
     if (!_wallet.isConnected) {
-      return AssistantResponse.error(
-          detectLangFromText(intent.rawInput) == 'ru'
-              ? 'Кошелёк не подключён.'
-              : 'Wallet is not connected.',
+      return AssistantResponse.error(_walletNotConnected(intent),
           intent: intent);
     }
 
@@ -692,9 +715,13 @@ class GuardianExecutionController {
       final decimals = intent.sourceTokenDecimals;
       if (decimals == null) {
         return AssistantResponse.error(
-          'Cannot determine decimals for source token '
-          '${intent.sourceTokenSymbol ?? intent.sourceTokenAddress}. '
-          'Trade blocked for safety.',
+          _t(
+              'spkExecNoDecimals',
+              'Cannot determine decimals for source token {token}. '
+                  'Trade blocked for safety.',
+              {
+                'token': '${intent.sourceTokenSymbol ?? intent.sourceTokenAddress}'
+              }),
           intent: intent,
         );
       }
@@ -731,29 +758,37 @@ class GuardianExecutionController {
             'expectedOut=${quote.expectedOutputAmount}');
     } on UnsupportedChainException {
       return AssistantResponse.error(
-        'This swap is not supported on the current chain (chainId=${_wallet.chainId}).',
+        _t('spkExecSwapChainUnsupported',
+            'This swap is not supported on the current chain (chainId={chainId}).',
+            {'chainId': _wallet.chainId}),
         intent: intent,
       );
     } on RouteNotFoundException catch (e) {
       return AssistantResponse.error(
-        'No route found for this token pair. $e',
+        _t('spkExecNoRoute', 'No route found for this token pair. {error}',
+            {'error': e}),
         intent: intent,
       );
     } on IlliquidTokenException catch (e) {
       return AssistantResponse.error(
-        'One of the tokens is too illiquid for a reliable quote. $e',
+        _t('spkExecIlliquid',
+            'One of the tokens is too illiquid for a reliable quote. {error}',
+            {'error': e}),
         intent: intent,
       );
     } on JupiterApiKeyMissingException {
       return AssistantResponse.error(
-        'Jupiter API key is not configured. '
-        'Add your key to secrets/jupiter.json to enable Solana swaps.',
+        _t(
+            'spkExecJupiterKeyMissing',
+            'Jupiter API key is not configured. '
+                'Add your key to secrets/jupiter.json to enable Solana swaps.'),
         intent: intent,
       );
     } catch (e) {
       if (kDebugMode) print('[SwapOrchestrator] ❌ Quote fetch failed: $e');
       return AssistantResponse.error(
-        'Failed to fetch swap quote: $e',
+        _t('spkExecQuoteFailed', 'Failed to fetch swap quote: {error}',
+            {'error': e}),
         intent: intent,
       );
     }
@@ -761,7 +796,8 @@ class GuardianExecutionController {
     // ── Gate 7: Stale quote check ───────────────────────────────────────────
     if (quote.isStale) {
       return AssistantResponse.error(
-        'The swap quote expired before the plan could be built. Please try again.',
+        _t('spkExecQuoteExpiredBeforePlan',
+            'The swap quote expired before the plan could be built. Please try again.'),
         intent: intent,
       );
     }
@@ -782,10 +818,7 @@ class GuardianExecutionController {
               '${(solBalance.toDouble() / 1e9).toStringAsFixed(4)} SOL');
         if (solBalance < minRequired) {
           return AssistantResponse.error(
-            '⛽ Need SOL for network fee. '
-            'Minimum ~0.01 SOL required, '
-            'available: ${(solBalance.toDouble() / 1e9).toStringAsFixed(4)} SOL. '
-            'Please top up your Solana wallet before swapping.',
+            '⛽ ${_t('spkExecNeedSol', 'Need SOL for network fee. Minimum ~0.01 SOL required, available: {available} SOL. Please top up your Solana wallet before swapping.', {'available': (solBalance.toDouble() / 1e9).toStringAsFixed(4)})}',
             intent: intent,
           );
         }
@@ -863,7 +896,7 @@ class GuardianExecutionController {
     );
     if (plan == null) {
       return AssistantResponse.error(
-        'Could not construct swap execution plan.',
+        _t('spkExecPlanFailed', 'Could not construct swap execution plan.'),
         intent: resolvedIntent,
       );
     }
@@ -924,7 +957,8 @@ class GuardianExecutionController {
     if (policy.blocked) {
       if (kDebugMode) print('[SwapOrchestrator] ❌ Policy blocked swap preview');
       return AssistantResponse.error(
-        policy.reason ?? 'Swap blocked by Guardian policy.',
+        policy.reason ??
+            _t('spkExecSwapPolicyBlocked', 'Swap blocked by Guardian policy.'),
         detail: policyRefusalCode(policy, plan.swapStep),
         intent: intent,
       );
@@ -941,7 +975,8 @@ class GuardianExecutionController {
 
     // ── Return Preview — AI stops here. User must confirm. ──────────────────
     // Format minOutputAmount as human-readable tokens, not raw BigInt Wei.
-    final targetSymbol = intent.targetTokenSymbol ?? 'tokens';
+    final targetSymbol =
+        intent.targetTokenSymbol ?? _t('spkExecTokensFallback', 'tokens');
     final targetDecimals = intent.targetTokenDecimals ??
         plan.swapStep.quoteSummary?['targetDecimals'] as int? ??
         18;
@@ -949,10 +984,10 @@ class GuardianExecutionController {
         _formatTokenAmount(quote.minOutputAmount, targetDecimals, targetSymbol);
 
     return AssistantResponse(
-      message: '🔍 Review and confirm the swap.\n'
-          'Route: ${quote.routeSummary}\n'
-          'Min received: $minOutputFormatted (after ${clampedSlippage / 100}% slippage)\n'
-          'Provider: ${quote.providerName}',
+      message: '🔍 ${_t('spkSwapReviewTitle', 'Review and confirm the swap.')}\n'
+          '${_t('spkExecRoute', 'Route: {route}', {'route': quote.routeSummary})}\n'
+          '${_t('spkSwapMinReceived', 'Min received: {amount} (after {slippage}% slippage)', {'amount': minOutputFormatted, 'slippage': clampedSlippage / 100})}\n'
+          '${_t('spkSwapProvider', 'Provider: {provider}', {'provider': quote.providerName})}',
       type: ResponseType.preview,
       sourceIntent: intent,
       pendingTransaction: plan.swapStep,
@@ -977,14 +1012,16 @@ class GuardianExecutionController {
     final key = _executionKey(step);
     if (!_inFlightKeys.add(key)) {
       return AssistantResponse.error(
-        'This swap step is already being processed. Please wait.',
+        _t('spkExecSwapStepInFlight',
+            'This swap step is already being processed. Please wait.'),
         intent: step.sourceIntent,
       );
     }
 
     try {
       if (!_wallet.isConnected) {
-        return AssistantResponse.error('Wallet disconnected mid-execution.',
+        return AssistantResponse.error(
+            _t('spkExecWalletDisconnected', 'Wallet disconnected mid-execution.'),
             intent: step.sourceIntent);
       }
 
@@ -1009,10 +1046,7 @@ class GuardianExecutionController {
                 'balance=${trxAmount.toStringAsFixed(2)} TRX');
           if (trxBalanceSun < minRequired) {
             return AssistantResponse.error(
-              '⛽ Need TRX for network fee. '
-              'Minimum ~10 TRX required for swap energy, '
-              'available: ${trxAmount.toStringAsFixed(2)} TRX. '
-              'Please top up your Tron wallet before swapping.',
+              '⛽ ${_t('spkExecNeedTrx', 'Need TRX for network fee. Minimum ~10 TRX required for swap energy, available: {available} TRX. Please top up your Tron wallet before swapping.', {'available': trxAmount.toStringAsFixed(2)})}',
               intent: step.sourceIntent,
             );
           }
@@ -1024,7 +1058,8 @@ class GuardianExecutionController {
 
       if (step.type == TransactionType.swap && _isSwapQuoteExpired(step)) {
         return AssistantResponse.error(
-          'Swap quote expired. Please request a fresh quote and review the swap again.',
+          _t('spkExecSwapQuoteExpired',
+              'Swap quote expired. Please request a fresh quote and review the swap again.'),
           intent: step.sourceIntent,
         );
       }
@@ -1049,7 +1084,8 @@ class GuardianExecutionController {
       final resolvedPath = revalidated.executionPath ?? expectedPath;
       if (resolvedPath != expectedPath) {
         return AssistantResponse.error(
-          'Swap route changed after preview. Please review and confirm again.',
+          _t('spkExecSwapRouteChanged',
+              'Swap route changed after preview. Please review and confirm again.'),
           intent: step.sourceIntent,
         );
       }
@@ -1793,7 +1829,8 @@ class GuardianExecutionController {
         mandate.requireHumanForUnknown &&
         staticSim.flags.contains(SimulationFlag.unknownContract)) {
       return AssistantResponse.error(
-        'Autonomous mode is blocked for unknown contracts under the current AI mandate.',
+        _t('spkExecAutonomousUnknownContract',
+            'Autonomous mode is blocked for unknown contracts under the current AI mandate.'),
         intent: tx.sourceIntent,
       );
     }
@@ -1803,14 +1840,16 @@ class GuardianExecutionController {
         if (tx.type == TransactionType.send &&
             !_isTrustedAddress(tx.toAddress, profile)) {
           return AssistantResponse.error(
-            'AI Trusted Scope is set to trusted-only. This recipient is not trusted.',
+            _t('spkExecTrustedOnlyRecipient',
+                'AI Trusted Scope is set to trusted-only. This recipient is not trusted.'),
             intent: tx.sourceIntent,
           );
         }
         if (contractTarget != null &&
             !_isTrustedContract(contractTarget, profile)) {
           return AssistantResponse.error(
-            'AI Trusted Scope is set to trusted-only. This contract is not trusted.',
+            _t('spkExecTrustedOnlyContract',
+                'AI Trusted Scope is set to trusted-only. This contract is not trusted.'),
             intent: tx.sourceIntent,
           );
         }
@@ -1820,7 +1859,8 @@ class GuardianExecutionController {
             !_isTrustedContract(contractTarget, profile) &&
             staticSim.flags.contains(SimulationFlag.unknownContract)) {
           return AssistantResponse.error(
-            'This contract is not trusted and is not verified enough for the current AI Trusted Scope.',
+            _t('spkExecContractNotVerified',
+                'This contract is not trusted and is not verified enough for the current AI Trusted Scope.'),
             intent: tx.sourceIntent,
           );
         }

@@ -1,3 +1,4 @@
+import 'package:ibiti_guardian/services/threat_intelligence_service.dart';
 import "dart:convert";
 import "package:http/http.dart" as http;
 import "package:ibiti_guardian/models/approval.dart";
@@ -66,6 +67,17 @@ class ApprovalScanService {
       }
       throw t.t(e.code == 'scan_timeout' ? 'errorTimeout' : 'errorApiFailed');
     }
+    // Ask the threat feed about spenders Guardian does not already know, so
+    // the risk engine can flag reported drainers (cached for a day).
+    await ThreatIntelligenceService.instance.prefetch(
+      chainId: activeChainId,
+      addresses: out
+          .where((a) =>
+              a.reputation != SpenderReputation.trusted &&
+              a.reputation != SpenderReputation.dex &&
+              !a.isKnownDex)
+          .map((a) => a.spenderAddress),
+    );
     RiskEngine.evaluate(out);
     // Token-only and background scans must not erase the last full UI scan.
     if (publishResult && targetTokenAddress == null) {

@@ -1,3 +1,5 @@
+import 'package:ibiti_guardian/services/localization_service.dart';
+
 /// Transaction status states for the Phase 10 execution feedback pipeline.
 enum TxStatus {
   /// Hash received from Privy — tx submitted to network.
@@ -72,20 +74,27 @@ class TxStatusEvent {
       status == TxStatus.failed ||
       status == TxStatus.timeout;
 
+  static String _t(String key, String english, [Map<String, Object>? args]) =>
+      LocalizationService.instance.t(key, {...?args, 'default': english});
+
   /// Short human-readable label for the UI.
   String get statusLabel {
     final op = operationLabel;
     switch (status) {
       case TxStatus.submitted:
-        return op != null ? '$op…' : 'Transaction sent';
+        return op != null ? '$op…' : _t('txStatusSent', 'Transaction sent');
       case TxStatus.pending:
-        return op != null ? '$op…' : 'Awaiting confirmation…';
+        return op != null
+            ? '$op…'
+            : _t('txStatusAwaiting', 'Awaiting confirmation…');
       case TxStatus.confirmed:
-        return op != null ? '$op ✓' : 'Confirmed ✓';
+        return op != null ? '$op ✓' : _t('txStatusConfirmed', 'Confirmed ✓');
       case TxStatus.failed:
-        return op != null ? '$op failed' : 'Transaction failed';
+        return op != null
+            ? _t('txStatusOpFailed', '{op} failed', {'op': op})
+            : _t('txStatusFailed', 'Transaction failed');
       case TxStatus.timeout:
-        return 'Confirmation timeout';
+        return _t('txStatusTimeout', 'Confirmation timeout');
     }
   }
 
@@ -95,19 +104,27 @@ class TxStatusEvent {
     switch (status) {
       case TxStatus.submitted:
         return op != null
-            ? '$op. Waiting for confirmation.'
-            : 'Transaction sent. Waiting for confirmation.';
+            ? _t('txVoiceOpSubmitted', '{op}. Waiting for confirmation.',
+                {'op': op})
+            : _t('txVoiceSubmitted',
+                'Transaction sent. Waiting for confirmation.');
       case TxStatus.pending:
-        return 'Waiting for confirmation.';
+        return _t('txVoicePending', 'Waiting for confirmation.');
       case TxStatus.confirmed:
-        if (op != null) return '$op completed.';
+        if (op != null) {
+          return _t('txVoiceOpConfirmed', '{op} completed.', {'op': op});
+        }
         return assetLabel != null
-            ? 'Done. You received $assetLabel.'
-            : 'Transaction confirmed.';
+            ? _t('txVoiceReceived', 'Done. You received {asset}.',
+                {'asset': assetLabel})
+            : _t('txVoiceConfirmed', 'Transaction confirmed.');
       case TxStatus.failed:
-        return op != null ? '$op failed.' : 'Transaction failed.';
+        return op != null
+            ? _t('txVoiceOpFailed', '{op} failed.', {'op': op})
+            : _t('txVoiceFailed', 'Transaction failed.');
       case TxStatus.timeout:
-        return 'Confirmation timeout. Check the explorer.';
+        return _t(
+            'txVoiceTimeout', 'Confirmation timeout. Check the explorer.');
     }
   }
 }

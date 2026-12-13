@@ -99,8 +99,10 @@ class _NetworkCreateModalState extends State<NetworkCreateModal>
     } else {
       setState(() {
         _loading = false;
-        _error =
-            'Could not create wallet. Please check your connection and try again.';
+        _error = LocalizationService.instance.t('scrNetCreateError', {
+          'default':
+              'Could not create wallet. Please check your connection and try again.'
+        });
       });
     }
   }
@@ -157,7 +159,8 @@ class _NetworkCreateModalState extends State<NetworkCreateModal>
 
           // в”Ђв”Ђ Title в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
           Text(
-            'Activate $_networkName',
+            LocalizationService.instance.t('scrNetCreateTitle',
+                {'network': _networkName, 'default': 'Activate {network}'}),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 22,
@@ -167,7 +170,11 @@ class _NetworkCreateModalState extends State<NetworkCreateModal>
           ),
           const SizedBox(height: 8),
           Text(
-            'Create your dedicated $_networkName address\ninside this IBITI vault.',
+            LocalizationService.instance.t('scrNetCreateSubtitle', {
+              'network': _networkName,
+              'default':
+                  'Create your dedicated {network} address\ninside this IBITI vault.'
+            }),
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white.withOpacity(0.55),
@@ -180,8 +187,11 @@ class _NetworkCreateModalState extends State<NetworkCreateModal>
           // в”Ђв”Ђ Feature bullets в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
           _FeatureBullet(
             icon: Icons.credit_card_rounded,
-            text:
-                'Same banking UI - just your $_networkName address on the card',
+            text: LocalizationService.instance.t('scrNetCreateSameUi', {
+              'network': _networkName,
+              'default':
+                  'Same banking UI - just your {network} address on the card'
+            }),
             color: _networkColor,
           ),
           _FeatureBullet(
@@ -227,7 +237,8 @@ class _NetworkCreateModalState extends State<NetworkCreateModal>
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
-              'Later',
+              LocalizationService.instance
+                  .t('scrNetCreateLater', {'default': 'Later'}),
               style: TextStyle(
                 color: Colors.white.withOpacity(0.35),
                 fontSize: 14,
@@ -306,7 +317,8 @@ class _CreateButton extends StatelessWidget {
         ),
         alignment: Alignment.center,
         child: Text(
-          'Create $networkName Wallet',
+          LocalizationService.instance.t('scrNetCreateButton',
+              {'network': networkName, 'default': 'Create {network} Wallet'}),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 15,

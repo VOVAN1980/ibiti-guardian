@@ -18,6 +18,7 @@ import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../helpers/i18n_test_strings.dart';
 
 WalletAsset asset(String symbol, double balance, String chain) => WalletAsset(
       name: symbol,
@@ -34,6 +35,7 @@ WalletAsset asset(String symbol, double balance, String chain) => WalletAsset(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => loadTestStrings());
 
   const vasya = '0x1111111111111111111111111111111111111111';
   const vasyaWork = '0x2222222222222222222222222222222222222222';
@@ -115,7 +117,7 @@ void main() {
     test('"всего" answers the total', () async {
       await say('что у меня на счету?');
       final a = await say('всего');
-      expect(a.message, 'Всего на кошельке ≈ \$175,00 в 3 монетах.');
+      expect(a.message, 'Всего на кошельке ≈ \$175,00. Монет: 3.');
     });
 
     test('something else drops the question', () async {

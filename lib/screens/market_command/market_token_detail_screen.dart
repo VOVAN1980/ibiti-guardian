@@ -864,15 +864,16 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
                                           .withValues(alpha: 0.3),
                                     ),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.add_rounded,
+                                      const Icon(Icons.add_rounded,
                                           size: 14, color: Color(0xFFFF9100)),
-                                      SizedBox(width: 4),
+                                      const SizedBox(width: 4),
                                       Text(
-                                        'Add',
-                                        style: TextStyle(
+                                        LocalizationService.instance.t(
+                                            'mktTpSlAdd', {'default': 'Add'}),
+                                        style: const TextStyle(
                                           color: Color(0xFFFF9100),
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
@@ -946,7 +947,9 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
                                           ),
                                         ),
                                         Text(
-                                          '← swipe',
+                                          LocalizationService.instance.t(
+                                              'mktSwipeHint',
+                                              {'default': '← swipe'}),
                                           style: TextStyle(
                                             color: Colors.white
                                                 .withValues(alpha: 0.25),
@@ -1089,8 +1092,12 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
           if (bestPair == null) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(
-                    'Пара ${asset.symbol.toUpperCase()} недоступна для торговли на вашем аккаунте OKX (ограничение региона).'),
+                content: Text(LocalizationService.instance.t(
+                    'mktOkxPairUnavailable', {
+                  'symbol': asset.symbol.toUpperCase(),
+                  'default': 'The {symbol} pair is not available for trading '
+                      'on your OKX account (region restriction).',
+                })),
                 backgroundColor: Colors.redAccent,
               ));
             }
@@ -1392,38 +1399,22 @@ class _ChartRangeSelector extends StatelessWidget {
   ];
 
   String _rangeLabel(BuildContext context, String range) {
-    final locale = context
-        .dependOnInheritedWidgetOfExactType<LocalizationProvider>()
-        ?.locale
-        .languageCode;
-    final isCyrillic = locale == 'ru' || locale == 'uk';
-    if (isCyrillic) {
-      return switch (range) {
-        '1m' => '1м',
-        '5m' => '5м',
-        '15m' => '15м',
-        '30m' => '30м',
-        '1h' => '1ч',
-        '24h' => '24ч',
-        '7d' => '7д',
-        '1mth' => '1мес',
-        '3mth' => '3мес',
-        _ => range,
-      };
-    } else {
-      return switch (range) {
-        '1m' => '1m',
-        '5m' => '5m',
-        '15m' => '15m',
-        '30m' => '30m',
-        '1h' => '1h',
-        '24h' => '24h',
-        '7d' => '7d',
-        '1mth' => '1mth',
-        '3mth' => '3mth',
-        _ => range,
-      };
-    }
+    // Rebuilds with the app language (LocalizationProvider).
+    final l = LocalizationProvider.of(context);
+    String unit(String key, int n, String fallback) =>
+        l.t(key, {'n': n, 'default': '{n}$fallback'});
+    return switch (range) {
+      '1m' => unit('mktRangeMin', 1, 'm'),
+      '5m' => unit('mktRangeMin', 5, 'm'),
+      '15m' => unit('mktRangeMin', 15, 'm'),
+      '30m' => unit('mktRangeMin', 30, 'm'),
+      '1h' => unit('mktRangeHour', 1, 'h'),
+      '24h' => unit('mktRangeHour', 24, 'h'),
+      '7d' => unit('mktRangeDay', 7, 'd'),
+      '1mth' => unit('mktRangeMonth', 1, 'mth'),
+      '3mth' => unit('mktRangeMonth', 3, 'mth'),
+      _ => range,
+    };
   }
 
   @override

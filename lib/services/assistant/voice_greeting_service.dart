@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/voice/tts_service.dart';
 import 'package:ibiti_guardian/services/voice/ai_voice.dart';
@@ -23,11 +24,13 @@ class VoiceGreetingService extends ChangeNotifier {
   /// female (marin). See [AiVoice].
   static const List<String> voiceIds = AiVoice.all;
 
-  /// Label of [voiceId] in the Settings voice picker.
-  static String voiceLabel(String voiceId, {required bool isRussian}) {
+  /// Label of [voiceId] in the Settings voice picker, in the app language.
+  static String voiceLabel(String voiceId) {
     final female = AiVoice.normalize(voiceId) == AiVoice.female;
-    if (isRussian) return female ? 'Женский' : 'Мужской';
-    return female ? 'Female' : 'Male';
+    return female
+        ? LocalizationService.instance
+            .t('spkVoiceFemale', {'default': 'Female'})
+        : LocalizationService.instance.t('spkVoiceMale', {'default': 'Male'});
   }
 
   /// The id init() saves in place of an older [saved] id (older builds

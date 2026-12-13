@@ -338,8 +338,11 @@ class NotificationService {
       final AndroidNotificationDetails androidDetails =
           AndroidNotificationDetails(
         _ordinaryChannel('price_alerts_v4'),
-        'Price Alerts',
-        channelDescription: 'Market price target notifications',
+        LocalizationService.instance
+            .t('scrNotifChanPriceAlerts', {'default': 'Price Alerts'}),
+        channelDescription: LocalizationService.instance.t(
+            'scrNotifChanPriceAlertsDesc',
+            {'default': 'Market price target notifications'}),
         importance: Importance.high,
         priority: Priority.high,
         playSound: false,
@@ -412,8 +415,11 @@ class NotificationService {
     final AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(
       _ordinaryChannel('warning_v4'),
-      'Security',
-      channelDescription: 'Results of permission revokes',
+      LocalizationService.instance
+          .t('scrNotifChanSecurity', {'default': 'Security'}),
+      channelDescription: LocalizationService.instance.t(
+          'scrNotifChanSecurityDesc',
+          {'default': 'Results of permission revokes'}),
       importance: Importance.high,
       priority: Priority.high,
       enableVibration: vibrate,
@@ -454,8 +460,11 @@ class NotificationService {
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
           _ordinaryChannel('api_key_reminders_v2'),
-          'API key reminders',
-          channelDescription: 'Reminders to renew exchange API keys',
+          LocalizationService.instance
+              .t('scrNotifChanApiKeys', {'default': 'API key reminders'}),
+          channelDescription: LocalizationService.instance.t(
+              'scrNotifChanApiKeysDesc',
+              {'default': 'Reminders to renew exchange API keys'}),
           importance: Importance.high,
           priority: Priority.high,
           playSound: false,
@@ -511,8 +520,11 @@ class NotificationService {
     try {
       final androidDetails = AndroidNotificationDetails(
         _ordinaryChannel('ai_actions_v1'),
-        'AI actions',
-        channelDescription: 'Operations the AI carried out for you',
+        LocalizationService.instance
+            .t('scrNotifChanAiActions', {'default': 'AI actions'}),
+        channelDescription: LocalizationService.instance.t(
+            'scrNotifChanAiActionsDesc',
+            {'default': 'Operations the AI carried out for you'}),
         importance: Importance.high,
         priority: Priority.high,
         playSound: false,
@@ -571,8 +583,11 @@ class NotificationService {
 
     final androidDetails = AndroidNotificationDetails(
       channelId,
-      'Пополнение кошелька',
-      channelDescription: 'Уведомления о пополнении кошелька',
+      LocalizationService.instance
+          .t('scrTopupTitle', {'default': 'Wallet top-up'}),
+      channelDescription: LocalizationService.instance.t(
+          'scrNotifChanTopupDesc',
+          {'default': 'Wallet top-up notifications'}),
       importance: Importance.high,
       priority: Priority.high,
       playSound: sound,

@@ -8,29 +8,29 @@ import 'package:ibiti_guardian/services/audit_log_service.dart';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 
-import 'package:ibiti_guardian/services/settings/settings_service.dart';
-
 /// Chain-aware description for the receive modal.
 String _receiveHelpText(String chainKey, String networkName) {
-  final lang =
-      SettingsService.instance.settings.languageCode.trim().toLowerCase();
-  final isRu = lang.startsWith('ru');
-
+  final t = LocalizationService.instance;
   switch (chainKey) {
     case 'solana':
-      return isRu
-          ? 'Пополните ваш Solana-кошелёк, отправив SOL или поддерживаемые SPL-токены на адрес ниже.'
-          : 'Fund your Solana wallet by sending SOL or supported SPL tokens to the address below.';
+      return t.t('scrReceiveHelpSolana', {
+        'default':
+            'Fund your Solana wallet by sending SOL or supported SPL tokens to the address below.'
+      });
     case 'tron':
-      return isRu
-          ? 'Пополните ваш Tron-кошелёк, отправив TRX или поддерживаемые TRC-20 токены на адрес ниже.'
-          : 'Fund your Tron wallet by sending TRX or supported TRC-20 tokens to the address below.';
+      return t.t('scrReceiveHelpTron', {
+        'default':
+            'Fund your Tron wallet by sending TRX or supported TRC-20 tokens to the address below.'
+      });
     default:
       final nativeSymbol =
           PrivyChainRegistry.getChain(chainKey).nativeSymbol ?? 'ETH';
-      return isRu
-          ? 'Пополните ваш $networkName-кошелёк, отправив $nativeSymbol или поддерживаемые токены на адрес ниже.'
-          : 'Fund your $networkName wallet by sending $nativeSymbol or supported tokens to the address below.';
+      return t.t('scrReceiveHelpEvm', {
+        'network': networkName,
+        'symbol': nativeSymbol,
+        'default':
+            'Fund your {network} wallet by sending {symbol} or supported tokens to the address below.'
+      });
   }
 }
 
@@ -163,11 +163,12 @@ class WalletReceiveModal extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        // Full address, so the user can check every
+                        // character before sharing it (as other wallets do).
+                        child: SelectableText(
                           address,
                           style: GuardianTextStyles.caption
                               .copyWith(fontFamily: 'monospace'),
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       IconButton(

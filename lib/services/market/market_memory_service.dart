@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/market/market_memory_entry.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 
@@ -225,8 +226,9 @@ class MarketMemoryService {
   /// Build a compact summary for voice: "3 покупки, 2 алерта, 1 TP за сегодня"
   Future<String> todaySummary({String lang = 'ru'}) async {
     if (!_ready) await ensureTable();
+    final l = LocalizationService.instance;
     if (!_ready) {
-      return lang == 'ru' ? 'Память недоступна.' : 'Memory unavailable.';
+      return l.tIn(lang, 'mktMemUnavailable', {'default': 'Memory unavailable.'});
     }
 
     try {
@@ -239,9 +241,8 @@ class MarketMemoryService {
       );
 
       if (rows.isEmpty) {
-        return lang == 'ru'
-            ? 'Сегодня рыночных команд не было.'
-            : 'No market commands today.';
+        return l.tIn(lang, 'mktMemNoneToday',
+            {'default': 'No market commands today.'});
       }
 
       final entries = rows.map(MarketMemoryEntry.fromMap).toList();
@@ -252,26 +253,23 @@ class MarketMemoryService {
 
       final parts = <String>[];
       for (final MapEntry(key: action, value: count) in actionCounts.entries) {
-        final label = lang == 'ru'
-            ? switch (action) {
-                'buy' => 'покуп.',
-                'sell' => 'продаж.',
-                'tp' => 'TP',
-                'sl' => 'SL',
-                'alert' => 'алерт.',
-                'favorite' => 'избр.',
-                _ => action,
-              }
-            : action;
+        final label = switch (action) {
+          'buy' => l.tIn(lang, 'mktMemBuy', {'default': 'buy'}),
+          'sell' => l.tIn(lang, 'mktMemSell', {'default': 'sell'}),
+          'tp' => 'TP',
+          'sl' => 'SL',
+          'alert' => l.tIn(lang, 'mktMemAlert', {'default': 'alert'}),
+          'favorite' => l.tIn(lang, 'mktMemFavorite', {'default': 'favorite'}),
+          _ => action,
+        };
         parts.add('$count $label');
       }
 
-      final prefix =
-          lang == 'ru' ? 'Сегодня: ' : 'Today: ';
-      return '$prefix${parts.join(', ')}.';
+      return l.tIn(lang, 'mktMemToday',
+          {'list': parts.join(', '), 'default': 'Today: {list}.'});
     } catch (e) {
       _log.e('Failed to build today summary', e);
-      return lang == 'ru' ? 'Ошибка памяти.' : 'Memory error.';
+      return l.tIn(lang, 'mktMemError', {'default': 'Memory error.'});
     }
   }
 

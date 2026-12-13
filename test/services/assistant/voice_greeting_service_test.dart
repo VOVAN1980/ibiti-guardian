@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ibiti_guardian/services/assistant/voice_greeting_service.dart';
 import 'package:ibiti_guardian/services/voice/ai_voice.dart';
 
+import '../../helpers/i18n_test_strings.dart';
+
 /// Settings offers exactly two voices («Мужской» cedar, «Женский» marin), and
 /// a voice saved by an older build is moved to one of them on start.
 void main() {
@@ -12,16 +14,14 @@ void main() {
     });
 
     test('labels in Russian', () {
-      expect(
-          VoiceGreetingService.voiceIds.map(
-              (id) => VoiceGreetingService.voiceLabel(id, isRussian: true)),
+      loadTestStrings(appLang: 'ru');
+      expect(VoiceGreetingService.voiceIds.map(VoiceGreetingService.voiceLabel),
           ['Мужской', 'Женский']);
     });
 
     test('labels in English', () {
-      expect(
-          VoiceGreetingService.voiceIds.map(
-              (id) => VoiceGreetingService.voiceLabel(id, isRussian: false)),
+      loadTestStrings();
+      expect(VoiceGreetingService.voiceIds.map(VoiceGreetingService.voiceLabel),
           ['Male', 'Female']);
     });
   });

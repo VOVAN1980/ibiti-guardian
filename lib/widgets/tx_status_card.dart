@@ -177,7 +177,10 @@ class _TxStatusCardState extends State<TxStatusCard>
           if (_current.blockNumber != null) ...[
             const SizedBox(height: 4),
             Text(
-              'Block #${_current.blockNumber}',
+              LocalizationService.instance.t('scrTxCardBlock', {
+                'number': _current.blockNumber,
+                'default': 'Block #{number}',
+              }),
               style: GuardianTextStyles.caption
                   .copyWith(color: GuardianColors.textSecondary),
             ),
@@ -248,7 +251,8 @@ class _TxStatusCardState extends State<TxStatusCard>
                         size: 12, color: _statusColor),
                     const SizedBox(width: 6),
                     Text(
-                      'View on Explorer',
+                      LocalizationService.instance.t('scrTxCardViewExplorer',
+                          {'default': 'View on Explorer'}),
                       style: GuardianTextStyles.caption.copyWith(
                         color: _statusColor,
                         fontWeight: FontWeight.w600,

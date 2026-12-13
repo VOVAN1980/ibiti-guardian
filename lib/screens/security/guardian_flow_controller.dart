@@ -4,6 +4,7 @@ import 'package:ibiti_guardian/models/approval.dart';
 import 'package:ibiti_guardian/services/security/approval_scan_service.dart';
 import 'package:ibiti_guardian/services/transaction_queue.dart';
 import 'package:ibiti_guardian/services/adapters/wallet_adapter.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/security/system_status_service.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 
@@ -257,7 +258,8 @@ class GuardianFlowController extends ChangeNotifier {
       model = GuardianFlowModel(
           mode: mode,
           state: GuardianFlowState.failed,
-          error: 'Wallet not connected');
+          error: LocalizationService.instance.t('scrGuardianWalletNotConnected',
+              {'default': 'Wallet not connected'}));
       notifyListeners();
       return;
     }
@@ -464,7 +466,10 @@ class GuardianFlowController extends ChangeNotifier {
     } catch (e) {
       model = model.copyWith(
           state: GuardianFlowState.failed,
-          error: 'Failed to start transaction queue: $e');
+          error: LocalizationService.instance.t('scrGuardianQueueStartFailed', {
+            'error': e,
+            'default': 'Failed to start transaction queue: {error}',
+          }));
       notifyListeners();
       _finish(RevokeProgress(
         total: queue.length,

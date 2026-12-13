@@ -261,7 +261,11 @@ class TxDetailScreen extends StatelessWidget {
 
   String _titleText() {
     if (tx.isSwap) {
-      return 'Swap ${tx.sellSymbol ?? '?'} → ${tx.buySymbol ?? '?'}';
+      return _t('scrTxDetailSwapTitle', {
+        'sell': tx.sellSymbol ?? '?',
+        'buy': tx.buySymbol ?? '?',
+        'default': 'Swap {sell} → {buy}',
+      });
     }
     return switch (tx.type) {
       OnChainTxType.send =>
@@ -269,8 +273,9 @@ class TxDetailScreen extends StatelessWidget {
       OnChainTxType.receive =>
         _t('txRowReceived', {'token': tx.tokenSymbol ?? _t('txRowFunds')}),
       OnChainTxType.approval => _t('txRowApproval'),
-      OnChainTxType.swap => 'Swap',
-      OnChainTxType.other => 'Транзакция',
+      OnChainTxType.swap => _t('txRowSwap', {'default': 'Swap'}),
+      OnChainTxType.other =>
+        _t('scrTxDetailOther', {'default': 'Transaction'}),
     };
   }
 

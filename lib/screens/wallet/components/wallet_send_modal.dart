@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:ibiti_guardian/utils/insufficient_funds.dart';
+import 'package:ibiti_guardian/utils/native_send_reserve.dart';
 import 'package:ibiti_guardian/screens/vault/components/privy_auth_modal.dart';
 import 'package:ibiti_guardian/services/assistant/screen_context_service.dart';
 import 'package:ibiti_guardian/utils/token_symbol_normalizer.dart';
@@ -28,7 +29,6 @@ import 'package:ibiti_guardian/services/market/token_registry_service.dart';
 import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/voice/tts_service.dart';
-import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/widgets/transaction_preview_card.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -142,11 +142,10 @@ class _WalletSendModalState extends State<WalletSendModal>
 
     // Start animation and narration together — after AI speech ended.
     _startGuideAnimation();
-    final lang =
-        SettingsService.instance.settings.languageCode.trim().toLowerCase();
-    final text = lang.startsWith('ru')
-        ? 'Выберите токен для отправки, введите адрес получателя и сумму, затем нажмите отправить.'
-        : 'Select the token to send, enter the recipient address and amount, then tap send.';
+    final text = LocalizationService.instance.t('scrSendGuideVoice', {
+      'default':
+          'Select the token to send, enter the recipient address and amount, then tap send.'
+    });
     TtsService.instance.speak(text);
   }
 
@@ -286,13 +285,34 @@ class _WalletSendModalState extends State<WalletSendModal>
   /// so the amount can never exceed the real balance. Applies to every token,
   /// using its own `decimals`.
   String _maxAmountText() {
-    final asset = _selectedAsset;
+    final asset = _displayAsset;
     if (asset == null) return '';
+    return _truncatedAmount(asset.balance);
+  }
+
+  /// Balance line text: at most 8 decimals, rounded down, no trailing zeros.
+  String _balanceText(double value) {
+    if (value <= 0) return '0';
+    final places = _tokenDecimals.clamp(0, 8);
+    final factor = places == 0 ? 1.0 : double.parse('1e$places');
+    final down = (value * factor).floorToDouble() / factor;
+    var text = down.toStringAsFixed(places);
+    if (text.contains('.')) {
+      text = text.replaceFirst(RegExp(r'0+$'), '');
+      if (text.endsWith('.')) text = text.substring(0, text.length - 1);
+    }
+    if (text != '0') return text;
+    return places == 0 ? '<1' : '<${(1 / factor).toStringAsFixed(places)}';
+  }
+
+  /// [value] printed at the coin's full precision, rounded DOWN.
+  String _truncatedAmount(double value) {
+    if (value <= 0) return '0';
     final decimals = _tokenDecimals.clamp(0, 18);
-    if (decimals == 0) return asset.balance.floor().toString();
+    if (decimals == 0) return value.floor().toString();
 
     // Print one extra digit and drop it: truncation, never rounding up.
-    final withExtra = asset.balance.toStringAsFixed(decimals + 1);
+    final withExtra = value.toStringAsFixed(decimals + 1);
     var truncated = withExtra.substring(0, withExtra.length - 1);
     if (truncated.endsWith('.')) {
       truncated = truncated.substring(0, truncated.length - 1);
@@ -336,6 +356,64 @@ class _WalletSendModalState extends State<WalletSendModal>
 
   bool get _isErc20 => _selectedAsset != null && !_selectedAsset!.isNative;
 
+  /// The network's own coin (BNB, ETH, POL, TRX, SOL) as held on the active
+  /// network, from the portfolio. null until the portfolio has loaded.
+  WalletAsset? _nativeAsset() {
+    final nativeSymbol =
+        (PrivyChainRegistry.getChain(_activeChainKey).nativeSymbol ?? '')
+            .toUpperCase();
+    final assets = VaultPortfolioListener.instance.summary?.allAssets ??
+        const <WalletAsset>[];
+    for (final asset in assets) {
+      if (!_isOnActiveChain(asset)) continue;
+      if (asset.isNative || asset.symbol.toUpperCase() == nativeSymbol) {
+        return asset;
+      }
+    }
+    return null;
+  }
+
+  /// The coin being sent, native included, for the balance line and Max.
+  WalletAsset? get _displayAsset => _selectedAsset ?? _nativeAsset();
+
+  /// Max: the whole token balance; for the network's own coin, the balance
+  /// minus a network-fee reserve, so the send can still pay its fee.
+  Future<void> _fillMax() async {
+    if (_selectedAsset != null) {
+      setState(() => _amountController.text = _maxAmountText());
+      return;
+    }
+    final native = _nativeAsset();
+    if (native == null) return;
+    final chainKey = _activeChainKey;
+    final reserve = await NativeSendReserve.forChain(chainKey);
+    if (!mounted || chainKey != _activeChainKey) return;
+    final sendable = native.balance - reserve;
+    if (sendable <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(LocalizationService.instance.t('walletSendNoFeeRoom', {
+          'symbol': native.symbol,
+          'default':
+              'Not enough {symbol} to cover the network fee. Top up a little {symbol} first.',
+        })),
+        backgroundColor: GuardianColors.danger,
+      ));
+      return;
+    }
+    // At most 8 decimals: a fee-reserved amount needs no more, and the tiny
+    // epsilon absorbs binary noise (0.0019955 - 0.00002 = 0.00197549999…).
+    final places = _tokenDecimals.clamp(0, 8);
+    final factor = places == 0 ? 1.0 : double.parse('1e$places');
+    final down = ((sendable + 1e-12) * factor).floorToDouble() / factor;
+    if (down <= 0) return;
+    var text = down.toStringAsFixed(places);
+    if (text.contains('.')) {
+      text = text.replaceFirst(RegExp(r'0+$'), '');
+      if (text.endsWith('.')) text = text.substring(0, text.length - 1);
+    }
+    setState(() => _amountController.text = text);
+  }
+
   List<AddressEntry> get _recipientSuggestions {
     final query = _addressController.text.trim().toLowerCase();
     final entries = AddressBookService.instance.entries;
@@ -366,9 +444,7 @@ class _WalletSendModalState extends State<WalletSendModal>
           content: Text(
             t.t('walletSendInvalidEvmAddress', {
               'default':
-                  'Invalid EVM/BSC address. Must start with 0x and be 42 characters long.',
-              'ru':
-                  'Неверный адрес EVM/BSC. Должен начинаться с 0x и иметь длину 42 символа.',
+                  'Invalid address. It must start with 0x and be 42 characters long.',
             }),
           ),
           backgroundColor: GuardianColors.danger,
@@ -404,7 +480,7 @@ class _WalletSendModalState extends State<WalletSendModal>
 
     // More than the wallet holds: say so here, plainly, instead of a failed
     // simulation further on. (The network fee is checked by the preview.)
-    final held = _selectedAsset;
+    final held = _displayAsset;
     final maxText = _maxAmountText();
     if (held != null && maxText.isNotEmpty) {
       final maxAtomic = parseDecimalToAtomic(maxText, _tokenDecimals);
@@ -428,7 +504,10 @@ class _WalletSendModalState extends State<WalletSendModal>
         amountStr: amountStr,
         atomicAmount: atomicAmount,
       );
-      if (tx == null) throw StateError('Active wallet address is not ready.');
+      if (tx == null) {
+        throw StateError(t.t('scrSendAddressNotReady',
+            {'default': 'Active wallet address is not ready.'}));
+      }
 
       if (!mounted) return;
       setState(() => _isExecuting = true);
@@ -455,7 +534,7 @@ class _WalletSendModalState extends State<WalletSendModal>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(e is StateError
-            ? e.toString()
+            ? e.message
             : t.t('walletSendError', {'default': 'Transaction failed'})),
         backgroundColor: GuardianColors.danger,
       ));
@@ -1300,13 +1379,13 @@ class _WalletSendModalState extends State<WalletSendModal>
                                       style: GuardianTextStyles.caption
                                           .copyWith(fontSize: 12)),
                                   const Spacer(),
-                                  if (_selectedAsset != null)
+                                  if (_displayAsset != null)
                                     Text(
                                         t.t('walletSendBalance', {
                                           'amount':
-                                              '${_selectedAsset!.balance.toStringAsFixed(4)} $_tokenSymbol',
+                                              '${_balanceText(_displayAsset!.balance)} $_tokenSymbol',
                                           'default':
-                                              'Balance: ${_selectedAsset!.balance.toStringAsFixed(4)} $_tokenSymbol',
+                                              'Balance: ${_balanceText(_displayAsset!.balance)} $_tokenSymbol',
                                         }),
                                         style: GuardianTextStyles.caption
                                             .copyWith(fontSize: 11)),
@@ -1332,11 +1411,9 @@ class _WalletSendModalState extends State<WalletSendModal>
                                               horizontal: 14, vertical: 12),
                                       suffixText: _tokenSymbol,
                                       suffixStyle: GuardianTextStyles.caption,
-                                      suffixIcon: _selectedAsset != null
+                                      suffixIcon: _displayAsset != null
                                           ? TextButton(
-                                              onPressed: () => setState(() =>
-                                                  _amountController.text =
-                                                      _maxAmountText()),
+                                              onPressed: _fillMax,
                                               child: Text(
                                                   LocalizationService.instance
                                                       .t('btnMax'),
@@ -1498,7 +1575,8 @@ class _TokenPickerSheet extends StatelessWidget {
                   // Native token row
                   _TokenRow(
                     symbol: nativeSymbol,
-                    name: 'Native Token',
+                    name: LocalizationService.instance
+                        .t('swapNativeToken', {'default': 'Native Token'}),
                     logoUrl: null,
                     balance: null,
                     isSelected: selectedAddress == null,

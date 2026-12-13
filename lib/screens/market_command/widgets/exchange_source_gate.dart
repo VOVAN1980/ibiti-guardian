@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/screens/security/policy_limits_screen.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_account_store.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 
 /// A market trade on an exchange needs its API key connected and the
@@ -14,16 +15,17 @@ Future<bool> ensureExchangeReady(BuildContext context, String exchangeId) async 
   if (!context.mounted) return false;
 
   final name = _displayName(exchangeId);
-  final isRu = Localizations.localeOf(context).languageCode == 'ru';
+  final l = LocalizationService.instance;
   final hint = connected
-      ? (isRu
-          ? 'Включите $name в «Источнике средств», затем нажмите «Назад».'
-          : 'Switch $name on under Funding sources, then go back.')
-      : (isRu
-          ? 'Нажмите $name в «Источнике средств», чтобы подключить API-ключ. '
-              'После этого нажмите «Назад».'
-          : 'Tap $name under Funding sources to connect the API key, '
-              'then go back.');
+      ? l.t('mktGateSwitchOn', {
+          'name': name,
+          'default': 'Switch {name} on under Funding sources, then go back.',
+        })
+      : l.t('mktGateConnect', {
+          'name': name,
+          'default': 'Tap {name} under Funding sources to connect the API '
+              'key, then go back.',
+        });
 
   await Navigator.of(context).push(MaterialPageRoute(
     builder: (_) => PolicyLimitsScreen(focusHint: hint),

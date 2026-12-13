@@ -1,4 +1,5 @@
 import 'package:ibiti_guardian/models/transaction_request.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/swap/swap_provider.dart';
 
 /// Describes a complete SWAP execution plan — either one or two steps.
@@ -33,9 +34,14 @@ class SwapExecutionPlan {
   });
 
   /// Human-readable summary for UI headers.
-  /// e.g.  "Swap 100 USDT → BNB  (2 steps)"
+  /// e.g.  "Swap 100 USDT → BNB · steps: 2"
   String get displaySummary {
     final base = swapStep.displaySummary;
-    return totalSteps > 1 ? '$base  ($totalSteps steps)' : base;
+    if (totalSteps <= 1) return base;
+    return LocalizationService.instance.t('txSumWithSteps', {
+      'summary': base,
+      'n': totalSteps,
+      'default': '{summary} · steps: {n}',
+    });
   }
 }

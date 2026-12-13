@@ -44,7 +44,7 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
         backgroundColor: GuardianColors.background,
         elevation: 0,
         title: Text(
-          t.t('walletSettingsScreenTitle', {'default': 'Настройки кошелька'}),
+          t.t('walletSettingsScreenTitle', {'default': 'Wallet Settings'}),
           style: GuardianTextStyles.headline,
         ),
       ),
@@ -63,11 +63,11 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
             children: [
               _SectionHeader(
                   title:
-                      t.t('walletSettingsDisplay', {'default': 'Отображение'})),
+                      t.t('walletSettingsDisplay', {'default': 'Display'})),
               _SettingsCard(children: [
                 _DropdownRow(
                   icon: Icons.attach_money_rounded,
-                  label: t.t('walletSettingsCurrency', {'default': 'Валюта'}),
+                  label: t.t('walletSettingsCurrency', {'default': 'Currency'}),
                   value: s.currency,
                   options: const ['USD', 'EUR', 'GBP', 'BTC', 'ETH'],
                   onChanged: (v) => _settings.update(currency: v),
@@ -76,7 +76,7 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
                 _SwitchRow(
                   icon: Icons.visibility_rounded,
                   label: t.t('walletSettingsShowBalance',
-                      {'default': 'Показывать баланс'}),
+                      {'default': 'Show balance'}),
                   value: s.balanceVisible,
                   onChanged: (v) => _settings.update(balanceVisible: v),
                 ),
@@ -84,12 +84,12 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
               const SizedBox(height: 16),
               _SectionHeader(
                   title: t.t('walletSettingsTokenFilters',
-                      {'default': 'Фильтры токенов'})),
+                      {'default': 'Token filters'})),
               _SettingsCard(children: [
                 _SwitchRow(
                   icon: Icons.filter_alt_rounded,
                   label: t.t('walletSettingsHideZero',
-                      {'default': 'Скрывать нулевые токены'}),
+                      {'default': 'Hide zero-balance tokens'}),
                   value: s.hideZeroBalance,
                   onChanged: (v) => _settings.update(hideZeroBalance: v),
                 ),
@@ -97,9 +97,9 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
                 _SwitchRow(
                   icon: Icons.security_rounded,
                   label: t.t('walletSettingsSpamFilter',
-                      {'default': 'Фильтр спам-токенов'}),
+                      {'default': 'Spam token filter'}),
                   subtitle: t.t('walletSettingsSpamFilterSub',
-                      {'default': 'Скрывать токены дешевле \$0.01'}),
+                      {'default': 'Hide tokens worth < \$0.01 and spam in History'}),
                   value: s.spamFilter,
                   onChanged: (v) => _settings.update(spamFilter: v),
                 ),
@@ -107,7 +107,7 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
                 _ActionRow(
                   icon: Icons.token_rounded,
                   label: t.t('walletSettingsManageTokens',
-                      {'default': 'Управление токенами'}),
+                      {'default': 'Manage tokens'}),
                   subtitle: t.t('walletSettingsTokensSummary',
                       {'custom': customCount, 'hidden': hiddenCount}),
                   onTap: _openManageTokens,
@@ -116,14 +116,14 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
               const SizedBox(height: 16),
               _SectionHeader(
                   title: t.t(
-                      'walletSettingsSecurity', {'default': 'Безопасность'})),
+                      'walletSettingsSecurity', {'default': 'Security'})),
               _SettingsCard(children: [
                 _SwitchRow(
                   icon: Icons.fingerprint_rounded,
                   label: t.t('walletSettingsBiometric',
-                      {'default': 'Биометрия для отправки'}),
+                      {'default': 'Biometric for sends'}),
                   subtitle: t.t('walletSettingsBiometricSub', {
-                    'default': 'Требовать Face ID / отпечаток перед отправкой'
+                    'default': 'Require Face ID / fingerprint before sending'
                   }),
                   value: s.requireBioForSend,
                   onChanged: (v) => _settings.update(requireBioForSend: v),
@@ -131,12 +131,12 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
               ]),
               const SizedBox(height: 16),
               _SectionHeader(
-                  title: t.t('walletSettingsGas', {'default': 'Газ'})),
+                  title: t.t('walletSettingsGas', {'default': 'Gas'})),
               _SettingsCard(children: [
                 _DropdownRow(
                   icon: Icons.local_gas_station_rounded,
                   label: t.t('walletSettingsGasTier',
-                      {'default': 'Предпочтительный уровень газа'}),
+                      {'default': 'Preferred gas tier'}),
                   value: s.gasTier,
                   options: const ['Standard', 'Fast', 'Aggressive'],
                   // Stored in English; shown in the app language.
@@ -147,12 +147,12 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
               const SizedBox(height: 16),
               _SectionHeader(
                   title: t.t('walletSettingsNetworkDefaults',
-                      {'default': 'Сети по умолчанию'})),
+                      {'default': 'Network defaults'})),
               _SettingsCard(children: [
                 _DropdownRow(
                   icon: Icons.hub_rounded,
                   label: t.t('walletSettingsDefaultNetwork',
-                      {'default': 'Сеть по умолчанию при открытии'}),
+                      {'default': 'Default network on open'}),
                   value: s.defaultNetwork,
                   options: [
                     for (final chain in PrivyChainRegistry.supportedChains)
@@ -164,21 +164,21 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
               const SizedBox(height: 16),
               _SectionHeader(
                   title: t.t('walletSettingsBackup',
-                      {'default': 'Резервное копирование'})),
+                      {'default': 'Backup'})),
               _SettingsCard(children: [
                 _StatusRow(
                   icon: Icons.verified_user_rounded,
                   label: t.t('walletSettingsRecoveryStatus',
-                      {'default': 'Статус восстановления Vault'}),
+                      {'default': 'Vault recovery status'}),
                   value: t.t('walletSettingsRecoveryProtected',
-                      {'default': 'Защищено IBITI Vault'}),
+                      {'default': 'Protected by IBITI Vault'}),
                 ),
                 const Divider(color: GuardianColors.glassBorder, height: 1),
                 _StatusRow(
                   icon: Icons.notifications_active_outlined,
                   label: t.t('walletSettingsBackupReminder',
-                      {'default': 'Напоминание о резервной копии'}),
-                  value: t.t('walletSettingsEnabled', {'default': 'Включено'}),
+                      {'default': 'Backup reminder'}),
+                  value: t.t('walletSettingsEnabled', {'default': 'Enabled'}),
                 ),
               ]),
               const SizedBox(height: 32),

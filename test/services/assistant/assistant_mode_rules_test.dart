@@ -27,13 +27,15 @@ import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/swap/zerox_swap_provider.dart';
 import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../helpers/i18n_test_strings.dart';
 
 /// The assistant's rules for the AI modes that sit outside the gate: which
 /// token the AI may trade by itself, which window it may prepare, how it
 /// words the card line and the mode texts.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => loadTestStrings());
 
   final svc = GuardianAssistantService.instance;
 

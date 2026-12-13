@@ -313,10 +313,13 @@ class _BootScreenState extends State<BootScreen> with TickerProviderStateMixin {
               children: [
                 Icon(Icons.error_outline, color: Colors.red.shade400, size: 56),
                 const SizedBox(height: 20),
-                const Text(
-                  'Failed to initialize Guardian.\nPlease check your connection and retry.',
+                Text(
+                  LocalizationService.instance.t('scrBootInitFailed', {
+                    'default':
+                        'Failed to initialize Guardian.\nPlease check your connection and retry.'
+                  }),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 16,
                     height: 1.5,

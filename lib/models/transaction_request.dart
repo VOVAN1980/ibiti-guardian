@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/models/intent_data.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/execution/native_transaction_builder.dart';
 
 /// The type of transaction being built.
@@ -153,27 +154,36 @@ class TransactionRequest {
 
   /// Short display string for UI (used in preview cards)
   String get displaySummary {
+    String l(String key, String english, [Map<String, Object>? args]) =>
+        LocalizationService.instance.t(key, {...?args, 'default': english});
+    final tokenWord = l('txSumToken', 'token');
     switch (type) {
       case TransactionType.send:
-        final amt = amount?.toString() ?? '?';
-        final tok = tokenSymbol ?? 'tokens';
-        final to = _shortAddress(toAddress);
-        return 'Send $amt $tok → $to';
+        return l('txSumSend', 'Send {amount} {token} → {to}', {
+          'amount': amount?.toString() ?? '?',
+          'token': tokenSymbol ?? tokenWord,
+          'to': _shortAddress(toAddress),
+        });
       case TransactionType.revoke:
-        final tok = tokenSymbol ?? 'token';
-        final sp = _shortAddress(spenderAddress ?? toAddress);
-        return 'Revoke $tok approval from $sp';
+        return l('txSumRevoke', 'Revoke {token} approval from {spender}', {
+          'token': tokenSymbol ?? tokenWord,
+          'spender': _shortAddress(spenderAddress ?? toAddress),
+        });
       case TransactionType.approve:
-        final tok = tokenSymbol ?? 'token';
-        final limit = isUnlimitedApproval ? 'unlimited' : '${amount ?? '?'}';
-        return 'Approve $limit $tok';
+        final tok = tokenSymbol ?? tokenWord;
+        return isUnlimitedApproval
+            ? l('txSumApproveUnlimited', 'Approve unlimited {token}',
+                {'token': tok})
+            : l('txSumApprove', 'Approve {amount} {token}',
+                {'amount': '${amount ?? '?'}', 'token': tok});
       case TransactionType.swap:
-        final amt = amount?.toString() ?? '?';
-        final fromTok = tokenSymbol ?? 'tokens';
-        final toTok = targetTokenSymbol ?? 'other tokens';
-        return 'Swap $amt $fromTok → $toTok';
+        return l('txSumSwap', 'Swap {amount} {from} → {to}', {
+          'amount': amount?.toString() ?? '?',
+          'from': tokenSymbol ?? tokenWord,
+          'to': targetTokenSymbol ?? l('txSumOtherToken', 'another token'),
+        });
       case TransactionType.unknown:
-        return 'Unknown transaction';
+        return l('txSumUnknown', 'Unknown transaction');
     }
   }
 

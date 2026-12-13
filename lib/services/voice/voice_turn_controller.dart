@@ -6,7 +6,7 @@ import 'package:ibiti_guardian/services/voice/mic_recorder_service.dart';
 import 'package:ibiti_guardian/services/voice/transcription_service.dart';
 import 'package:ibiti_guardian/services/voice/tts_service.dart';
 import 'package:ibiti_guardian/services/voice/speech_formatter.dart';
-import 'package:ibiti_guardian/services/settings/settings_service.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/assistant/assistant_session_context.dart';
 import 'package:ibiti_guardian/services/assistant/language_detector.dart';
 
@@ -44,9 +44,10 @@ class VoiceTurnController extends ChangeNotifier {
     defaultValue: false,
   );
 
-  /// App language check — used for user-facing error messages.
-  bool get _isRu =>
-      SettingsService.instance.settings.languageCode.startsWith('ru');
+  /// A user-facing error message in the app language.
+  static String _t(String key, String english,
+          [Map<String, Object> args = const {}]) =>
+      LocalizationService.instance.t(key, {...args, 'default': english});
 
   // ── Services ─────────────────────────────────────────────────────────────────
   // MicRecorderService is created here because it holds per-turn resources
@@ -162,7 +163,7 @@ class VoiceTurnController extends ChangeNotifier {
       } catch (e) {
         _log.w('mic cancel cleanup failed', e);
       }
-      _setError(_isRu ? 'Ошибка микрофона: $e' : 'Microphone error: $e');
+      _setError(_t('spkMicError', 'Microphone error: {error}', {'error': e}));
     }
   }
 
@@ -193,9 +194,7 @@ class VoiceTurnController extends ChangeNotifier {
     if (_turnId != myTurn) return;
 
     if (audioBytes == null || audioBytes.isEmpty) {
-      _setError(_isRu
-          ? 'Запись не получена. Попробуйте ещё раз.'
-          : 'No audio recorded. Please try again.');
+      _setError(_t('spkNoAudio', 'No audio recorded. Please try again.'));
       return;
     }
 
@@ -243,25 +242,21 @@ class VoiceTurnController extends ChangeNotifier {
     } on TimeoutException {
       _log.w('STT timeout after ${_sttTimeout.inSeconds}s');
       if (_turnId == myTurn) {
-        _setError(_isRu
-            ? 'Таймаут распознавания. Попробуйте снова.'
-            : 'Speech recognition timed out. Try again.');
+        _setError(_t(
+            'spkSttTimeout', 'Speech recognition timed out. Try again.'));
       }
       return;
     } on SttRateLimitException {
       _log.w('STT rate limited (429)');
       if (_turnId == myTurn) {
-        _setError(_isRu
-            ? 'API перегружен. Подождите несколько секунд и попробуйте снова.'
-            : 'API rate limited. Wait a few seconds and try again.');
+        _setError(_t('spkSttRateLimited',
+            'API rate limited. Wait a few seconds and try again.'));
       }
       return;
     } catch (e) {
       _log.e('STT error', e);
       if (_turnId == myTurn) {
-        _setError(_isRu
-            ? 'Ошибка распознавания речи.'
-            : 'Speech recognition failed.');
+        _setError(_t('spkSttFailed', 'Speech recognition failed.'));
       }
       return;
     }
@@ -275,9 +270,8 @@ class VoiceTurnController extends ChangeNotifier {
     }
 
     if (transcript == null || transcript.isEmpty) {
-      _setError(_isRu
-          ? 'Не удалось распознать речь. Говорите чётче.'
-          : 'Could not recognize speech. Please speak more clearly.');
+      _setError(_t('spkSttEmpty',
+          'Could not recognize speech. Please speak more clearly.'));
       return;
     }
 
@@ -324,16 +318,14 @@ class VoiceTurnController extends ChangeNotifier {
     } on TimeoutException {
       _log.w('LLM timeout after ${_llmTimeout.inSeconds}s');
       if (_turnId == myTurn) {
-        _setError(_isRu
-            ? 'AI не ответил вовремя. Попробуйте снова.'
-            : 'AI did not respond in time. Try again.');
+        _setError(
+            _t('spkAiTimeout', 'AI did not respond in time. Try again.'));
       }
       return;
     } catch (e) {
       _log.e('GuardianAssistantService error', e);
       if (_turnId == myTurn) {
-        _setError(
-            _isRu ? 'Ошибка обработки запроса.' : 'Request processing failed.');
+        _setError(_t('spkRequestFailed', 'Request processing failed.'));
       }
       return;
     }

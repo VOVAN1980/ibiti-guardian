@@ -5,6 +5,7 @@ import 'package:ibiti_guardian/services/exchanges/exchange_account_store.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_order_service.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/connect_exchange_modal.dart';
 import 'package:ibiti_guardian/services/exchanges/api_key_expiry_service.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 
 // ─── Funding Source Selector ─────────────────────────────────────────────────
@@ -128,8 +129,8 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
 
   /// MEXC switches off IP-unbound keys after 90 days: shows the estimate,
   /// and in the last days a tap to mark it renewed or connect a new key.
-  List<Widget> _keyAgeLines(
-      BuildContext context, _FundingOption src, bool isRu) {
+  List<Widget> _keyAgeLines(BuildContext context, _FundingOption src) {
+    final t = LocalizationService.instance;
     final expiry = ApiKeyExpiryService.instance;
     if (src.isWallet || !src.isConnected || !expiry.tracks(src.network)) {
       return const [];
@@ -139,9 +140,10 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
     if (left > 5) {
       return [
         Text(
-          isRu
-              ? 'Ключ API действует ещё ~$left дн.'
-              : 'API key valid for ~$left more days',
+          t.t('scrFundKeyValidDays', {
+            'days': left,
+            'default': 'API key valid for ~{days} more days',
+          }),
           style: const TextStyle(
               fontSize: 10, color: GuardianColors.textSecondary),
         ),
@@ -149,19 +151,24 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
     }
     final extend = expiry.canExtend(src.network);
     final text = left > 0
-        ? (isRu
-            ? (extend
-                ? 'Ключ API отключится через ~$left дн. — продлите на бирже. Нажмите здесь'
-                : 'Ключ API отключится через ~$left дн. — нужен новый ключ. Нажмите здесь')
-            : (extend
-                ? 'API key switches off in ~$left days — extend it on the exchange. Tap here'
-                : 'API key switches off in ~$left days — a new key is needed. Tap here'))
-        : (isRu
-            ? 'Ключ API, скорее всего, истёк — продлите или подключите новый. Нажмите здесь'
-            : 'The API key has probably expired — extend it or connect a new one. Tap here');
+        ? (extend
+            ? t.t('scrFundKeyExtendSoon', {
+                'days': left,
+                'default':
+                    'API key switches off in ~{days} days — extend it on the exchange. Tap here',
+              })
+            : t.t('scrFundKeyNewSoon', {
+                'days': left,
+                'default':
+                    'API key switches off in ~{days} days — a new key is needed. Tap here',
+              }))
+        : t.t('scrFundKeyExpired', {
+            'default':
+                'The API key has probably expired — extend it or connect a new one. Tap here',
+          });
     return [
       GestureDetector(
-        onTap: () => _renewDialog(context, src, isRu),
+        onTap: () => _renewDialog(context, src),
         child: Text(
           text,
           style: TextStyle(
@@ -171,42 +178,40 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
     ];
   }
 
-  Future<void> _renewDialog(
-      BuildContext context, _FundingOption src, bool isRu) async {
+  Future<void> _renewDialog(BuildContext context, _FundingOption src) async {
+    final t = LocalizationService.instance;
     final extend = ApiKeyExpiryService.instance.canExtend(src.network);
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: GuardianColors.surface,
-        title: Text(isRu ? 'Ключ API ${src.label}' : '${src.label} API key'),
+        title: Text(t.t('scrFundKeyTitle',
+            {'exchange': src.label, 'default': '{exchange} API key'})),
         content: Text(extend
-            ? (isRu
-                ? 'На бирже: «Управление API» → «Мои ключи API» → «Продлить» '
-                    '(доступно в последние 5 дней). После продления нажмите '
-                    '«Уже продлил» — отсчёт 90 дней начнётся заново.'
-                : 'On the exchange: API Management → My API Keys → Extend '
+            ? t.t('scrFundKeyExtendHelp', {
+                'default': 'On the exchange: API Management → My API Keys → Extend '
                     '(offered in the last 5 days). Then tap "Already renewed" '
-                    'to restart the 90-day count.')
-            : (isRu
-                ? 'Биржа отключает ключи без привязки к IP через 90 дней, '
-                    'продлить их нельзя. Создайте на бирже новый ключ (чтение '
-                    'и спотовая торговля, без вывода) и подключите его.'
-                : 'The exchange switches off IP-unbound keys after 90 days '
+                    'to restart the 90-day count.'
+              })
+            : t.t('scrFundKeyNoExtendHelp', {
+                'default': 'The exchange switches off IP-unbound keys after 90 days '
                     'and they cannot be extended. Create a new key there '
-                    '(read and spot trading, no withdrawals) and connect it.')),
+                    '(read and spot trading, no withdrawals) and connect it.'
+              })),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(isRu ? 'Закрыть' : 'Close'),
+            child: Text(t.t('btnClose', {'default': 'Close'})),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'new'),
-            child: Text(isRu ? 'Новый ключ' : 'New key'),
+            child: Text(t.t('scrFundNewKey', {'default': 'New key'})),
           ),
           if (extend)
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'renewed'),
-              child: Text(isRu ? 'Уже продлил' : 'Already renewed'),
+              child: Text(
+                  t.t('scrFundAlreadyRenewed', {'default': 'Already renewed'})),
             ),
         ],
       ),
@@ -334,8 +339,7 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
     final insufficientBalance = isConnected && !hasEnoughBalance && !isLoading && !hasError;
     final isGrayedOut = !isConnected;
 
-    final locale = Localizations.localeOf(context).languageCode;
-    final isRu = locale == 'ru' || locale == 'uk';
+    final t = LocalizationService.instance;
 
     // Right side badge ON/OFF/DISABLED/CONNECT
     final Widget badge;
@@ -347,7 +351,7 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
-          isRu ? 'ОТКЛЮЧЕН' : 'DISABLED',
+          t.t('scrFundDisabled', {'default': 'DISABLED'}),
           style: const TextStyle(
             fontSize: 9,
             fontWeight: FontWeight.bold,
@@ -370,7 +374,9 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
           ),
         ),
         child: Text(
-          isSelected ? 'ON' : 'OFF',
+          isSelected
+              ? t.t('scrFundOn', {'default': 'ON'})
+              : t.t('scrFundOff', {'default': 'OFF'}),
           style: TextStyle(
             fontSize: 9,
             fontWeight: FontWeight.bold,
@@ -463,9 +469,8 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
                     ),
                     if (!isConnected)
                       Text(
-                        isRu
-                            ? 'Нажмите, чтобы подключить API'
-                            : 'Tap to connect the API',
+                        t.t('scrFundTapToConnect',
+                            {'default': 'Tap to connect the API'}),
                         style: const TextStyle(
                           fontSize: 10,
                           color: Colors.white38,
@@ -480,9 +485,10 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
                           onConnected: _loadExchangeData,
                         ),
                         child: Text(
-                          isRu
-                              ? 'Биржа отклонила API-ключ. Нажмите, чтобы подключить новый'
-                              : 'The exchange rejected the API key. Tap to connect a new one',
+                          t.t('scrFundKeyRejected', {
+                            'default':
+                                'The exchange rejected the API key. Tap to connect a new one'
+                          }),
                           style: TextStyle(
                             fontSize: 10,
                             color: Colors.orangeAccent.withOpacity(0.9),
@@ -493,7 +499,8 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
                       GestureDetector(
                         onTap: _loadExchangeData,
                         child: Text(
-                          isRu ? 'Баланс недоступен, обновите' : 'Balance unavailable, tap refresh',
+                          t.t('scrFundBalanceUnavailable',
+                              {'default': 'Balance unavailable, tap refresh'}),
                           style: TextStyle(
                             fontSize: 10,
                             color: Colors.orangeAccent.withOpacity(0.8),
@@ -504,18 +511,19 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
                       // The amount on the right is what can buy right now;
                       // the exchange's own "balance" counts every coin.
                       Text(
-                        _amountCaption(src, isRu),
+                        _amountCaption(src),
                         style: const TextStyle(
                           fontSize: 10,
                           color: GuardianColors.textSecondary,
                         ),
                       ),
-                      ..._keyAgeLines(context, src, isRu),
+                      ..._keyAgeLines(context, src),
                       if (insufficientBalance)
                         Text(
-                          isRu
-                              ? 'Мало для покупки (мин. \$${minTradeBal.toStringAsFixed(0)})'
-                              : 'Too little to buy (min \$${minTradeBal.toStringAsFixed(0)})',
+                          t.t('scrFundTooLittle', {
+                            'amount': '\$${minTradeBal.toStringAsFixed(0)}',
+                            'default': 'Too little to buy (min {amount})',
+                          }),
                           style: const TextStyle(
                             fontSize: 10,
                             color: Colors.orangeAccent,
@@ -572,16 +580,19 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
   }
 }
 
-String _amountCaption(_FundingOption src, bool isRu) {
+String _amountCaption(_FundingOption src) {
+  final t = LocalizationService.instance;
   final what = src.isWallet
-      ? (isRu ? 'Стейблкоины' : 'Stablecoins')
-      : (isRu ? 'Свободно USDT' : 'Free USDT');
+      ? t.t('scrFundStablecoins', {'default': 'Stablecoins'})
+      : t.t('scrFundFreeUsdt', {'default': 'Free USDT'});
   final total = src.totalUsd;
   if (total == null) return what;
   final amount = '\$${total.toStringAsFixed(2)}';
-  return isRu
-      ? '$what · всего на счёте ≈ $amount'
-      : '$what · account total ≈ $amount';
+  return t.t('scrFundAccountTotal', {
+    'what': what,
+    'amount': amount,
+    'default': '{what} · account total ≈ {amount}',
+  });
 }
 
 class _FundingOption {

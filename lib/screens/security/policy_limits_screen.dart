@@ -330,15 +330,13 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
               ),
               _divider(),
               _editableRow(
-                label: Localizations.localeOf(context).languageCode == 'ru'
-                    ? 'Мин. баланс для торговли'
-                    : 'Min Trade Balance',
+                label: t.t('scrPolicyMinTradeBalance',
+                    {'default': 'Min Trade Balance'}),
                 value: '\$${ai.minTradeBalance.toStringAsFixed(0)}',
                 onEdit: () async {
                   final v = await _editUsd(
-                      Localizations.localeOf(context).languageCode == 'ru'
-                          ? 'Изменить мин. баланс для торговли'
-                          : 'Edit Min Trade Balance',
+                      t.t('scrPolicyEditMinTradeBalance',
+                          {'default': 'Edit Min Trade Balance'}),
                       ai.minTradeBalance);
                   if (v == null) return;
                   if (v < ai.minTradeBalance && !await _authorizeLoosening()) {
@@ -603,14 +601,23 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
                     : GuardianColors.warning,
               ),
               _divider(),
-              _row(t.t('policyEpkModeRow'),
-                  epk.isDeployed ? 'On-chain EPK' : 'Local Guard'),
+              _row(
+                  t.t('policyEpkModeRow'),
+                  epk.isDeployed
+                      ? t.t('securityExecOnChain', {'default': 'On-chain EPK'})
+                      : t.t('scrPolicyLocalGuard', {'default': 'Local Guard'})),
               _divider(),
-              _row('SpendLimit',
-                  epk.hasSpendLimitValidator ? '✓ Active' : '✗ Off'),
+              _row(
+                  'SpendLimit',
+                  epk.hasSpendLimitValidator
+                      ? t.t('scrPolicyValidatorActive', {'default': '✓ Active'})
+                      : t.t('scrPolicyValidatorOff', {'default': '✗ Off'})),
               _divider(),
-              _row('TargetGuard',
-                  epk.hasTargetSelectorGuard ? '✓ Active' : '✗ Off'),
+              _row(
+                  'TargetGuard',
+                  epk.hasTargetSelectorGuard
+                      ? t.t('scrPolicyValidatorActive', {'default': '✓ Active'})
+                      : t.t('scrPolicyValidatorOff', {'default': '✗ Off'})),
               _divider(),
               Padding(
                 padding:
@@ -1285,7 +1292,7 @@ class _WalletLimitSheetState extends State<_WalletLimitSheet> {
       'SEND' => t.t('policyWalletSendLimit'),
       'SWAP' => t.t('policyWalletSwapLimit'),
       'APPROVE' => t.t('policyWalletApproveLimit'),
-      _ => 'Limit',
+      _ => t.t('scrPolicyLimit', {'default': 'Limit'}),
     };
   }
 

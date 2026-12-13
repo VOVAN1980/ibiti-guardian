@@ -27,27 +27,31 @@ class _Lang {
   final String name;
   final String nativeName;
   final String flag;
-  const _Lang(this.code, this.name, this.nativeName, this.flag);
+
+  /// Translation key of [name] (the language's name in the app language);
+  /// [nativeName] always stays in the language itself.
+  final String nameKey;
+  const _Lang(this.code, this.name, this.nativeName, this.flag, this.nameKey);
 }
 
 const _kLanguages = [
-  _Lang('en', 'English', 'English', '🇺🇸'),
-  _Lang('ru', 'Russian', 'Русский', '🇷🇺'),
-  _Lang('de', 'German', 'Deutsch', '🇩🇪'),
-  _Lang('fr', 'French', 'Français', '🇫🇷'),
-  _Lang('es', 'Spanish', 'Español', '🇪🇸'),
-  _Lang('pt', 'Portuguese', 'Português', '🇵🇹'),
-  _Lang('tr', 'Turkish', 'Türkçe', '🇹🇷'),
-  _Lang('ar', 'Arabic', 'العربية', '🇸🇦'),
-  _Lang('zh', 'Chinese', '中文', '🇨🇳'),
-  _Lang('hi', 'Hindi', 'हिन्दी', '🇮🇳'),
-  _Lang('ja', 'Japanese', '日本語', '🇯🇵'),
-  _Lang('ko', 'Korean', '한국어', '🇰🇷'),
-  _Lang('it', 'Italian', 'Italiano', '🇮🇹'),
-  _Lang('pl', 'Polish', 'Polski', '🇵🇱'),
-  _Lang('uk', 'Ukrainian', 'Українська', '🇺🇦'),
-  _Lang('id', 'Indonesian', 'Bahasa Indonesia', '🇮🇩'),
-  _Lang('vi', 'Vietnamese', 'Tiếng Việt', '🇻🇳'),
+  _Lang('en', 'English', 'English', '🇺🇸', 'scrLangNameEn'),
+  _Lang('ru', 'Russian', 'Русский', '🇷🇺', 'scrLangNameRu'),
+  _Lang('de', 'German', 'Deutsch', '🇩🇪', 'scrLangNameDe'),
+  _Lang('fr', 'French', 'Français', '🇫🇷', 'scrLangNameFr'),
+  _Lang('es', 'Spanish', 'Español', '🇪🇸', 'scrLangNameEs'),
+  _Lang('pt', 'Portuguese', 'Português', '🇵🇹', 'scrLangNamePt'),
+  _Lang('tr', 'Turkish', 'Türkçe', '🇹🇷', 'scrLangNameTr'),
+  _Lang('ar', 'Arabic', 'العربية', '🇸🇦', 'scrLangNameAr'),
+  _Lang('zh', 'Chinese', '中文', '🇨🇳', 'scrLangNameZh'),
+  _Lang('hi', 'Hindi', 'हिन्दी', '🇮🇳', 'scrLangNameHi'),
+  _Lang('ja', 'Japanese', '日本語', '🇯🇵', 'scrLangNameJa'),
+  _Lang('ko', 'Korean', '한국어', '🇰🇷', 'scrLangNameKo'),
+  _Lang('it', 'Italian', 'Italiano', '🇮🇹', 'scrLangNameIt'),
+  _Lang('pl', 'Polish', 'Polski', '🇵🇱', 'scrLangNamePl'),
+  _Lang('uk', 'Ukrainian', 'Українська', '🇺🇦', 'scrLangNameUk'),
+  _Lang('id', 'Indonesian', 'Bahasa Indonesia', '🇮🇩', 'scrLangNameId'),
+  _Lang('vi', 'Vietnamese', 'Tiếng Việt', '🇻🇳', 'scrLangNameVi'),
 ];
 
 class SettingsScreen extends StatelessWidget {
@@ -120,12 +124,9 @@ class _SettingsBody extends StatelessWidget {
         _SectionHeader(label: t.t('settingsSectionApp')),
         _NavTile(
           icon: Icons.language,
-          title: Localizations.localeOf(context).languageCode == 'ru'
-              ? 'Браузер dApp'
-              : 'dApp Browser',
-          subtitle: Localizations.localeOf(context).languageCode == 'ru'
-              ? 'Сайты Web3 и подключения кошелька'
-              : 'Web3 websites and wallet connections',
+          title: t.t('scrDappBrowserTitle', {'default': 'dApp Browser'}),
+          subtitle: t.t('scrSettingsDappSub',
+              {'default': 'Web3 websites and wallet connections'}),
           destination: const DappBrowserScreen(),
         ),
         _NavTile(
@@ -421,7 +422,9 @@ class _LanguageScreenState extends State<_LanguageScreen> {
                         children: [
                           Text(lang.nativeName,
                               style: GuardianTextStyles.bodyPrimary),
-                          Text(lang.name,
+                          Text(
+                              LocalizationService.instance
+                                  .t(lang.nameKey, {'default': lang.name}),
                               style: GuardianTextStyles.caption.copyWith(
                                   color: GuardianColors.textTertiary)),
                         ],
@@ -743,13 +746,18 @@ class _SecurityVaultScreenState extends State<_SecurityVaultScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Основной способ входа',
+                Text(
+                  LocalizationService.instance.t('scrSettingsPrimaryLogin',
+                      {'default': 'Primary sign-in method'}),
                   style: GuardianTextStyles.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Выберите, что использовать в верхнем блоке быстрого входа.',
+                Text(
+                  LocalizationService.instance.t(
+                      'scrSettingsPrimaryLoginHint', {
+                    'default':
+                        'Choose what to use in the quick sign-in block at the top.'
+                  }),
                   style: GuardianTextStyles.bodySecondary,
                 ),
                 const SizedBox(height: 18),
@@ -785,8 +793,11 @@ class _SecurityVaultScreenState extends State<_SecurityVaultScreen> {
       if (!canAuthenticate) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Биометрия недоступна на этом устройстве')),
+          SnackBar(
+              content: Text(LocalizationService.instance.t(
+                  'scrSettingsBiometricUnavailable', {
+            'default': 'Biometrics are not available on this device'
+          }))),
         );
         return;
       }
@@ -1404,9 +1415,6 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = LocalizationProvider.of(context);
-    final provider =
-        context.dependOnInheritedWidgetOfExactType<LocalizationProvider>();
-    final isRussian = provider?.locale.languageCode == 'ru';
     final settings = SettingsService.instance.settings;
 
     return Scaffold(
@@ -1437,9 +1445,8 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
             title: Text(t.t('settingsAiEnabled'),
                 style: GuardianTextStyles.bodyPrimary),
             subtitle: Text(
-              isRussian
-                  ? 'Использует встроенный интеллект (OpenAI) для помощи.'
-                  : 'Uses built-in intelligence (OpenAI) to assist.',
+              t.t('scrSettingsAiEnabledSub',
+                  {'default': 'Uses built-in intelligence (OpenAI) to assist.'}),
               style: GuardianTextStyles.caption
                   .copyWith(color: GuardianColors.accent),
             ),
@@ -1455,7 +1462,9 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
           const SizedBox(height: 32),
 
           // AI Form Selection
-          _SectionHeader(label: isRussian ? 'Форма ИИ' : 'AI Appearance'),
+          _SectionHeader(
+              label: t.t('scrSettingsAiAppearance',
+                  {'default': 'AI Appearance'})),
           const SizedBox(height: 16),
           _AiFormSelector(
             currentForm: _aiFormFromPath(settings.selectedMascotPath),
@@ -1469,9 +1478,8 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
 
           // Personality Selection
           _SectionHeader(
-              label: isRussian
-                  ? 'Характер Guardian AI'
-                  : 'Guardian AI personality'),
+              label: t.t('scrSettingsAiPersonality',
+                  {'default': 'Guardian AI personality'})),
           const SizedBox(height: 16),
           _PersonalitySelector(
             current: settings.aiPersonality,
@@ -1487,7 +1495,6 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
           const SizedBox(height: 16),
           _VoiceSelector(
             currentVoiceId: VoiceGreetingService.instance.selectedVoiceId,
-            isRussian: isRussian,
             onSelect: (voiceId) async {
               await VoiceGreetingService.instance.updateVoice(voiceId);
               if (mounted) setState(() {});
@@ -1642,7 +1649,8 @@ class _PersonalitySelector extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 12),
             child: Text(
-              'Как говорит Guardian AI',
+              LocalizationService.instance.t('scrSettingsAiHowSpeaks',
+                  {'default': 'How Guardian AI talks'}),
               style: GuardianTextStyles.caption
                   .copyWith(color: GuardianColors.accent),
             ),
@@ -1690,7 +1698,7 @@ class _PersonalitySelector extends StatelessWidget {
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
                               child: Text(
-                              p.nameRu(),
+                              p.displayName,
                               style: GuardianTextStyles.bodyPrimary.copyWith(
                                 color: isSelected
                                     ? Colors.white
@@ -1711,7 +1719,7 @@ class _PersonalitySelector extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        p.descriptionRu(),
+                        p.displayDescription,
                         style: GuardianTextStyles.caption.copyWith(
                           color: isSelected
                               ? Colors.white70
@@ -1739,12 +1747,10 @@ class _PersonalitySelector extends StatelessWidget {
 // «Женский» (marin).
 class _VoiceSelector extends StatefulWidget {
   final String currentVoiceId;
-  final bool isRussian;
   final Future<void> Function(String voiceId) onSelect;
 
   const _VoiceSelector({
     required this.currentVoiceId,
-    required this.isRussian,
     required this.onSelect,
   });
 
@@ -1759,9 +1765,9 @@ class _VoiceSelectorState extends State<_VoiceSelector> {
     setState(() => _previewing = voiceId);
     // Apply the voice (the parent marks it selected) & speak a test phrase.
     await widget.onSelect(voiceId);
-    await VoiceGreetingService.instance.speak(widget.isRussian
-        ? 'И\u0301бити Гардиан. Оператор на связи.'
-        : 'IBITI Guardian. Operator online.');
+    await VoiceGreetingService.instance.speak(LocalizationService.instance
+        .t('scrSettingsVoicePreview',
+            {'default': 'IBITI Guardian. Operator online.'}));
     if (mounted) setState(() => _previewing = null);
   }
 
@@ -1785,8 +1791,7 @@ class _VoiceSelectorState extends State<_VoiceSelector> {
             ),
           ),
           ...VoiceGreetingService.voiceIds.map((voiceId) {
-            final displayName = VoiceGreetingService.voiceLabel(voiceId,
-                isRussian: widget.isRussian);
+            final displayName = VoiceGreetingService.voiceLabel(voiceId);
             final isSelected = voiceId == widget.currentVoiceId;
             final isPreviewing = _previewing == voiceId;
             return InkWell(

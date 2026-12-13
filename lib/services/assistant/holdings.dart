@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/models/wallet_asset.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 
 /// One coin held in one network.
 class NetworkHolding {
@@ -199,11 +200,27 @@ class Holdings {
     return s.endsWith('.') ? s.substring(0, s.length - 1) : s;
   }
 
+  /// A reply text in the user's language: [ru] = the user wrote in Cyrillic
+  /// (see [LocalizationService.tIn]); [english] is the fallback text.
+  static String _say(bool ru, String key, String english,
+          [Map<String, Object> args = const {}]) =>
+      LocalizationService.instance
+          .tIn(ru ? 'ru' : 'en', key, {...args, 'default': english});
+
   static String _join(List<String> parts, bool ru) {
     if (parts.length <= 1) return parts.join();
-    final and = ru ? ' и ' : ' and ';
-    return '${parts.sublist(0, parts.length - 1).join(', ')}$and${parts.last}';
+    return _say(ru, 'spkListAnd', '{items} and {last}', {
+      'items': parts.sublist(0, parts.length - 1).join(', '),
+      'last': parts.last,
+    });
   }
+
+  /// One network's part: «20 в BNB Chain» / «20 on BNB Chain».
+  static String _onNetwork(bool ru, String amount, String network) => _say(
+      ru,
+      'spkHoldingNetworkPart',
+      '{amount} on {network}',
+      {'amount': amount, 'network': network});
 
   /// «35 USDT: 20 в BNB Chain и 15 в Ethereum» / «35 USDT in BNB Chain».
   static String describe(TokenHolding h, bool ru) {
@@ -211,15 +228,21 @@ class Holdings {
     final value = h.usd > 0 ? ' (≈ ${usd(h.usd, ru)})' : '';
     if (h.networks.length == 1) {
       final net = h.networks.single.networkName;
-      return ru ? '$total$value в сети $net' : '$total$value on $net';
+      return _say(ru, 'spkHoldingOneNetwork', '{amount}{value} on {network}',
+          {'amount': total, 'value': value, 'network': net});
     }
     final parts = h.networks
-        .map((n) => ru
-            ? '${amount(n.balance, ru)} в ${n.networkName}'
-            : '${amount(n.balance, ru)} on ${n.networkName}')
+        .map((n) => _onNetwork(ru, amount(n.balance, ru), n.networkName))
         .toList();
     return '$total$value: ${_join(parts, ru)}';
   }
+
+  static String _youHave(TokenHolding h, bool ru) => _say(
+      ru, 'spkHoldingsYouHave', 'You have {holding}.',
+      {'holding': describe(h, ru)});
+
+  static String _empty(bool ru) =>
+      _say(ru, 'spkHoldingsEmpty', 'The wallet holds no coins yet.');
 
   /// The answer to a balance question. [symbol] = the coin the user named;
   /// null = a vague question ("сколько у меня на счету?").
@@ -236,60 +259,60 @@ class Holdings {
       if (h == null) {
         if (missingNetworks.isNotEmpty) {
           final nets = _join(missingNetworks, ru);
-          return ru
-              ? 'В загруженных сетях $symbol нет, но не загрузились: $nets. '
-                  'Спросите ещё раз через минуту.'
-              : 'No $symbol in the networks that loaded, but these did not '
-                  'load: $nets. Ask again in a minute.';
+          return _say(
+              ru,
+              'spkHoldingsNotLoaded',
+              'No {symbol} in the networks that loaded, but these did not '
+                  'load: {networks}. Ask again in a minute.',
+              {'symbol': symbol, 'networks': nets});
         }
-        return ru
-            ? '$symbol на кошельке нет.${_heldHint(holdings, ru)}'
-            : 'There is no $symbol in the wallet.${_heldHint(holdings, ru)}';
+        final noCoin = _say(ru, 'spkHoldingsNoCoin',
+            'There is no {symbol} in the wallet.', {'symbol': symbol});
+        final hint = _heldHint(holdings, ru);
+        return hint.isEmpty ? noCoin : '$noCoin $hint';
       }
-      return ru ? 'У вас ${describe(h, ru)}.' : 'You have ${describe(h, ru)}.';
+      return _youHave(h, ru);
     }
-    if (holdings.isEmpty) {
-      return ru ? 'На кошельке пока нет монет.' : 'The wallet holds no coins yet.';
-    }
-    if (holdings.length == 1) {
-      final h = holdings.single;
-      return ru ? 'У вас ${describe(h, ru)}.' : 'You have ${describe(h, ru)}.';
-    }
+    if (holdings.isEmpty) return _empty(ru);
+    if (holdings.length == 1) return _youHave(holdings.single, ru);
     final totalUsd = holdings.fold<double>(0, (s, h) => s + h.usd);
-    final total = totalUsd > 0
-        ? (ru ? ', всего на ${usd(totalUsd, ru)}' : ', ${usd(totalUsd, ru)} in total')
-        : '';
+    final args = <String, Object>{
+      'names': _join(holdings.map((h) => h.symbol).toList(), ru),
+      'count': holdings.length,
+      'usd': usd(totalUsd, ru),
+    };
     if (holdings.length <= listUpTo) {
-      final names = _join(holdings.map((h) => h.symbol).toList(), ru);
-      return ru
-          ? 'У вас есть $names$total. По какой монете показать баланс?'
-          : 'You have $names$total. Which coin should I show?';
+      return totalUsd > 0
+          ? _say(ru, 'spkHoldingsAskWhichTotal',
+              'You have {names}, {usd} in total. Which coin should I show?',
+              args)
+          : _say(ru, 'spkHoldingsAskWhich',
+              'You have {names}. Which coin should I show?', args);
     }
-    return ru
-        ? 'На кошельке ${holdings.length} монет$total. По какой монете '
-            'показать баланс?'
-        : 'The wallet holds ${holdings.length} coins$total. Which coin should '
-            'I show?';
+    return totalUsd > 0
+        ? _say(
+            ru,
+            'spkHoldingsAskWhichManyTotal',
+            'Coins in the wallet: {count}, {usd} in total. Which coin should '
+                'I show?',
+            args)
+        : _say(ru, 'spkHoldingsAskWhichMany',
+            'Coins in the wallet: {count}. Which coin should I show?', args);
   }
 
-  /// «Всего на кошельке ≈ $123,45 в 6 монетах.»
+  /// «Всего на кошельке ≈ $123,45. Монет: 6.»
   static String totalAnswer(List<TokenHolding> holdings, {required bool ru}) {
-    if (holdings.isEmpty) {
-      return ru ? 'На кошельке пока нет монет.' : 'The wallet holds no coins yet.';
-    }
+    if (holdings.isEmpty) return _empty(ru);
     final totalUsd = holdings.fold<double>(0, (s, h) => s + h.usd);
-    final n = holdings.length;
-    if (ru) {
-      final word = (n % 10 == 1 && n % 100 != 11) ? 'монете' : 'монетах';
-      return 'Всего на кошельке ≈ ${usd(totalUsd, ru)} в $n $word.';
-    }
-    return 'In total ≈ ${usd(totalUsd, ru)} across $n coin${n == 1 ? '' : 's'}.';
+    return _say(ru, 'spkHoldingsTotal', 'In total ≈ {usd}. Coins: {count}.',
+        {'usd': usd(totalUsd, ru), 'count': holdings.length});
   }
 
   static String _heldHint(List<TokenHolding> holdings, bool ru) {
     if (holdings.isEmpty || holdings.length > listUpTo) return '';
     final names = _join(holdings.map((h) => h.symbol).toList(), ru);
-    return ru ? ' Есть $names.' : ' You have $names.';
+    return _say(ru, 'spkHoldingsHeldHint', 'You have {names}.',
+        {'names': names});
   }
 
   /// Networks a coin can be sent from to [recipient]: the coin's networks
@@ -324,16 +347,18 @@ class Holdings {
     required bool ru,
   }) {
     final parts = options
-        .map((n) => ru
-            ? '${amount(n.balance, ru)} ${holding.symbol} в ${n.networkName}'
-            : '${amount(n.balance, ru)} ${holding.symbol} on ${n.networkName}')
+        .map((n) => _onNetwork(ru, '${amount(n.balance, ru)} ${holding.symbol}',
+            n.networkName))
         .toList();
     final send = '${amount(amountToSend, ru)} ${holding.symbol}';
-    return ru
-        ? '${recipientLabel.isNotEmpty ? 'Получатель: $recipientLabel. ' : ''}'
-            'У вас ${_join(parts, ru)}. Из какой сети отправить $send?'
-        : '${recipientLabel.isNotEmpty ? 'Recipient: $recipientLabel. ' : ''}'
-            'You have ${_join(parts, ru)}. Which network should I send '
-            '$send from?';
+    final question = _say(
+        ru,
+        'spkHoldingsWhichNetwork',
+        'You have {parts}. Which network should I send {amount} from?',
+        {'parts': _join(parts, ru), 'amount': send});
+    if (recipientLabel.isEmpty) return question;
+    final recipient = _say(ru, 'spkHoldingsRecipient', 'Recipient: {label}.',
+        {'label': recipientLabel});
+    return '$recipient $question';
   }
 }

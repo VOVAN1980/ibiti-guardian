@@ -182,9 +182,11 @@ class GuardianDappWallet implements DappWalletBackend {
       throw const DappError(4100, 'Your EPK rules blocked this request.');
     }
     final intel = ThreatIntelligenceService.instance;
-    if (intel.lookup(tx.chainId, tx.to) != null ||
+    if (await intel.check(chainId: tx.chainId, address: tx.to) != null ||
         tx.tokenRecipient != null &&
-            intel.lookup(tx.chainId, tx.tokenRecipient!) != null) {
+            await intel.check(
+                    chainId: tx.chainId, address: tx.tokenRecipient!) !=
+                null) {
       throw const DappError(
           4100, 'Guardian detected a dangerous contract or recipient.');
     }
@@ -205,7 +207,9 @@ class GuardianDappWallet implements DappWalletBackend {
         // Prove the exact receive before offering one-time native consent.
         // A selector or an HTTPS origin is never enough to authorize a target.
         await checkSigningAllowed(tx.chainId);
-        if (ThreatIntelligenceService.instance.lookup(tx.chainId, tx.to) != null) {
+        if (await ThreatIntelligenceService.instance
+                .check(chainId: tx.chainId, address: tx.to) !=
+            null) {
           throw const DappError(4100, 'Guardian detected a dangerous contract or recipient.');
         }
         DappReceiveCall.parse(tx);

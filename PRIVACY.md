@@ -26,6 +26,7 @@ IBITI Guardian is built with privacy as a core engineering specification. IBITI 
 * **Privy**: Sign-in and embedded-wallet signing.
 * **Moralis, Ankr and RPC nodes**: Balances, token metadata and transaction simulation for your wallet address.
 * **Swap services (0x, Jupiter, SunSwap)**: Receive your wallet address and the swap parameters to build a quote.
+* **GoPlus Security**: Before you sign a send, swap, approval or dApp request, the recipient, spender or contract address (not your own address) is checked against its scam and theft databases. Answers are cached on your device for a day.
 * **Exchanges (MEXC, OKX, Gate.io, Binance)**: Queries and orders go directly from your device to the exchange's official endpoints.
 
 ## 4. Updates

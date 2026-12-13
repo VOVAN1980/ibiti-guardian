@@ -697,8 +697,9 @@ class _WalletSpaceScreenState extends State<WalletSpaceScreen>
                 Text(LocalizationService.instance.t('brandName'),
                     style: GuardianTextStyles.display.copyWith(fontSize: 28)),
                 const SizedBox(height: 8),
-                const Text(
-                  'Connect your wallet to get started',
+                Text(
+                  LocalizationService.instance.t('scrWalletConnectPrompt',
+                      {'default': 'Connect your wallet to get started'}),
                   textAlign: TextAlign.center,
                   style: GuardianTextStyles.bodySecondary,
                 ),
@@ -1555,8 +1556,8 @@ class _NetworkSelectorCarouselState extends State<_NetworkSelectorCarousel> {
                     ),
                   ),
                   child: Text(
-                    'All',
-                    style: TextStyle(
+                    t.t('scrWalletCardsAll', {'default': 'All'}),
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -1703,7 +1704,9 @@ class _AssetsBlockState extends State<_AssetsBlock> {
                       ? null
                       : () => setState(() => _showAll = !_showAll),
                   child: Text(
-                    _showAll ? 'Show less' : 'Show all',
+                    _showAll
+                        ? t.t('marketCmdShowLess', {'default': 'Show less'})
+                        : t.t('scrWalletShowAll', {'default': 'Show all'}),
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.65),
                       fontSize: 13,
@@ -1734,18 +1737,21 @@ class _AssetsBlockState extends State<_AssetsBlock> {
                   color: GuardianColors.warning.withOpacity(0.28),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.info_outline_rounded,
                     color: GuardianColors.warning,
                     size: 16,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Portfolio update failed. Showing last snapshot.',
-                      style: TextStyle(
+                      t.t('scrWalletPortfolioStale', {
+                        'default':
+                            'Portfolio update failed. Showing last snapshot.'
+                      }),
+                      style: const TextStyle(
                         color: GuardianColors.warning,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

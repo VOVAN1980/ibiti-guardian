@@ -5,6 +5,9 @@ import 'package:ibiti_guardian/screens/vault/components/privy_auth_modal.dart';
 import 'package:ibiti_guardian/services/assistant/screen_context_service.dart';
 import 'package:ibiti_guardian/utils/token_symbol_normalizer.dart';
 import 'package:ibiti_guardian/utils/insufficient_funds.dart';
+import 'package:ibiti_guardian/utils/swap_quote_fee.dart';
+import 'package:ibiti_guardian/services/swap/swap_provider.dart'
+    show QuoteResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -194,15 +197,10 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
     return _estimatedOutput! * _toAsset!.priceUsd;
   }
 
-  double get _estimatedNetworkFeeUsd {
-    final notional = (_fromAsset?.priceUsd ?? _nativePriceUsd) * _inputAmount;
-    return (notional * 0.0025).clamp(0.35, 12.0);
-  }
-
-  double get _estimatedPriceImpactPct {
-    if (_inputAmount <= 0) return 0.0;
-    return (_inputAmount / 2500).clamp(0.02, 1.75);
-  }
+  String? _quoteFeeText(QuoteResponse quote) => swapQuoteFeeText(quote,
+      chainKey: _swapChainKey,
+      nativeSymbol: _nativeSymbol,
+      nativePriceUsd: _nativePriceUsd);
 
   String get _nativeSymbol =>
       PrivyChainRegistry.getChain(_swapChainKey).nativeSymbol ?? 'ETH';
@@ -659,8 +657,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final locale = Localizations.localeOf(context).languageCode;
-    final isRu = locale == 'ru' || locale == 'uk';
+    final l = LocalizationService.instance;
 
     final fromSymbol = _fromAsset?.symbol ?? _nativeSymbol;
     final toSymbol = _toAsset?.symbol ?? '—';
@@ -711,7 +708,12 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${PrivyChainRegistry.getChain(_swapChainKey).displayName} Wallet',
+                              l.t('mktChainWallet', {
+                                'chain': PrivyChainRegistry.getChain(
+                                        _swapChainKey)
+                                    .displayName,
+                                'default': '{chain} Wallet',
+                              }),
                               style: GuardianTextStyles.caption.copyWith(
                                 color: GuardianColors.textSecondary,
                                 fontWeight: FontWeight.bold,
@@ -720,12 +722,14 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                             const SizedBox(height: 2),
                             Text(
                               _isBuy
-                                  ? (isRu
-                                      ? 'Купить $toSymbol'
-                                      : 'Buy $toSymbol')
-                                  : (isRu
-                                      ? 'Продать $fromSymbol'
-                                      : 'Sell $fromSymbol'),
+                                  ? l.t('mktBuySymbol', {
+                                      'symbol': toSymbol,
+                                      'default': 'Buy {symbol}',
+                                    })
+                                  : l.t('mktSellSymbol', {
+                                      'symbol': fromSymbol,
+                                      'default': 'Sell {symbol}',
+                                    }),
                               style: GuardianTextStyles.titleMedium,
                             ),
                           ],
@@ -760,7 +764,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                isRu ? 'КУПИТЬ' : 'BUY',
+                                l.t('mktTabBuy', {'default': 'BUY'}),
                                 style: GuardianTextStyles.button.copyWith(
                                   color: _isBuy ? Colors.black : Colors.white,
                                   fontSize: 14,
@@ -781,7 +785,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                isRu ? 'ПРОДАТЬ' : 'SELL',
+                                l.t('mktTabSell', {'default': 'SELL'}),
                                 style: GuardianTextStyles.button.copyWith(
                                   color:
                                       !_isBuy ? Colors.white : Colors.white70,
@@ -801,15 +805,18 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        isRu
-                            ? 'Цена: \$${assetPrice?.toStringAsFixed(4) ?? '0.00'}'
-                            : 'Price: \$${assetPrice?.toStringAsFixed(4) ?? '0.00'}',
+                        l.t('mktPriceLabel', {
+                          'price': assetPrice?.toStringAsFixed(4) ?? '0.00',
+                          'default': 'Price: \${price}',
+                        }),
                         style: GuardianTextStyles.caption,
                       ),
                       Text(
-                        isRu
-                            ? 'Доступно: ${fromBalance?.toStringAsFixed(4) ?? '0.00'} $fromSymbol'
-                            : 'Available: ${fromBalance?.toStringAsFixed(4) ?? '0.00'} $fromSymbol',
+                        l.t('mktAvailable', {
+                          'amount': fromBalance?.toStringAsFixed(4) ?? '0.00',
+                          'asset': fromSymbol,
+                          'default': 'Available: {amount} {asset}',
+                        }),
                         style: GuardianTextStyles.caption
                             .copyWith(color: Colors.white70),
                       ),
@@ -820,12 +827,14 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                   // ── Amount Input ─────────────────────────────────────────────
                   Text(
                     _isBuy
-                        ? (isRu
-                            ? 'Сумма покупки ($fromSymbol)'
-                            : 'Buy amount ($fromSymbol)')
-                        : (isRu
-                            ? 'Количество $fromSymbol'
-                            : 'Amount ($fromSymbol)'),
+                        ? l.t('mktBuyAmountLabel', {
+                            'asset': fromSymbol,
+                            'default': 'Buy amount ({asset})',
+                          })
+                        : l.t('mktSellAmountLabel', {
+                            'asset': fromSymbol,
+                            'default': 'Amount ({asset})',
+                          }),
                     style: GuardianTextStyles.caption.copyWith(
                       color: GuardianColors.textSecondary,
                       fontWeight: FontWeight.bold,
@@ -866,8 +875,8 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                                       fromBalance.toStringAsFixed(4);
                                 });
                               },
-                              child: const Text('MAX',
-                                  style: TextStyle(
+                              child: Text(l.t('btnMax', {'default': 'MAX'}),
+                                  style: const TextStyle(
                                       color: GuardianColors.accent,
                                       fontWeight: FontWeight.bold)),
                             )
@@ -883,9 +892,8 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          isRu
-                              ? 'Получите (примерно):'
-                              : 'Receive (approximate):',
+                          l.t('mktReceiveApprox',
+                              {'default': 'Receive (approx):'}),
                           style: GuardianTextStyles.caption
                               .copyWith(color: GuardianColors.textSecondary),
                         ),
@@ -952,7 +960,8 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              'Best route',
+                              LocalizationService.instance.t(
+                                  'swapBestRoute', {'default': 'Best route'}),
                               style: TextStyle(
                                 color: GuardianColors.success,
                                 fontSize: 10,
@@ -976,7 +985,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                     child: Column(
                       children: [
                         _FeeRow(
-                          label: isRu ? 'Сеть' : 'Network',
+                          label: l.t('swapNetwork', {'default': 'Network'}),
                           value: _swapChainKey.toUpperCase(),
                         ),
                         const SizedBox(height: 6),
@@ -987,9 +996,8 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                isRu
-                                    ? 'Допуск проскальзывания'
-                                    : 'Slippage Tolerance',
+                                l.t('swapSlippageTol',
+                                    {'default': 'Slippage tolerance'}),
                                 style: GuardianTextStyles.caption.copyWith(
                                     color: GuardianColors.textSecondary),
                               ),
@@ -1053,18 +1061,6 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                             }).toList(),
                           ),
                         ],
-                        const SizedBox(height: 6),
-                        _FeeRow(
-                          label: isRu ? 'Сетевая комиссия' : 'Network Fee',
-                          value:
-                              '\$${_estimatedNetworkFeeUsd.toStringAsFixed(2)}',
-                        ),
-                        const SizedBox(height: 6),
-                        _FeeRow(
-                          label: isRu ? 'Влияние на цену' : 'Price Impact',
-                          value:
-                              '${_estimatedPriceImpactPct.toStringAsFixed(2)}%',
-                        ),
                       ],
                     ),
                   ),
@@ -1084,8 +1080,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
   // ── Inline swap flow section ─────────────────────────────────────────────
 
   Widget _buildSwapFlowSection(String fromSymbol, String toSymbol) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final isRu = locale == 'ru' || locale == 'uk';
+    final l = LocalizationService.instance;
 
     switch (_flowState) {
       case _SwapFlowState.idle:
@@ -1107,12 +1102,18 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                 ),
                 child: Text(
                   _isBuy
-                      ? (isRu
-                          ? 'Купить ${widget.marketAsset?.symbol ?? _toAsset?.symbol ?? ''}'
-                          : 'Buy ${widget.marketAsset?.symbol ?? _toAsset?.symbol ?? ''}')
-                      : (isRu
-                          ? 'Продать ${widget.marketAsset?.symbol ?? _fromAsset?.symbol ?? ''}'
-                          : 'Sell ${widget.marketAsset?.symbol ?? _fromAsset?.symbol ?? ''}'),
+                      ? l.t('mktBuySymbol', {
+                          'symbol': widget.marketAsset?.symbol ??
+                              _toAsset?.symbol ??
+                              '',
+                          'default': 'Buy {symbol}',
+                        })
+                      : l.t('mktSellSymbol', {
+                          'symbol': widget.marketAsset?.symbol ??
+                              _fromAsset?.symbol ??
+                              '',
+                          'default': 'Sell {symbol}',
+                        }),
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700),
                 ),
@@ -1124,8 +1125,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
       case _SwapFlowState.quoting:
         return _flowStatusCard(
           icon: Icons.search_rounded,
-          label: LocalizationService.instance
-              .t('swapQuoting', {'default': 'Получаю маршрут...'}),
+          label: l.t('swapQuoting', {'default': 'Getting a route...'}),
           showSpinner: true,
         );
 
@@ -1135,8 +1135,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
       case _SwapFlowState.approving:
         return _flowStatusCard(
           icon: Icons.lock_open_rounded,
-          label: LocalizationService.instance
-              .t('swapApproving', {'default': 'Одобряю токен...'}),
+          label: l.t('swapApproving', {'default': 'Approving the token...'}),
           showSpinner: true,
         );
 
@@ -1145,8 +1144,8 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
           children: [
             _flowStatusCard(
               icon: Icons.check_circle_outline_rounded,
-              label: LocalizationService.instance.t('swapApproveSubmitted',
-                  {'default': 'Approve отправлен. Подождите подтверждение.'}),
+              label: l.t('swapApproveSubmitted',
+                  {'default': 'Approval sent. Wait for confirmation.'}),
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -1161,7 +1160,9 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                       borderRadius: BorderRadius.circular(16)),
                 ),
                 child: Text(
-                  _isBuy ? 'Продолжить покупку' : 'Продолжить продажу',
+                  _isBuy
+                      ? l.t('mktContinueBuy', {'default': 'Continue buying'})
+                      : l.t('mktContinueSell', {'default': 'Continue selling'}),
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700),
                 ),
@@ -1173,7 +1174,9 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
       case _SwapFlowState.swapping:
         return _flowStatusCard(
           icon: Icons.swap_horiz_rounded,
-          label: _isBuy ? 'Выполняю покупку...' : 'Выполняю продажу...',
+          label: _isBuy
+              ? l.t('mktBuyingProgress', {'default': 'Buying...'})
+              : l.t('mktSellingProgress', {'default': 'Selling...'}),
           showSpinner: true,
         );
 
@@ -1270,6 +1273,13 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                 label: LocalizationService.instance.t('swapSlippageTol'),
                 value: '$_slippage%',
               ),
+              if (_quoteFeeText(quote) != null) ...[
+                const SizedBox(height: 6),
+                _FeeRow(
+                  label: LocalizationService.instance.t('swapNetworkFee'),
+                  value: _quoteFeeText(quote)!,
+                ),
+              ],
               if (quote.priceImpactPct > 0) ...[
                 const SizedBox(height: 6),
                 _FeeRow(
@@ -1281,7 +1291,8 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                 const SizedBox(height: 6),
                 _FeeRow(
                   label: LocalizationService.instance.t('swapSteps'),
-                  value: '1. Approve → 2. Swap',
+                  value: LocalizationService.instance.t('mktStepsApproveSwap',
+                      {'default': '1. Approve → 2. Swap'}),
                 ),
               ],
             ],
@@ -1300,7 +1311,11 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                   borderRadius: BorderRadius.circular(16)),
             ),
             child: Text(
-              _isBuy ? 'Подтвердить покупку' : 'Подтвердить продажу',
+              _isBuy
+                  ? LocalizationService.instance
+                      .t('mktConfirmBuy', {'default': 'Confirm purchase'})
+                  : LocalizationService.instance
+                      .t('mktConfirmSell', {'default': 'Confirm sale'}),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
@@ -1309,7 +1324,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
         TextButton(
           onPressed: _resetSwapFlow,
           child: Text(
-            LocalizationService.instance.t('swapCancel', {'default': 'Отмена'}),
+            LocalizationService.instance.t('swapCancel', {'default': 'Cancel'}),
             style: GuardianTextStyles.caption
                 .copyWith(color: GuardianColors.textTertiary),
           ),
@@ -1334,7 +1349,11 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                   color: GuardianColors.success, size: 36),
               const SizedBox(height: 8),
               Text(
-                _isBuy ? 'Покупка выполнена' : 'Продажа выполнена',
+                _isBuy
+                    ? LocalizationService.instance
+                        .t('mktBuyDone', {'default': 'Purchase complete'})
+                    : LocalizationService.instance
+                        .t('mktSellDone', {'default': 'Sale complete'}),
                 style: GuardianTextStyles.bodyPrimary.copyWith(
                   fontWeight: FontWeight.w700,
                   color: GuardianColors.success,
@@ -1405,7 +1424,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
             ),
             child: Text(
               LocalizationService.instance
-                  .t('btnClose', {'default': 'Закрыть'}),
+                  .t('btnClose', {'default': 'Close'}),
               style: GuardianTextStyles.caption
                   .copyWith(color: GuardianColors.textSecondary),
             ),
@@ -1432,7 +1451,9 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  _swapError ?? 'Unknown error',
+                  _swapError ??
+                      LocalizationService.instance
+                          .t('mktUnknownError', {'default': 'Unknown error'}),
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.danger, height: 1.3),
                   maxLines: 4,
@@ -1456,7 +1477,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                 ),
                 child: Text(
                   LocalizationService.instance
-                      .t('swapRetry', {'default': 'Повторить'}),
+                      .t('swapRetry', {'default': 'Retry'}),
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.textSecondary),
                 ),
@@ -1484,26 +1505,10 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
 class _TokenAmountBox extends StatelessWidget {
   final String label;
   final String symbol;
-  final double? balance;
-  final bool isReadOnly;
-  final TextEditingController? controller;
-  final VoidCallback? onPickToken;
-  final VoidCallback? onMax;
-  final String? trailingValue;
-  final String? hintText;
-  final ValueChanged<String>? onChanged;
 
   const _TokenAmountBox({
     required this.label,
     required this.symbol,
-    this.balance,
-    this.isReadOnly = false,
-    this.controller,
-    this.onPickToken,
-    this.onMax,
-    this.trailingValue,
-    this.hintText,
-    this.onChanged,
   });
 
   @override
@@ -1526,115 +1531,42 @@ class _TokenAmountBox extends StatelessWidget {
                         .copyWith(color: Colors.white70),
                     overflow: TextOverflow.ellipsis),
               ),
-              if (balance != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  LocalizationService.instance.t('swapBalance',
-                      {'b': balance!.toStringAsFixed(4), 'sym': symbol}),
-                  style: GuardianTextStyles.caption
-                      .copyWith(color: GuardianColors.textSecondary),
-                ),
-              ],
-              if (trailingValue != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  trailingValue!,
-                  style: GuardianTextStyles.caption.copyWith(
-                    color: Colors.white.withOpacity(0.70),
-                  ),
-                ),
-              ],
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              if (!isReadOnly && controller != null)
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    onChanged: onChanged,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900),
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      hintText: hintText ?? '0.00',
-                      hintStyle: TextStyle(
-                          color: Colors.white.withOpacity(0.45),
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900),
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                )
-              else
-                Expanded(
-                  child: Text(
-                    hintText ?? '—',
-                    style: TextStyle(
-                        color: hintText != null && hintText != '—'
-                            ? Colors.white
-                            : Colors.white.withOpacity(0.45),
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900),
-                  ),
+              Expanded(
+                child: Text(
+                  '—',
+                  style: TextStyle(
+                      color: Colors.white.withOpacity(0.45),
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900),
                 ),
+              ),
               const SizedBox(width: 12),
-              GestureDetector(
-                onTap: onPickToken,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: GuardianColors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: GuardianColors.glassBorder),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(symbol,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800)),
-                      if (onPickToken != null) ...[
-                        const SizedBox(width: 6),
-                        const Icon(Icons.keyboard_arrow_down_rounded,
-                            size: 16, color: GuardianColors.textSecondary),
-                      ],
-                    ],
-                  ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: GuardianColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: GuardianColors.glassBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(symbol,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800)),
+                  ],
                 ),
               ),
             ],
           ),
-          if (onMax != null) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: GestureDetector(
-                onTap: onMax,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: GuardianColors.accent.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(LocalizationService.instance.t('btnMax'),
-                      style: GuardianTextStyles.caption.copyWith(
-                          color: GuardianColors.accent,
-                          fontWeight: FontWeight.w800)),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -1648,14 +1580,20 @@ class _FeeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Long values (e.g. a fee in coin + USD) wrap under their own column
+    // instead of running past the card edge.
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
             style: GuardianTextStyles.caption.copyWith(color: Colors.white70)),
-        const Spacer(),
-        Text(value,
-            style: GuardianTextStyles.caption
-                .copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(value,
+              textAlign: TextAlign.right,
+              style: GuardianTextStyles.caption
+                  .copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+        ),
       ],
     );
   }
@@ -2209,7 +2147,6 @@ class _TokenListTile extends StatelessWidget {
   final String? subtitle;
   final String? logoUrl;
   final String? badge;
-  final Widget? iconWidget;
   final bool enabled;
   final bool isVerified;
   final VoidCallback? onTap;
@@ -2220,7 +2157,6 @@ class _TokenListTile extends StatelessWidget {
     this.subtitle,
     this.logoUrl,
     this.badge,
-    this.iconWidget,
     this.enabled = true,
     this.isVerified = false,
     this.onTap,
@@ -2238,22 +2174,21 @@ class _TokenListTile extends StatelessWidget {
             color: GuardianColors.surfaceElevated,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: iconWidget ??
-              (logoUrl != null
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.network(
-                        logoUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.token_rounded,
-                          color: GuardianColors.textTertiary,
-                          size: 20,
-                        ),
-                      ),
-                    )
-                  : const Icon(Icons.token_rounded,
-                      color: GuardianColors.textTertiary, size: 20)),
+          child: logoUrl != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.network(
+                    logoUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.token_rounded,
+                      color: GuardianColors.textTertiary,
+                      size: 20,
+                    ),
+                  ),
+                )
+              : const Icon(Icons.token_rounded,
+                  color: GuardianColors.textTertiary, size: 20),
         ),
         title: Row(
           children: [

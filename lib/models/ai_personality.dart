@@ -1,3 +1,5 @@
+import 'package:ibiti_guardian/services/localization_service.dart';
+
 /// Guardian AI personality profiles — selectable in Settings.
 ///
 /// Each personality defines:
@@ -6,8 +8,8 @@
 ///   line of the TTS voice instructions, see TtsService)
 ///
 /// The enum names are stored in settings (see AppSettings, which also reads
-/// the name saved by older builds). The labels the user sees are nameRu() /
-/// nameEn().
+/// the name saved by older builds). The labels the user sees are
+/// displayName / displayDescription (in the app language).
 enum AiPersonality {
   /// «Умный» (Smart): clear, correct explanations, a bit of character,
   /// never invents.
@@ -58,6 +60,27 @@ extension AiPersonalityX on AiPersonality {
         AiPersonality.bro => 'Warm and kind, in simple words',
         AiPersonality.silent => 'Short and calm, as few words as possible',
       };
+
+  /// The name shown in Settings, in the app language ([nameEn] /
+  /// [nameRu] stay as they are: the system prompts quote them).
+  String get displayName => LocalizationService.instance.t(
+      switch (this) {
+        AiPersonality.smart => 'scrPersonalitySmartName',
+        AiPersonality.analyst => 'scrPersonalityAnalystName',
+        AiPersonality.bro => 'scrPersonalityBroName',
+        AiPersonality.silent => 'scrPersonalitySilentName',
+      },
+      {'default': nameEn()});
+
+  /// The description shown under the name in Settings, in the app language.
+  String get displayDescription => LocalizationService.instance.t(
+      switch (this) {
+        AiPersonality.smart => 'scrPersonalitySmartDesc',
+        AiPersonality.analyst => 'scrPersonalityAnalystDesc',
+        AiPersonality.bro => 'scrPersonalityBroDesc',
+        AiPersonality.silent => 'scrPersonalitySilentDesc',
+      },
+      {'default': descriptionEn()});
 
   String get emoji => switch (this) {
         AiPersonality.smart => '🤖',

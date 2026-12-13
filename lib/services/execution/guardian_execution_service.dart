@@ -62,7 +62,7 @@ class GuardianExecutionService {
         return await _executeSwap(tx, effectivePath);
       case TransactionType.unknown:
         return AssistantResponse.error(
-          'Cannot dispatch unknown transaction type.',
+          _t('spkExecUnknownType', 'Cannot dispatch unknown transaction type.'),
           intent: tx.sourceIntent,
         );
     }
@@ -93,6 +93,12 @@ class GuardianExecutionService {
   VoiceScriptMapper _voice(TransactionRequest tx) =>
       VoiceScriptMapper.forLang(detectLangFromText(tx.sourceIntent.rawInput));
 
+  /// A message shown to the user, in the app language; [english] is the
+  /// fallback text.
+  static String _t(String key, String english,
+          [Map<String, Object> args = const {}]) =>
+      LocalizationService.instance.t(key, {...args, 'default': english});
+
   /// The AI whitelist for Solana and Tron sends, the same rule the EVM
   /// signer applies (TargetSelectorGuard): while protection is on and the
   /// profile is STRICT, an AI / market / dApp send may only go to a trusted
@@ -118,7 +124,7 @@ class GuardianExecutionService {
       final amountWei = tx.atomicAmount;
       if (amountWei == null) {
         return AssistantResponse.error(
-          'Send failed: missing amount.',
+          _t('spkExecSendNoAmount', 'Send failed: missing amount.'),
           intent: tx.sourceIntent,
         );
       }
@@ -193,13 +199,15 @@ class GuardianExecutionService {
 
       if (hash == null) {
         _log.w('executeSend: hash returned was null. tx: toAddress=${tx.toAddress}, amount=${tx.amount}, chain=${tx.chainId}');
+        final rejected = _t('spkExecTxRejected',
+            'Transaction was rejected. Please try again.');
         _recordFailure(
           tx: tx,
           path: path,
-          message: 'Transaction was rejected. Please try again.',
+          message: rejected,
         );
         return AssistantResponse(
-          message: 'Transaction was rejected. Please try again.',
+          message: rejected,
           speechText: voice.rejected(),
           type: ResponseType.error,
           sourceIntent: tx.sourceIntent,
@@ -210,7 +218,8 @@ class GuardianExecutionService {
         tx: tx,
         path: path,
         txHash: hash,
-        message: 'Transaction submitted to mempool.',
+        message: _t(
+            'spkExecTxSubmittedLog', 'Transaction submitted to mempool.'),
       );
 
       // P0 Fix: Start receipt polling — track real on-chain confirmation.
@@ -218,8 +227,8 @@ class GuardianExecutionService {
 
       return AssistantResponse(
         message: tx.isEvmChain
-            ? '✉️ Submitted — confirming on-chain...\n${tx.displaySummary}\n${_explorerLink(hash, tx.chainId)}'
-            : '✉️ Submitted — confirming...\n${tx.displaySummary}\nTransaction: $hash',
+            ? '✉️ ${_t('spkExecSubmittedOnChain', 'Submitted — confirming on-chain...')}\n${tx.displaySummary}\n${_explorerLink(hash, tx.chainId)}'
+            : '✉️ ${_t('spkExecSubmitted', 'Submitted — confirming...')}\n${tx.displaySummary}\n${_t('spkExecTxHash', 'Transaction: {hash}', {'hash': hash})}',
         speechText: voice.sendSent(),
         type: ResponseType.action,
         sourceIntent: tx.sourceIntent,
@@ -228,7 +237,8 @@ class GuardianExecutionService {
     } on EPKValidationException catch (e) {
       _recordPolicyBlock(tx, e.reason);
       return AssistantResponse(
-        message: 'Blocked by policy: $e',
+        message: _t('spkExecBlockedByPolicy', 'Blocked by policy: {reason}',
+            {'reason': e}),
         speechText: _policyVoice(e.reason, voice),
         type: ResponseType.error,
         sourceIntent: tx.sourceIntent,
@@ -240,7 +250,8 @@ class GuardianExecutionService {
         message: _humanizeError(e),
       );
       return AssistantResponse(
-        message: 'Send failed: ${_humanizeError(e)}',
+        message: _t('spkExecSendFailed', 'Send failed: {error}',
+            {'error': _humanizeError(e)}),
         speechText: voice.sendFailed(),
         type: ResponseType.error,
         sourceIntent: tx.sourceIntent,
@@ -255,7 +266,8 @@ class GuardianExecutionService {
       _assertExecutionContext(tx);
       if (tx.tokenContract == null || tx.spenderAddress == null) {
         return AssistantResponse.error(
-          'Revoke failed: missing token contract or spender.',
+          _t('spkExecRevokeMissing',
+              'Revoke failed: missing token contract or spender.'),
           intent: tx.sourceIntent,
         );
       }
@@ -274,13 +286,14 @@ class GuardianExecutionService {
       );
 
       if (hash == null) {
+        final rejected = _t('spkExecRevokeRejected', 'Revocation rejected.');
         _recordFailure(
           tx: tx,
           path: path,
-          message: 'Revocation rejected.',
+          message: rejected,
         );
         return AssistantResponse(
-          message: 'Revocation rejected.',
+          message: rejected,
           speechText: voice.rejected(),
           type: ResponseType.error,
           sourceIntent: tx.sourceIntent,
@@ -291,14 +304,15 @@ class GuardianExecutionService {
         tx: tx,
         path: path,
         txHash: hash,
-        message: 'Revocation submitted to mempool.',
+        message: _t(
+            'spkExecRevokeSubmittedLog', 'Revocation submitted to mempool.'),
       );
 
       _startReceiptPolling(hash, tx, 'Revoking approval');
 
       return AssistantResponse(
         message:
-            '✉️ Revocation submitted — confirming...\n${tx.displaySummary}\n${_explorerLink(hash, tx.chainId)}',
+            '✉️ ${_t('spkExecRevokeSubmitted', 'Revocation submitted — confirming...')}\n${tx.displaySummary}\n${_explorerLink(hash, tx.chainId)}',
         speechText: voice.revokeSent(),
         type: ResponseType.action,
         sourceIntent: tx.sourceIntent,
@@ -307,7 +321,8 @@ class GuardianExecutionService {
     } on EPKValidationException catch (e) {
       _recordPolicyBlock(tx, e.reason);
       return AssistantResponse(
-        message: 'Blocked by policy: $e',
+        message: _t('spkExecBlockedByPolicy', 'Blocked by policy: {reason}',
+            {'reason': e}),
         speechText: _policyVoice(e.reason, voice),
         type: ResponseType.error,
         sourceIntent: tx.sourceIntent,
@@ -319,7 +334,8 @@ class GuardianExecutionService {
         message: _humanizeError(e),
       );
       return AssistantResponse(
-        message: 'Revoke failed: ${_humanizeError(e)}',
+        message: _t('spkExecRevokeFailed', 'Revoke failed: {error}',
+            {'error': _humanizeError(e)}),
         speechText: voice.sendFailed(),
         type: ResponseType.error,
         sourceIntent: tx.sourceIntent,
@@ -334,7 +350,8 @@ class GuardianExecutionService {
       _assertExecutionContext(tx);
       if (tx.tokenContract == null || tx.spenderAddress == null) {
         return AssistantResponse.error(
-          'Approve failed: missing token contract or spender.',
+          _t('spkExecApproveMissing',
+              'Approve failed: missing token contract or spender.'),
           intent: tx.sourceIntent,
         );
       }
@@ -363,13 +380,14 @@ class GuardianExecutionService {
       );
 
       if (hash == null) {
+        final rejected = _t('spkExecApproveRejected', 'Approval rejected.');
         _recordFailure(
           tx: tx,
           path: path,
-          message: 'Approval rejected.',
+          message: rejected,
         );
         return AssistantResponse(
-          message: 'Approval rejected.',
+          message: rejected,
           speechText: voice.rejected(),
           type: ResponseType.error,
           sourceIntent: tx.sourceIntent,
@@ -380,14 +398,15 @@ class GuardianExecutionService {
         tx: tx,
         path: path,
         txHash: hash,
-        message: 'Approval submitted to mempool.',
+        message: _t(
+            'spkExecApproveSubmittedLog', 'Approval submitted to mempool.'),
       );
 
       _startReceiptPolling(hash, tx, 'Approving ${tx.tokenSymbol ?? "token"}');
 
       return AssistantResponse(
         message:
-            '✉️ Approval submitted — confirming...\n${tx.displaySummary}\n${_explorerLink(hash, tx.chainId)}',
+            '✉️ ${_t('spkExecApproveSubmitted', 'Approval submitted — confirming...')}\n${tx.displaySummary}\n${_explorerLink(hash, tx.chainId)}',
         speechText: voice.approveSent(),
         type: ResponseType.action,
         sourceIntent: tx.sourceIntent,
@@ -396,7 +415,8 @@ class GuardianExecutionService {
     } on EPKValidationException catch (e) {
       _recordPolicyBlock(tx, e.reason);
       return AssistantResponse(
-        message: 'Blocked by policy: $e',
+        message: _t('spkExecBlockedByPolicy', 'Blocked by policy: {reason}',
+            {'reason': e}),
         speechText: _policyVoice(e.reason, voice),
         type: ResponseType.error,
         sourceIntent: tx.sourceIntent,
@@ -408,7 +428,8 @@ class GuardianExecutionService {
         message: _humanizeError(e),
       );
       return AssistantResponse(
-        message: 'Approve failed: ${_humanizeError(e)}',
+        message: _t('spkExecApproveFailed', 'Approve failed: {error}',
+            {'error': _humanizeError(e)}),
         speechText: voice.sendFailed(),
         type: ResponseType.error,
         sourceIntent: tx.sourceIntent,
@@ -424,8 +445,8 @@ class GuardianExecutionService {
       // Calldata comes verbatim from 0x quote — never assembled here
       if (tx.calldata == null || tx.routerAddress == null) {
         return AssistantResponse(
-          message:
-              'Swap failed: quote calldata or router missing. Please re-request the swap.',
+          message: _t('spkExecSwapNoCalldata',
+              'Swap failed: quote calldata or router missing. Please re-request the swap.'),
           speechText: voice.swapNoRoute(),
           type: ResponseType.error,
           sourceIntent: tx.sourceIntent,
@@ -444,8 +465,8 @@ class GuardianExecutionService {
             '[SolanaSwap] swap tx base64 received (len=${transactionBase64.length})');
         if (transactionBase64.isEmpty) {
           return AssistantResponse(
-            message:
-                'Swap failed: Jupiter transaction data missing. Please re-request the swap.',
+            message: _t('spkExecSwapNoJupiterData',
+                'Swap failed: Jupiter transaction data missing. Please re-request the swap.'),
             speechText: voice.swapNoRoute(),
             type: ResponseType.error,
             sourceIntent: tx.sourceIntent,
@@ -478,8 +499,8 @@ class GuardianExecutionService {
 
         if (funcSelector.isEmpty || parameter.isEmpty) {
           return AssistantResponse(
-            message:
-                'Swap failed: SunSwap transaction data missing. Please re-request.',
+            message: _t('spkExecSwapNoSunSwapData',
+                'Swap failed: SunSwap transaction data missing. Please re-request.'),
             speechText: voice.swapNoRoute(),
             type: ResponseType.error,
             sourceIntent: tx.sourceIntent,
@@ -554,13 +575,15 @@ class GuardianExecutionService {
       }
 
       if (hash == null) {
+        final rejected =
+            _t('spkExecSwapRejected', 'Swap rejected. Please try again.');
         _recordFailure(
           tx: tx,
           path: path,
-          message: 'Swap rejected. Please try again.',
+          message: rejected,
         );
         return AssistantResponse(
-          message: 'Swap rejected. Please try again.',
+          message: rejected,
           speechText: voice.swapFailed(),
           type: ResponseType.error,
           sourceIntent: tx.sourceIntent,
@@ -573,7 +596,7 @@ class GuardianExecutionService {
         tx: tx,
         path: path,
         txHash: hash,
-        message: 'Swap submitted to mempool.',
+        message: _t('spkExecSwapSubmittedLog', 'Swap submitted to mempool.'),
       );
 
       _startReceiptPolling(
@@ -583,9 +606,9 @@ class GuardianExecutionService {
       );
 
       return AssistantResponse(
-        message: '✉️ Swap via $provider submitted — confirming...\n'
+        message: '✉️ ${_t('spkExecSwapSubmitted', 'Swap via {provider} submitted — confirming...', {'provider': provider})}\n'
             '${tx.displaySummary}\n'
-            '${routeSummary.isNotEmpty ? "Route: $routeSummary\n" : ""}'
+            '${routeSummary.isNotEmpty ? "${_t('spkExecRoute', 'Route: {route}', {'route': routeSummary})}\n" : ""}'
             '${_explorerLink(hash, tx.chainId)}',
         speechText: voice.swapSent(),
         type: ResponseType.action,
@@ -595,7 +618,8 @@ class GuardianExecutionService {
     } on EPKValidationException catch (e) {
       _recordPolicyBlock(tx, e.reason);
       return AssistantResponse(
-        message: 'Blocked by policy: $e',
+        message: _t('spkExecBlockedByPolicy', 'Blocked by policy: {reason}',
+            {'reason': e}),
         speechText: _policyVoice(e.reason, voice),
         type: ResponseType.error,
         sourceIntent: tx.sourceIntent,
@@ -607,7 +631,8 @@ class GuardianExecutionService {
         message: _humanizeError(e),
       );
       return AssistantResponse(
-        message: 'Swap failed: ${_humanizeError(e)}',
+        message: _t('spkExecSwapFailed', 'Swap failed: {error}',
+            {'error': _humanizeError(e)}),
         speechText: voice.swapFailed(),
         type: ResponseType.error,
         sourceIntent: tx.sourceIntent,
@@ -669,7 +694,7 @@ class GuardianExecutionService {
       43114: 'https://snowtrace.io/tx/',
     };
     final base = explorers[chainId] ?? 'https://bscscan.com/tx/';
-    return 'Explorer: $base$hash';
+    return _t('spkExecExplorer', 'Explorer: {url}', {'url': '$base$hash'});
   }
 
   /// Converts raw exceptions into short, human-readable UI strings.
@@ -677,11 +702,17 @@ class GuardianExecutionService {
   String _humanizeError(Object e) {
     final msg = e.toString();
     if (msg.contains('insufficient funds')) {
-      return 'Insufficient funds for gas.';
+      return _t('spkErrInsufficientGas', 'Insufficient funds for gas.');
     }
-    if (msg.contains('user rejected')) return 'Rejected in wallet.';
-    if (msg.contains('nonce too low')) return 'Nonce conflict — try again.';
-    if (msg.contains('gas required exceeds')) return 'Gas limit too low.';
+    if (msg.contains('user rejected')) {
+      return _t('spkErrRejectedInWallet', 'Rejected in wallet.');
+    }
+    if (msg.contains('nonce too low')) {
+      return _t('spkErrNonceConflict', 'Nonce conflict — try again.');
+    }
+    if (msg.contains('gas required exceeds')) {
+      return _t('spkErrGasLimitLow', 'Gas limit too low.');
+    }
     if (msg.length > 120) return '${msg.substring(0, 120)}…';
     return msg;
   }
@@ -823,32 +854,32 @@ class GuardianExecutionService {
         return _showAddress(intent);
       case IntentType.receiveAsset:
         return AssistantResponse.info(
-          'Opening receive flow.',
+          _t('spkExecOpeningReceive', 'Opening receive flow.'),
           intent: intent,
         );
       case IntentType.showHistory:
         return AssistantResponse.info(
-          'Opening transaction history.',
+          _t('spkExecOpeningHistory', 'Opening transaction history.'),
           intent: intent,
         );
       case IntentType.openAddressBook:
         return AssistantResponse.info(
-          'Opening address book.',
+          _t('spkExecOpeningAddressBook', 'Opening address book.'),
           intent: intent,
         );
       case IntentType.openWalletSettings:
         return AssistantResponse.info(
-          'Opening wallet settings.',
+          _t('spkExecOpeningWalletSettings', 'Opening wallet settings.'),
           intent: intent,
         );
       case IntentType.openMarket:
         return AssistantResponse.info(
-          'Opening market.',
+          _t('spkExecOpeningMarket', 'Opening market.'),
           intent: intent,
         );
       case IntentType.openSecurityCenter:
         return AssistantResponse.info(
-          'Opening security center.',
+          _t('spkExecOpeningSecurity', 'Opening security center.'),
           intent: intent,
         );
       case IntentType.showRisks:
@@ -907,11 +938,15 @@ class GuardianExecutionService {
   /// Wallet cards info — returns card count, tiers, per-card balances.
   AssistantResponse _showWalletCards(IntentData intent) {
     final vault = IBITIVaultService.instance;
-    final isRu = detectLangFromText(intent.rawInput) == 'ru';
+    final lang = detectLangFromText(intent.rawInput);
+    String say(String key, String english,
+            [Map<String, Object> args = const {}]) =>
+        LocalizationService.instance
+            .tIn(lang, key, {...args, 'default': english});
 
     if (!vault.isVaultCreated || vault.activeAddress.isEmpty) {
       return AssistantResponse.error(
-        isRu ? 'Кошелёк не подключён.' : 'Wallet is not connected.',
+        say('spkWalletNotConnected', 'Wallet is not connected.'),
         intent: intent,
       );
     }
@@ -923,22 +958,19 @@ class GuardianExecutionService {
 
     // Card tier names — order matches creation: Black, Silver, Gold, Platinum.
     // TTS-safe RU names: avoid words that GPT-4o TTS mispronounces.
-    const tiers = ['Black', 'Silver', 'Gold', 'Platinum'];
-    const tiersRu = ['Чёрная', 'Серебро', 'Золотая', 'Платина'];
-    // TTS-spoken names — short, clear, pronounceable
-    const tiersSpeechRu = ['чёрная', 'серебро', 'золотая', 'платина'];
-    const tiersSpeechEn = ['Black', 'Silver', 'Gold', 'Platinum'];
+    final tiers = [
+      say('spkCardTierBlack', 'Black'),
+      say('spkCardTierSilver', 'Silver'),
+      say('spkCardTierGold', 'Gold'),
+      say('spkCardTierPlatinum', 'Platinum'),
+    ];
 
     final displayLines = <String>[];
     final speechLines = <String>[];
 
     for (var i = 0; i < total; i++) {
       final addr = cards[i];
-      final tierDisplay =
-          i < tiers.length ? (isRu ? tiersRu[i] : tiers[i]) : '#${i + 1}';
-      final tierSpeech = i < tiers.length
-          ? (isRu ? tiersSpeechRu[i] : tiersSpeechEn[i])
-          : '#${i + 1}';
+      final tier = i < tiers.length ? tiers[i] : '#${i + 1}';
       final isPrimary = addr.toLowerCase() == primaryAddress.toLowerCase();
       final summary = VaultPortfolioListener.instance
           .summaryForAddress(addr, vault.chainKey);
@@ -950,43 +982,47 @@ class GuardianExecutionService {
 
       // Speech string explicitly uses 'долларов' to prevent TTS saying 'доляровая'
       final balanceSpeechStr = summary != null
-          ? '${summary.totalBalanceUsd.toStringAsFixed(2)} ${isRu ? 'долларов' : 'dollars'}'
+          ? say('spkCardBalanceSpeech', '{amount} dollars',
+              {'amount': summary.totalBalanceUsd.toStringAsFixed(2)})
           : '';
 
-      final primaryTag = isPrimary ? (isRu ? ' ★ основная' : ' ★ primary') : '';
+      final primaryTag =
+          isPrimary ? ' ${say('spkCardPrimary', '★ primary')}' : '';
 
       // Removed addresses ($short) per user request to keep UI and speech clean
-      displayLines.add('$tierDisplay: $balanceDisplayStr$primaryTag');
+      displayLines.add('$tier: $balanceDisplayStr$primaryTag');
 
       // Speech: ONLY tier + balance
       if (summary != null) {
-        speechLines.add(isRu
-            ? '$tierSpeech: $balanceSpeechStr$primaryTag'
-            : '$tierSpeech card: $balanceSpeechStr$primaryTag');
+        speechLines.add(say('spkCardSpeechLine', '{tier} card: {balance}{primary}', {
+          'tier': tier,
+          'balance': balanceSpeechStr,
+          'primary': primaryTag,
+        }));
       }
     }
 
-    final headerMsg = isRu
-        ? 'В вашем кошельке $total из $max карт:'
-        : 'Your wallet has $total of $max cards:';
+    final headerMsg = say('spkCardsHeader',
+        'Your wallet has {total} of {max} cards:', {'total': total, 'max': max});
     final canAdd = vault.canCreateAdditionalEvmCard;
     final footerMsg = canAdd
-        ? (isRu
-            ? 'Вы можете создать ещё ${max - total}.'
-            : 'You can create ${max - total} more.')
-        : (isRu ? 'Лимит карт достигнут.' : 'Card limit reached.');
+        ? say('spkCardsCanAdd', 'You can create {count} more.',
+            {'count': max - total})
+        : say('spkCardsLimitReached', 'Card limit reached.');
 
     final displayMessage = '$headerMsg\n${displayLines.join('\n')}\n$footerMsg';
 
     // Speech: short summary only, no addresses, only loaded cards
     final loadedCount = speechLines.length;
     final speechText = loadedCount == 0
-        ? (isRu
-            ? 'Всего у вас $total карт, их балансы ещё подгружаются.'
-            : 'You have $total cards in total, balances are still loading.')
-        : (isRu
-            ? 'Всего у вас $total карт. Из них с балансом $loadedCount: ${speechLines.join(', ')}.'
-            : 'You have $total cards. $loadedCount loaded: ${speechLines.join(', ')}.');
+        ? say('spkCardsLoading',
+            'Cards in total: {total}, balances are still loading.',
+            {'total': total})
+        : say('spkCardsSummary', 'Cards in total: {total}. {loaded} loaded: {lines}.', {
+            'total': total,
+            'loaded': loadedCount,
+            'lines': speechLines.join(', '),
+          });
 
     return AssistantResponse.info(
       displayMessage,

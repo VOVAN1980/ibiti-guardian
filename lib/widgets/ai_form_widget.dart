@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 
 /// Four living AI forms for the Guardian AI visual style selector.
 /// Optimized for high-performance (zero object allocations during paint)
@@ -12,16 +13,18 @@ enum AiFormType {
 }
 
 extension AiFormTypeExtension on AiFormType {
+  /// The name shown in Settings, in the app language.
   String get label {
+    final t = LocalizationService.instance;
     switch (this) {
       case AiFormType.plasma:
-        return 'Плазма';
+        return t.t('scrAiFormPlasma', {'default': 'Plasma'});
       case AiFormType.core:
-        return 'Ядро';
+        return t.t('scrAiFormCore', {'default': 'Core'});
       case AiFormType.fog:
-        return 'Туман';
+        return t.t('scrAiFormFog', {'default': 'Fog'});
       case AiFormType.stream:
-        return 'Поток';
+        return t.t('scrAiFormStream', {'default': 'Stream'});
     }
   }
 }

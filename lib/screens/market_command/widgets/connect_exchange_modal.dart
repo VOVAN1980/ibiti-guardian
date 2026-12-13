@@ -127,15 +127,16 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
     } else {
       setState(() {
         _isLoading = false;
-        _errorMessage = result.errorMessage ?? 'Verification failed';
+        _errorMessage = result.errorMessage ??
+            LocalizationService.instance
+                .t('mktVerificationFailed', {'default': 'Verification failed'});
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final isRu = locale == 'ru' || locale == 'uk';
+    final t = LocalizationService.instance;
 
     return Container(
       width: double.infinity,
@@ -168,9 +169,10 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
               children: [
                 Expanded(
                   child: Text(
-                    isRu
-                        ? 'Подключение $_exchangeName Spot'
-                        : 'Connect $_exchangeName Spot',
+                    t.t('mktConnectTitle', {
+                      'exchange': _exchangeName,
+                      'default': 'Connect {exchange} Spot',
+                    }),
                     style: GuardianTextStyles.headline.copyWith(fontSize: 20),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -200,9 +202,12 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      isRu
-                          ? 'Безопасное спотовое подключение:\n• Убедитесь, что вывод средств (Withdraw) отключен в настройках API ключа.\n• Принимается только спотовая торговля (без фьючерсов).'
-                          : 'Secure Spot Connection:\n• Make sure withdrawal permission is disabled in your API key settings.\n• Spot trading only (no futures/margin allowed).',
+                      t.t('mktConnectSecurityNote', {
+                        'default': 'Secure Spot Connection:\n'
+                            '• Make sure withdrawal permission is disabled in '
+                            'your API key settings.\n'
+                            '• Spot trading only (no futures/margin allowed).',
+                      }),
                       style: GuardianTextStyles.caption.copyWith(
                         color: const Color(0xFFE0E0E0),
                         height: 1.4,
@@ -233,7 +238,8 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      isRu ? 'Успешно подключено!' : 'Successfully Connected!',
+                      t.t('mktConnectSuccess',
+                          {'default': 'Successfully Connected!'}),
                       style: GuardianTextStyles.bodyPrimary.copyWith(
                         fontWeight: FontWeight.bold,
                         color: GuardianColors.success,
@@ -241,9 +247,11 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      isRu
-                          ? 'Баланс: ${_verifiedBalance!.toStringAsFixed(2)} USDT'
-                          : 'Balance: ${_verifiedBalance!.toStringAsFixed(2)} USDT',
+                      t.t('mktBalanceAmount', {
+                        'amount': _verifiedBalance!.toStringAsFixed(2),
+                        'asset': 'USDT',
+                        'default': 'Balance: {amount} {asset}',
+                      }),
                       style: GuardianTextStyles.caption.copyWith(
                         color: Colors.white70,
                       ),
@@ -270,9 +278,11 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                isRu
-                                    ? 'Проверьте, что Withdraw отключён в настройках $_exchangeName API.'
-                                    : 'Withdraw must be disabled in $_exchangeName API settings.',
+                                t.t('mktConnectWithdrawWarning', {
+                                  'exchange': _exchangeName,
+                                  'default': 'Withdraw must be disabled in '
+                                      '{exchange} API settings.',
+                                }),
                                 style: GuardianTextStyles.caption.copyWith(
                                   color: const Color(0xFFFFCC80),
                                   fontSize: 11,
@@ -322,7 +332,8 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return isRu ? 'Введите API Key' : 'API Key is required';
+                    return t.t('mktApiKeyRequired',
+                        {'default': 'API Key is required'});
                   }
                   return null;
                 },
@@ -371,9 +382,8 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return isRu
-                        ? 'Введите API Secret'
-                        : 'API Secret is required';
+                    return t.t('mktApiSecretRequired',
+                        {'default': 'API Secret is required'});
                   }
                   return null;
                 },
@@ -415,9 +425,8 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                   ),
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) {
-                      return isRu
-                          ? 'Введите Passphrase'
-                          : 'Passphrase is required';
+                      return t.t('mktPassphraseRequired',
+                          {'default': 'Passphrase is required'});
                     }
                     return null;
                   },
@@ -450,7 +459,7 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                         ),
                       ),
                       child: Text(
-                        isRu ? 'Отмена' : 'Cancel',
+                        t.t('cancel', {'default': 'Cancel'}),
                         style: const TextStyle(color: Colors.white70),
                       ),
                     ),
@@ -479,7 +488,7 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
                               ),
                             )
                           : Text(
-                              isRu ? 'Подключить' : 'Connect',
+                              t.t('mktConnect', {'default': 'Connect'}),
                               style:
                                   const TextStyle(fontWeight: FontWeight.bold),
                             ),

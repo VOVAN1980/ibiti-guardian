@@ -20,6 +20,15 @@ class ExchangeOrderResult {
   final double executedPrice;
   final String? errorMessage;
 
+  /// Why Guardian itself refused the order, so the assistant does not have
+  /// to recognise the (translated) [errorMessage]: one of
+  /// [ExchangeOrderError]. null for success or an exchange's own error.
+  final String? errorCode;
+
+  /// The exchange minimum order value in USD, for
+  /// [ExchangeOrderError.minOrder].
+  final double? minOrderUsd;
+
   /// The entry in [ExchangeOrderHistoryStore] (set by
   /// [ExchangeOrderService.placeMarketOrder] once the exchange answered).
   final String? historyId;
@@ -30,6 +39,8 @@ class ExchangeOrderResult {
     this.executedQty = 0.0,
     this.executedPrice = 0.0,
     this.errorMessage,
+    this.errorCode,
+    this.minOrderUsd,
     this.historyId,
   });
 
@@ -39,9 +50,33 @@ class ExchangeOrderResult {
         executedQty: executedQty,
         executedPrice: executedPrice,
         errorMessage: errorMessage,
+        errorCode: errorCode,
+        minOrderUsd: minOrderUsd,
         historyId: id,
       );
 }
+
+/// Codes for [ExchangeOrderResult.errorCode].
+abstract final class ExchangeOrderError {
+  static const policyBlocked = 'policy_blocked';
+  static const dailyLimit = 'daily_limit';
+  static const pairMissing = 'pair_missing';
+  static const insufficient = 'insufficient';
+  static const minOrder = 'min_order';
+}
+
+/// "API keys not configured", in the app language.
+String _noApiKeysText() => LocalizationService.instance
+    .t('mktOrderNoApiKeys', {'default': 'API keys not configured'});
+
+/// "Network or parse error: ...", in the app language.
+String _networkErrorText(Object e) => LocalizationService.instance.t(
+    'mktOrderNetworkError',
+    {'error': e, 'default': 'Network or parse error: {error}'});
+
+/// "Execution error: ...", in the app language.
+String _execErrorText(Object e) => LocalizationService.instance.t(
+    'mktOrderExecError', {'error': e, 'default': 'Execution error: {error}'});
 
 abstract class ExchangeExecutionAdapter {
   Future<ExchangeOrderResult> executeMarketOrder({
@@ -68,7 +103,8 @@ class ExchangeOrderService {
     'gateio': GateioSpotExecutionAdapter(),
   };
 
-  ExchangeExecutionAdapter? adapterFor(String exchangeId) => _adapters[exchangeId.toLowerCase()];
+  ExchangeExecutionAdapter? adapterFor(String exchangeId) =>
+      _adapters[exchangeId.toLowerCase()];
 
   void setAdapterForTest(String exchangeId, ExchangeExecutionAdapter adapter) {
     _adapters[exchangeId.toLowerCase()] = adapter;
@@ -126,19 +162,35 @@ class ExchangeOrderService {
     required double valueUsdt,
   }) {
     final mandate = settings.mandate;
+    final t = LocalizationService.instance;
     if (!settings.allowedActions.contains(AiAction.swap)) {
-      return 'Blocked by AI Policy: trading is not allowed for the AI in AI Control.';
+      return t.t('mktAiBlockNoTrading', {
+        'default':
+            'Blocked by AI Policy: trading is not allowed for the AI in AI Control.'
+      });
     }
     if (!mandate.allowsVenue(exchangeId)) {
-      return 'Blocked by AI Policy: $exchangeId is outside the AI mandate venues.';
+      return t.t('mktAiBlockVenue', {
+        'exchange': exchangeId,
+        'default':
+            'Blocked by AI Policy: {exchange} is outside the AI mandate venues.'
+      });
     }
     final base = _baseAsset(symbol);
     if (!mandate.allowsAsset(base)) {
-      return 'Blocked by AI Policy: $base is outside the AI mandate assets.';
+      return t.t('mktAiBlockAsset', {
+        'asset': base,
+        'default':
+            'Blocked by AI Policy: {asset} is outside the AI mandate assets.'
+      });
     }
     if (isBuy && valueUsdt > mandate.maxPositionUsd) {
-      return 'Blocked by AI Policy: order value (\$${valueUsdt.toStringAsFixed(2)}) '
-          'exceeds the AI position cap of \$${mandate.maxPositionUsd.toStringAsFixed(2)}.';
+      return t.t('mktAiBlockPositionCap', {
+        'value': valueUsdt.toStringAsFixed(2),
+        'cap': mandate.maxPositionUsd.toStringAsFixed(2),
+        'default':
+            'Blocked by AI Policy: order value (\${value}) exceeds the AI position cap of \${cap}.'
+      });
     }
     return null;
   }
@@ -187,7 +239,8 @@ class ExchangeOrderService {
     final isAiOrder = isAiSource(source);
     final txValueUsdt = isBuy ? amount : amount * price;
 
-    Future<ExchangeOrderResult> blocked(String msg) async {
+    Future<ExchangeOrderResult> blocked(String msg,
+        {String code = ExchangeOrderError.policyBlocked}) async {
       await MarketMemoryService.instance.record(
         action: isBuy ? 'buy' : 'sell',
         symbol: symbol,
@@ -199,7 +252,8 @@ class ExchangeOrderService {
         reason: msg,
         rawInput: 'CEX spot order on $exchangeId',
       );
-      return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
+      return ExchangeOrderResult(
+          isSuccess: false, errorMessage: msg, errorCode: code);
     }
 
     if (isAiOrder) {
@@ -233,15 +287,24 @@ class ExchangeOrderService {
       // 1. Check if connected
       final isConnected = await ExchangeAccountStore.instance.isConnected(id);
       if (!isConnected) {
-        final msg = 'Exchange $exchangeId is not connected.';
+        final msg = LocalizationService.instance.t('mktOrderNotConnected', {
+          'exchange': exchangeId,
+          'default': 'Exchange {exchange} is not connected.',
+        });
         return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
       }
 
       // 1B. Check if active in Policy
       final settings = AiControlService.instance.settings;
-      final displayName = id == 'gateio' ? 'Gate.io' : (id == 'mexc' ? 'MEXC' : (id == 'binance' ? 'Binance' : 'OKX'));
+      final displayName = id == 'gateio'
+          ? 'Gate.io'
+          : (id == 'mexc' ? 'MEXC' : (id == 'binance' ? 'Binance' : 'OKX'));
       if (!settings.activeSources.contains(id)) {
-        final msg = '$displayName Spot выключен в Policy. Включите $displayName Spot как источник торговли.';
+        final msg = LocalizationService.instance.t('mktOrderSourceOff', {
+          'name': displayName,
+          'default': '{name} Spot is switched off in Policy. '
+              'Switch {name} Spot on as a trading source.',
+        });
         return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
       }
 
@@ -249,11 +312,24 @@ class ExchangeOrderService {
 
       // 1BB. Check if OKX pair is available in the region
       if (id == 'okx') {
-        final base = symbol.replaceAll('USDT', '').replaceAll('USDC', '').replaceAll('EUR', '').replaceAll('-', '').replaceAll('/', '').toUpperCase();
-        final region = await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
-        final bestPair = await OkxExchangeService.instance.findBestPair(base, region);
+        final base = symbol
+            .replaceAll('USDT', '')
+            .replaceAll('USDC', '')
+            .replaceAll('EUR', '')
+            .replaceAll('-', '')
+            .replaceAll('/', '')
+            .toUpperCase();
+        final region =
+            await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
+        final bestPair =
+            await OkxExchangeService.instance.findBestPair(base, region);
         if (bestPair == null) {
-          final msg = '$displayName Spot: пара $symbol недоступна для торговли в вашем регионе.';
+          final msg = LocalizationService.instance.t('mktOrderPairRegion', {
+            'name': displayName,
+            'symbol': symbol,
+            'default': '{name} Spot: the {symbol} pair is not available for '
+                'trading in your region.',
+          });
           return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
         }
         quoteAsset = bestPair.split('-')[1];
@@ -264,7 +340,15 @@ class ExchangeOrderService {
         final balance = await adapter.fetchAssetBalance(quoteAsset);
         final minTradeBal = settings.minTradeBalance;
         if (balance < minTradeBal) {
-          final msg = '$displayName Spot баланс меньше ${minTradeBal.toStringAsFixed(0)} $quoteAsset. Торговля недоступна.';
+          // The assistant tells this failure by «Insufficient» /
+          // «баланс меньше» (GuardianAssistantService._cexFailureResponse).
+          final msg = LocalizationService.instance.t('mktOrderMinBalance', {
+            'name': displayName,
+            'min': minTradeBal.toStringAsFixed(0),
+            'asset': quoteAsset,
+            'default': 'Insufficient balance: {name} Spot has less than '
+                '{min} {asset}. Trading unavailable.',
+          });
           return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
         }
       }
@@ -276,8 +360,10 @@ class ExchangeOrderService {
       // AI permissions (mode, kill switch, expiry) bind the AI's own orders
       // only: the user's own window order works in every mode.
       if (isAiOrder && !settings.isActive) {
-        return blocked(
-            'Blocked by AI Policy: JARVIS trading is disabled (Kill Switch active or permissions expired).');
+        return blocked(LocalizationService.instance.t('mktAiBlockDisabled', {
+          'default':
+              'Blocked by AI Policy: AI trading is off (Kill Switch on or permissions expired).'
+        }));
       }
 
       final delegation = DelegationController.instance;
@@ -300,14 +386,25 @@ class ExchangeOrderService {
       if (isBuy || isAiOrder) {
         if (!delegation.canSpend(txValueUsdt)) {
           return blocked(
-              'Blocked by AI Policy: Order value (\$${txValueUsdt.toStringAsFixed(2)}) exceeds remaining daily budget. ${delegation.usageSummary()}');
+              LocalizationService.instance.t('mktBlockDailyBudget', {
+                'value': txValueUsdt.toStringAsFixed(2),
+                'usage': delegation.usageSummary(),
+                'default':
+                    'Blocked: order value (\${value}) exceeds the remaining daily budget. {usage}'
+              }),
+              code: ExchangeOrderError.dailyLimit);
         }
       }
 
       // 4. Check Symbol Rules & Existence
       final rules = await adapter.getSymbolRules(normSymbol);
       if (rules == null) {
-        final msg = 'Symbol $normSymbol does not exist on $exchangeId Spot market.';
+        final msg = LocalizationService.instance.t('mktPairMissing', {
+          'symbol': normSymbol,
+          'exchange': exchangeId,
+          'default':
+              'Pair {symbol} does not exist on the {exchange} Spot market.'
+        });
         await MarketMemoryService.instance.record(
           action: isBuy ? 'buy' : 'sell',
           symbol: symbol,
@@ -319,7 +416,10 @@ class ExchangeOrderService {
           reason: msg,
           rawInput: 'CEX spot order on $exchangeId',
         );
-        return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
+        return ExchangeOrderResult(
+            isSuccess: false,
+            errorMessage: msg,
+            errorCode: ExchangeOrderError.pairMissing);
       }
 
       final double minQty = rules['minQty'] ?? 0.0;
@@ -332,7 +432,13 @@ class ExchangeOrderService {
         // Amount is USDT value we want to spend
         final balance = await adapter.fetchAssetBalance(quoteAsset);
         if (balance < amount) {
-          final msg = 'Insufficient $quoteAsset balance. Available: $balance, Required: $amount';
+          final msg = LocalizationService.instance.t('mktInsufficientBalance', {
+            'asset': quoteAsset,
+            'balance': balance,
+            'amount': amount,
+            'default':
+                'Insufficient {asset} balance. Available: {balance}, required: {amount}'
+          });
           await MarketMemoryService.instance.record(
             action: 'buy',
             symbol: symbol,
@@ -344,11 +450,19 @@ class ExchangeOrderService {
             reason: msg,
             rawInput: 'CEX spot order on $exchangeId',
           );
-          return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
+          return ExchangeOrderResult(
+              isSuccess: false,
+              errorMessage: msg,
+              errorCode: ExchangeOrderError.insufficient);
         }
 
         if (amount < minNotional) {
-          final msg = 'Order value (\$${amount.toStringAsFixed(2)}) is below the minimum required (\$${minNotional.toStringAsFixed(2)})';
+          final msg = LocalizationService.instance.t('mktBelowMinOrder', {
+            'value': amount.toStringAsFixed(2),
+            'min': minNotional.toStringAsFixed(2),
+            'default':
+                'Order value (\${value}) is below the exchange minimum (\${min}).'
+          });
           await MarketMemoryService.instance.record(
             action: 'buy',
             symbol: symbol,
@@ -360,13 +474,23 @@ class ExchangeOrderService {
             reason: msg,
             rawInput: 'CEX spot order on $exchangeId',
           );
-          return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
+          return ExchangeOrderResult(
+              isSuccess: false,
+              errorMessage: msg,
+              errorCode: ExchangeOrderError.minOrder,
+              minOrderUsd: minNotional);
         }
       } else {
         // Amount is token quantity we want to sell
         final balance = await adapter.fetchAssetBalance(baseAsset);
         if (balance < amount) {
-          final msg = 'Insufficient $baseAsset balance. Available: $balance, Required: $amount';
+          final msg = LocalizationService.instance.t('mktInsufficientBalance', {
+            'asset': baseAsset,
+            'balance': balance,
+            'amount': amount,
+            'default':
+                'Insufficient {asset} balance. Available: {balance}, required: {amount}'
+          });
           await MarketMemoryService.instance.record(
             action: 'sell',
             symbol: symbol,
@@ -378,11 +502,19 @@ class ExchangeOrderService {
             reason: msg,
             rawInput: 'CEX spot order on $exchangeId',
           );
-          return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
+          return ExchangeOrderResult(
+              isSuccess: false,
+              errorMessage: msg,
+              errorCode: ExchangeOrderError.insufficient);
         }
 
         if (amount < minQty) {
-          final msg = 'Order quantity ($amount) is below the minimum required ($minQty)';
+          final msg = LocalizationService.instance.t('mktBelowMinQty', {
+            'qty': amount,
+            'min': minQty,
+            'default':
+                'Order quantity ({qty}) is below the exchange minimum ({min}).'
+          });
           await MarketMemoryService.instance.record(
             action: 'sell',
             symbol: symbol,
@@ -394,12 +526,21 @@ class ExchangeOrderService {
             reason: msg,
             rawInput: 'CEX spot order on $exchangeId',
           );
-          return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
+          return ExchangeOrderResult(
+              isSuccess: false,
+              errorMessage: msg,
+              errorCode: ExchangeOrderError.minOrder,
+              minOrderUsd: minNotional > 0 ? minNotional : null);
         }
 
         final notionalValue = amount * price;
         if (notionalValue < minNotional) {
-          final msg = 'Order value (\$${notionalValue.toStringAsFixed(2)}) is below the minimum required (\$${minNotional.toStringAsFixed(2)})';
+          final msg = LocalizationService.instance.t('mktBelowMinOrder', {
+            'value': notionalValue.toStringAsFixed(2),
+            'min': minNotional.toStringAsFixed(2),
+            'default':
+                'Order value (\${value}) is below the exchange minimum (\${min}).'
+          });
           await MarketMemoryService.instance.record(
             action: 'sell',
             symbol: symbol,
@@ -411,7 +552,11 @@ class ExchangeOrderService {
             reason: msg,
             rawInput: 'CEX spot order on $exchangeId',
           );
-          return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
+          return ExchangeOrderResult(
+              isSuccess: false,
+              errorMessage: msg,
+              errorCode: ExchangeOrderError.minOrder,
+              minOrderUsd: minNotional);
         }
       }
 
@@ -423,8 +568,8 @@ class ExchangeOrderService {
         final pinNow = AiControlService.instance.settings.pinRequiredForAi;
         final locked = !IBITIVaultService.instance.isUnlocked;
         if (pinNow || locked) {
-          final msg = LocalizationService.instance.t(
-              pinNow ? 'aiExecStopPinTurnedOn' : 'aiExecStopVaultLocked', {
+          final msg = LocalizationService.instance
+              .t(pinNow ? 'aiExecStopPinTurnedOn' : 'aiExecStopVaultLocked', {
             'default': pinNow
                 ? 'PIN confirmation was turned on, so the AI did not place the order.'
                 : 'The wallet is locked, so the AI did not place the order.',
@@ -473,7 +618,7 @@ class ExchangeOrderService {
 
       return result.withHistoryId(historyId);
     } catch (e) {
-      final msg = 'Execution error: $e';
+      final msg = _execErrorText(e);
       _log.e(msg);
       return ExchangeOrderResult(isSuccess: false, errorMessage: msg);
     }
@@ -544,14 +689,15 @@ class MexcSpotExecutionAdapter implements ExchangeExecutionAdapter {
     try {
       final creds = await ExchangeAccountStore.instance.getCredentials('mexc');
       if (creds == null) {
-        return ExchangeOrderResult(isSuccess: false, errorMessage: 'API keys not configured');
+        return ExchangeOrderResult(
+            isSuccess: false, errorMessage: _noApiKeysText());
       }
 
       final apiKey = creds['apiKey']!;
       final secret = creds['apiSecret']!;
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      
+
       // Fetch symbol rules to get stepSize
       final normSymbol = normalizeSpotSymbol(symbol);
       final rules = await getSymbolRules(normSymbol);
@@ -586,8 +732,11 @@ class MexcSpotExecutionAdapter implements ExchangeExecutionAdapter {
 
       if (response.statusCode == 200) {
         final orderId = data['orderId']?.toString();
-        final execQty = double.tryParse(data['executedQty']?.toString() ?? '') ?? 0.0;
-        final cumQuote = double.tryParse(data['cummulativeQuoteQty']?.toString() ?? '') ?? 0.0;
+        final execQty =
+            double.tryParse(data['executedQty']?.toString() ?? '') ?? 0.0;
+        final cumQuote =
+            double.tryParse(data['cummulativeQuoteQty']?.toString() ?? '') ??
+                0.0;
         final execPrice = execQty > 0 ? cumQuote / execQty : price;
 
         return ExchangeOrderResult(
@@ -598,22 +747,29 @@ class MexcSpotExecutionAdapter implements ExchangeExecutionAdapter {
         );
       } else {
         final code = data['code'];
-        final errorMsg = data['msg']?.toString() ?? 'API error: ${response.statusCode}';
-        
+        final errorMsg =
+            data['msg']?.toString() ?? 'API error: ${response.statusCode}';
+
         final errLower = errorMsg.toLowerCase();
-        if (errLower.contains('pair not allowed') || 
-            errLower.contains('permission') || 
-            errLower.contains('api-key') || 
+        if (errLower.contains('pair not allowed') ||
+            errLower.contains('permission') ||
+            errLower.contains('api-key') ||
             errLower.contains('ip') ||
             code == -2015) {
-          final customMsg = 'Эта торговая пара не разрешена в настройках MEXC API. Откройте MEXC → API Key → Trading Pairs → добавьте $normSymbol.';
+          final customMsg =
+              LocalizationService.instance.t('mktOrderMexcPairNotAllowed', {
+            'symbol': normSymbol,
+            'default': 'This trading pair is not allowed in your MEXC API '
+                'settings. Open MEXC → API Key → Trading Pairs → add {symbol}.',
+          });
           return ExchangeOrderResult(isSuccess: false, errorMessage: customMsg);
         }
-        
+
         return ExchangeOrderResult(isSuccess: false, errorMessage: errorMsg);
       }
     } catch (e) {
-      return ExchangeOrderResult(isSuccess: false, errorMessage: 'Network or parse error: $e');
+      return ExchangeOrderResult(
+          isSuccess: false, errorMessage: _networkErrorText(e));
     }
   }
 
@@ -630,7 +786,8 @@ class MexcSpotExecutionAdapter implements ExchangeExecutionAdapter {
       final queryString = 'timestamp=$timestamp';
       final signature = _hmacSha256(secret, queryString);
 
-      final url = '$_baseUrl/api/v3/account?timestamp=$timestamp&signature=$signature';
+      final url =
+          '$_baseUrl/api/v3/account?timestamp=$timestamp&signature=$signature';
       final response = await http.get(
         Uri.parse(url),
         headers: await _getAuthHeaders(apiKey),
@@ -682,7 +839,8 @@ class MexcSpotExecutionAdapter implements ExchangeExecutionAdapter {
             minQty = double.tryParse(f['minQty']?.toString() ?? '') ?? 0.0;
             stepSize = double.tryParse(f['stepSize']?.toString() ?? '') ?? 0.0;
           } else if (type == 'MIN_NOTIONAL') {
-            minNotional = double.tryParse(f['minNotional']?.toString() ?? '') ?? 5.0;
+            minNotional =
+                double.tryParse(f['minNotional']?.toString() ?? '') ?? 5.0;
           }
         }
       }
@@ -704,7 +862,7 @@ class MexcSpotExecutionAdapter implements ExchangeExecutionAdapter {
     if (stepSize <= 0) return value.toString();
     final double factor = 1 / stepSize;
     final rounded = (value * factor).floorToDouble() / factor;
-    
+
     final stepStr = stepSize.toString();
     int decimals = 0;
     if (stepStr.contains('.')) {
@@ -723,7 +881,6 @@ String normalizeSpotSymbol(String symbol, {String quote = 'USDT'}) {
 }
 
 class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
-
   Future<String> _getBaseUrl() async {
     final region = await ExchangeAccountStore.instance.getOkxRegion();
     return region == 'eea' ? 'https://eea.okx.com' : 'https://www.okx.com';
@@ -746,7 +903,8 @@ class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
     try {
       final creds = await ExchangeAccountStore.instance.getCredentials('okx');
       if (creds == null) {
-        return ExchangeOrderResult(isSuccess: false, errorMessage: 'API keys not configured');
+        return ExchangeOrderResult(
+            isSuccess: false, errorMessage: _noApiKeysText());
       }
 
       final apiKey = creds['apiKey']!;
@@ -763,7 +921,7 @@ class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
         'ordType': 'market',
         'sz': isBuy ? amount.toStringAsFixed(2) : amount.toString(),
       };
-      
+
       final bodyStr = jsonEncode(bodyMap);
 
       final timestamp = getOkxIsoTimestamp();
@@ -802,13 +960,17 @@ class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
           }
         }
         final msg = data['msg']?.toString() ?? 'Error code $code';
-        return ExchangeOrderResult(isSuccess: false, errorMessage: 'OKX error: $msg');
+        return ExchangeOrderResult(
+            isSuccess: false,
+            errorMessage: LocalizationService.instance.t('mktOrderOkxError',
+                {'error': msg, 'default': 'OKX error: {error}'}));
       } else {
         final err = data['msg']?.toString() ?? 'HTTP ${response.statusCode}';
         return ExchangeOrderResult(isSuccess: false, errorMessage: err);
       }
     } catch (e) {
-      return ExchangeOrderResult(isSuccess: false, errorMessage: 'Execution error: $e');
+      return ExchangeOrderResult(
+          isSuccess: false, errorMessage: _execErrorText(e));
     }
   }
 
@@ -821,7 +983,7 @@ class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
       final apiKey = creds['apiKey']!;
       final secret = creds['apiSecret']!;
       final passphrase = creds['passphrase'] ?? '';
-      
+
       final baseUrl = await _getBaseUrl();
       final targetAsset = asset.toUpperCase();
 
@@ -853,7 +1015,9 @@ class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
             if (details != null) {
               for (final detail in details) {
                 if (detail['ccy'] == targetAsset) {
-                  return double.tryParse(detail['availBal']?.toString() ?? '') ?? 0.0;
+                  return double.tryParse(
+                          detail['availBal']?.toString() ?? '') ??
+                      0.0;
                 }
               }
             }
@@ -869,8 +1033,9 @@ class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
     try {
       final normSymbol = await _toOkxSymbol(symbol);
       final baseUrl = await _getBaseUrl();
-      
-      final url = '$baseUrl/api/v5/public/instruments?instType=SPOT&instId=$normSymbol';
+
+      final url =
+          '$baseUrl/api/v5/public/instruments?instType=SPOT&instId=$normSymbol';
       final response = await http.get(Uri.parse(url));
       if (response.statusCode != 200) return null;
 
@@ -906,10 +1071,15 @@ class OkxSpotExecutionAdapter implements ExchangeExecutionAdapter {
       base = clean.substring(0, clean.length - 4);
     }
 
-    final region = await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
-    final bestPair = await OkxExchangeService.instance.findBestPair(base, region);
+    final region =
+        await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
+    final bestPair =
+        await OkxExchangeService.instance.findBestPair(base, region);
     if (bestPair == null) {
-      throw Exception('Exact OKX pair is not available for this account/region.');
+      throw Exception(
+          LocalizationService.instance.t('mktOrderOkxPairNotAvailable', {
+        'default': 'Exact OKX pair is not available for this account/region.',
+      }));
     }
     return bestPair;
   }
@@ -940,16 +1110,18 @@ class BinanceSpotExecutionAdapter implements ExchangeExecutionAdapter {
     required double price,
   }) async {
     try {
-      final creds = await ExchangeAccountStore.instance.getCredentials('binance');
+      final creds =
+          await ExchangeAccountStore.instance.getCredentials('binance');
       if (creds == null) {
-        return ExchangeOrderResult(isSuccess: false, errorMessage: 'API keys not configured');
+        return ExchangeOrderResult(
+            isSuccess: false, errorMessage: _noApiKeysText());
       }
 
       final apiKey = creds['apiKey']!;
       final secret = creds['apiSecret']!;
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      
+
       // Fetch symbol rules to get stepSize
       final normSymbol = _toBinanceSymbol(symbol);
       final rules = await getSymbolRules(normSymbol);
@@ -985,8 +1157,11 @@ class BinanceSpotExecutionAdapter implements ExchangeExecutionAdapter {
 
       if (response.statusCode == 200) {
         final orderId = data['orderId']?.toString();
-        final execQty = double.tryParse(data['executedQty']?.toString() ?? '') ?? 0.0;
-        final cumQuote = double.tryParse(data['cummulativeQuoteQty']?.toString() ?? '') ?? 0.0;
+        final execQty =
+            double.tryParse(data['executedQty']?.toString() ?? '') ?? 0.0;
+        final cumQuote =
+            double.tryParse(data['cummulativeQuoteQty']?.toString() ?? '') ??
+                0.0;
         final execPrice = execQty > 0 ? cumQuote / execQty : price;
 
         return ExchangeOrderResult(
@@ -996,18 +1171,21 @@ class BinanceSpotExecutionAdapter implements ExchangeExecutionAdapter {
           executedPrice: execPrice,
         );
       } else {
-        final errorMsg = data['msg']?.toString() ?? 'API error: ${response.statusCode}';
+        final errorMsg =
+            data['msg']?.toString() ?? 'API error: ${response.statusCode}';
         return ExchangeOrderResult(isSuccess: false, errorMessage: errorMsg);
       }
     } catch (e) {
-      return ExchangeOrderResult(isSuccess: false, errorMessage: 'Network or parse error: $e');
+      return ExchangeOrderResult(
+          isSuccess: false, errorMessage: _networkErrorText(e));
     }
   }
 
   @override
   Future<double> fetchAssetBalance(String asset) async {
     try {
-      final creds = await ExchangeAccountStore.instance.getCredentials('binance');
+      final creds =
+          await ExchangeAccountStore.instance.getCredentials('binance');
       if (creds == null) return 0.0;
 
       final apiKey = creds['apiKey']!;
@@ -1017,7 +1195,8 @@ class BinanceSpotExecutionAdapter implements ExchangeExecutionAdapter {
       final queryString = 'recvWindow=60000&timestamp=$timestamp';
       final signature = _hmacSha256(secret, queryString);
 
-      final url = '$_baseUrl/api/v3/account?recvWindow=60000&timestamp=$timestamp&signature=$signature';
+      final url =
+          '$_baseUrl/api/v3/account?recvWindow=60000&timestamp=$timestamp&signature=$signature';
       final response = await http.get(
         Uri.parse(url),
         headers: await _getAuthHeaders(apiKey),
@@ -1065,7 +1244,8 @@ class BinanceSpotExecutionAdapter implements ExchangeExecutionAdapter {
             minQty = double.tryParse(f['minQty']?.toString() ?? '') ?? 0.0;
             stepSize = double.tryParse(f['stepSize']?.toString() ?? '') ?? 0.0;
           } else if (type == 'MIN_NOTIONAL' || type == 'NOTIONAL') {
-            minNotional = double.tryParse(f['minNotional']?.toString() ?? '') ?? 5.0;
+            minNotional =
+                double.tryParse(f['minNotional']?.toString() ?? '') ?? 5.0;
           }
         }
       }
@@ -1084,14 +1264,18 @@ class BinanceSpotExecutionAdapter implements ExchangeExecutionAdapter {
   }
 
   String _toBinanceSymbol(String symbol) {
-    return symbol.replaceAll('/', '').replaceAll('-', '').replaceAll('_', '').toUpperCase();
+    return symbol
+        .replaceAll('/', '')
+        .replaceAll('-', '')
+        .replaceAll('_', '')
+        .toUpperCase();
   }
 
   String _formatQuantity(double value, double stepSize) {
     if (stepSize <= 0) return value.toString();
     final double factor = 1 / stepSize;
     final rounded = (value * factor).floorToDouble() / factor;
-    
+
     final stepStr = stepSize.toString();
     int decimals = 0;
     if (stepStr.contains('.')) {
@@ -1125,9 +1309,10 @@ class GateioSpotExecutionAdapter implements ExchangeExecutionAdapter {
     required String timestamp,
   }) {
     final bodyHash = _sha512Hex(body);
-    final signatureString = '$method\n$requestPath\n$queryString\n$bodyHash\n$timestamp';
+    final signatureString =
+        '$method\n$requestPath\n$queryString\n$bodyHash\n$timestamp';
     final sign = _hmacSha512(secret, signatureString);
-    
+
     return {
       'KEY': apiKey,
       'SIGN': sign,
@@ -1145,9 +1330,11 @@ class GateioSpotExecutionAdapter implements ExchangeExecutionAdapter {
     required double price,
   }) async {
     try {
-      final creds = await ExchangeAccountStore.instance.getCredentials('gateio');
+      final creds =
+          await ExchangeAccountStore.instance.getCredentials('gateio');
       if (creds == null) {
-        return ExchangeOrderResult(isSuccess: false, errorMessage: 'API keys not configured');
+        return ExchangeOrderResult(
+            isSuccess: false, errorMessage: _noApiKeysText());
       }
 
       final apiKey = creds['apiKey']!;
@@ -1157,7 +1344,8 @@ class GateioSpotExecutionAdapter implements ExchangeExecutionAdapter {
       final rules = await getSymbolRules(normSymbol);
       final double stepSize = rules?['stepSize'] ?? 0.0;
 
-      final timestamp = (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
+      final timestamp =
+          (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
       const method = 'POST';
       const requestPath = '/api/v4/spot/orders';
       const queryString = '';
@@ -1198,8 +1386,10 @@ class GateioSpotExecutionAdapter implements ExchangeExecutionAdapter {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final orderId = data['id']?.toString();
-        final execQty = double.tryParse(data['filled_total']?.toString() ?? '') ?? 0.0;
-        final execPrice = double.tryParse(data['avg_deal_price']?.toString() ?? '') ?? price;
+        final execQty =
+            double.tryParse(data['filled_total']?.toString() ?? '') ?? 0.0;
+        final execPrice =
+            double.tryParse(data['avg_deal_price']?.toString() ?? '') ?? price;
 
         return ExchangeOrderResult(
           isSuccess: true,
@@ -1208,24 +1398,28 @@ class GateioSpotExecutionAdapter implements ExchangeExecutionAdapter {
           executedPrice: execPrice,
         );
       } else {
-        final errorMsg = data['message']?.toString() ?? 'API error: ${response.statusCode}';
+        final errorMsg =
+            data['message']?.toString() ?? 'API error: ${response.statusCode}';
         return ExchangeOrderResult(isSuccess: false, errorMessage: errorMsg);
       }
     } catch (e) {
-      return ExchangeOrderResult(isSuccess: false, errorMessage: 'Network or parse error: $e');
+      return ExchangeOrderResult(
+          isSuccess: false, errorMessage: _networkErrorText(e));
     }
   }
 
   @override
   Future<double> fetchAssetBalance(String asset) async {
     try {
-      final creds = await ExchangeAccountStore.instance.getCredentials('gateio');
+      final creds =
+          await ExchangeAccountStore.instance.getCredentials('gateio');
       if (creds == null) return 0.0;
 
       final apiKey = creds['apiKey']!;
       final secret = creds['apiSecret']!;
 
-      final timestamp = (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
+      final timestamp =
+          (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
       const method = 'GET';
       const requestPath = '/api/v4/spot/accounts';
       const queryString = '';
@@ -1268,9 +1462,11 @@ class GateioSpotExecutionAdapter implements ExchangeExecutionAdapter {
       if (response.statusCode != 200) return null;
 
       final data = jsonDecode(response.body);
-      final int precision = int.tryParse(data['amount_precision']?.toString() ?? '') ?? 4;
+      final int precision =
+          int.tryParse(data['amount_precision']?.toString() ?? '') ?? 4;
       final double stepSize = 1 / pow(10, precision);
-      final double minQuoteAmount = double.tryParse(data['min_quote_amount']?.toString() ?? '') ?? 1.0;
+      final double minQuoteAmount =
+          double.tryParse(data['min_quote_amount']?.toString() ?? '') ?? 1.0;
 
       return {
         'symbol': data['id'],
@@ -1286,7 +1482,11 @@ class GateioSpotExecutionAdapter implements ExchangeExecutionAdapter {
   }
 
   String _toGateioSymbol(String symbol) {
-    final clean = symbol.replaceAll('/', '').replaceAll('-', '').replaceAll('_', '').toUpperCase();
+    final clean = symbol
+        .replaceAll('/', '')
+        .replaceAll('-', '')
+        .replaceAll('_', '')
+        .toUpperCase();
     for (final quote in ['USDT', 'USDC', 'BTC', 'ETH', 'EUR']) {
       if (clean.endsWith(quote)) {
         final base = clean.substring(0, clean.length - quote.length);
@@ -1306,7 +1506,7 @@ class GateioSpotExecutionAdapter implements ExchangeExecutionAdapter {
     if (stepSize <= 0) return value.toString();
     final double factor = 1 / stepSize;
     final rounded = (value * factor).floorToDouble() / factor;
-    
+
     final stepStr = stepSize.toString();
     int decimals = 0;
     if (stepStr.contains('.')) {

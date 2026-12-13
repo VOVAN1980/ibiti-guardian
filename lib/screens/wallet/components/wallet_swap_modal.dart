@@ -8,6 +8,10 @@ import 'package:ibiti_guardian/utils/token_symbol_normalizer.dart';
 import 'package:ibiti_guardian/utils/insufficient_funds.dart';
 
 import 'package:flutter/material.dart';
+import 'package:ibiti_guardian/utils/native_send_reserve.dart';
+import 'package:ibiti_guardian/utils/swap_quote_fee.dart';
+import 'package:ibiti_guardian/services/swap/swap_provider.dart'
+    show QuoteResponse;
 import 'package:flutter/services.dart';
 import 'package:ibiti_guardian/models/wallet_asset.dart';
 import 'package:ibiti_guardian/models/assistant_directive.dart';
@@ -33,7 +37,6 @@ import 'package:ibiti_guardian/services/voice/voice_turn_controller.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/market/token_discovery_service.dart';
 import 'package:ibiti_guardian/services/voice/tts_service.dart';
-import 'package:ibiti_guardian/services/settings/settings_service.dart';
 
 /// Native token logo URLs — shared by swap modal and token picker.
 const _nativeTokenLogos = <String, String>{
@@ -239,15 +242,52 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
     return _estimatedOutput! * _toAsset!.priceUsd;
   }
 
-  double get _estimatedNetworkFeeUsd {
-    final notional = (_fromAsset?.priceUsd ?? _nativePriceUsd) * _inputAmount;
-    return (notional * 0.0025).clamp(0.35, 12.0);
+  /// The coin being sold, the network's own coin included.
+  WalletAsset? get _fromDisplayAsset {
+    if (_fromAsset != null) return _fromAsset;
+    for (final asset in _assets) {
+      if (asset.isNative) return asset;
+    }
+    return null;
   }
 
-  double get _estimatedPriceImpactPct {
-    if (_inputAmount <= 0) return 0.0;
-    return (_inputAmount / 2500).clamp(0.02, 1.75);
+  static String _amountDown(double value, int decimals) =>
+      amountDownText(value, decimals);
+
+  /// Max: the whole token balance; for the network's own coin, the balance
+  /// minus a swap-fee reserve, so the swap can still pay its network fee.
+  Future<void> _fillMax() async {
+    final asset = _fromDisplayAsset;
+    if (asset == null) return;
+    HapticFeedback.lightImpact();
+    if (!asset.isNative) {
+      setState(() => _amountController.text =
+          _amountDown(asset.balance - 1e-12, asset.decimals));
+      return;
+    }
+    final chainKey = _swapChainKey;
+    final reserve = await NativeSendReserve.forChain(chainKey, swap: true);
+    if (!mounted || chainKey != _swapChainKey) return;
+    final sendable = asset.balance - reserve;
+    if (sendable <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(LocalizationService.instance.t('walletSendNoFeeRoom', {
+          'symbol': asset.symbol,
+          'default':
+              'Not enough {symbol} to cover the network fee. Top up a little {symbol} first.',
+        })),
+        backgroundColor: GuardianColors.danger,
+      ));
+      return;
+    }
+    setState(
+        () => _amountController.text = _amountDown(sendable, _nativeDecimals));
   }
+
+  String? _quoteFeeText(QuoteResponse quote) => swapQuoteFeeText(quote,
+      chainKey: _swapChainKey,
+      nativeSymbol: _nativeSymbol,
+      nativePriceUsd: _nativePriceUsd);
 
   String get _nativeSymbol =>
       PrivyChainRegistry.getChain(_swapChainKey).nativeSymbol ?? 'ETH';
@@ -344,11 +384,10 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
 
     // Start animation and narration together — after AI speech ended.
     _startGuideAnimation();
-    final lang =
-        SettingsService.instance.settings.languageCode.trim().toLowerCase();
-    final text = lang.startsWith('ru')
-        ? 'Выберите токен для обмена и сумму, укажите токен получения, затем нажмите обмен.'
-        : 'Select the token to swap and the amount, choose the destination token, then tap swap.';
+    final text = LocalizationService.instance.t('scrSwapGuideVoice', {
+      'default':
+          'Select the token to swap and the amount, choose the destination token, then tap swap.'
+    });
     TtsService.instance.speak(text);
   }
 
@@ -871,7 +910,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final fromSymbol = _fromAsset?.symbol ?? _nativeSymbol;
     final toSymbol = _toAsset?.symbol ?? '—';
-    final fromBalance = _fromAsset?.balance;
+    final fromBalance = _fromDisplayAsset?.balance;
     final estimatedOutputUsd = _estimatedOutputUsd;
 
     return Padding(
@@ -1017,13 +1056,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                       onChanged: (_) => setState(() {}),
                       onPickToken: () => _pickToken(true),
                       onMax: fromBalance != null && fromBalance > 0
-                          ? () {
-                              HapticFeedback.lightImpact();
-                              setState(() {
-                                _amountController.text =
-                                    fromBalance.toStringAsFixed(4);
-                              });
-                            }
+                          ? _fillMax
                           : null,
                     ),
                   ),
@@ -1138,7 +1171,8 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              'Best route',
+                              LocalizationService.instance.t(
+                                  'swapBestRoute', {'default': 'Best route'}),
                               style: TextStyle(
                                 color: GuardianColors.success,
                                 fontSize: 10,
@@ -1169,20 +1203,6 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                             label: LocalizationService.instance
                                 .t('swapSlippageTol'),
                             value: '$_slippage%'),
-                        const SizedBox(height: 6),
-                        _FeeRow(
-                          label:
-                              LocalizationService.instance.t('swapNetworkFee'),
-                          value:
-                              '\$${_estimatedNetworkFeeUsd.toStringAsFixed(2)}',
-                        ),
-                        const SizedBox(height: 6),
-                        _FeeRow(
-                          label:
-                              LocalizationService.instance.t('swapPriceImpact'),
-                          value:
-                              '${_estimatedPriceImpactPct.toStringAsFixed(2)}%',
-                        ),
                       ],
                     ),
                   ),
@@ -1218,7 +1238,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                   icon: const Icon(Icons.swap_horiz_rounded, size: 20),
                   label: Text(
                     LocalizationService.instance
-                        .t('swapCta', {'default': 'Обмен'}),
+                        .t('swapCta', {'default': 'Swap'}),
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w700),
                   ),
@@ -1240,7 +1260,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                 icon: const Icon(Icons.smart_toy_outlined, size: 16),
                 label: Text(
                   LocalizationService.instance
-                      .t('swapAskAi', {'default': 'Спросить AI Ассистента'}),
+                      .t('swapAskAi', {'default': 'Ask the AI assistant'}),
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.textTertiary),
                 ),
@@ -1253,7 +1273,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
         return _flowStatusCard(
           icon: Icons.search_rounded,
           label: LocalizationService.instance
-              .t('swapQuoting', {'default': 'Получаю маршрут...'}),
+              .t('swapQuoting', {'default': 'Getting a route...'}),
           showSpinner: true,
         );
 
@@ -1264,7 +1284,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
         return _flowStatusCard(
           icon: Icons.lock_open_rounded,
           label: LocalizationService.instance
-              .t('swapApproving', {'default': 'Одобряю токен...'}),
+              .t('swapApproving', {'default': 'Approving the token...'}),
           showSpinner: true,
         );
 
@@ -1274,7 +1294,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
             _flowStatusCard(
               icon: Icons.check_circle_outline_rounded,
               label: LocalizationService.instance.t('swapApproveSubmitted',
-                  {'default': 'Approve отправлен. Подождите подтверждение.'}),
+                  {'default': 'Approval sent. Wait for confirmation.'}),
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -1290,7 +1310,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                 ),
                 child: Text(
                   LocalizationService.instance
-                      .t('swapContinue', {'default': 'Продолжить обмен'}),
+                      .t('swapContinue', {'default': 'Continue swap'}),
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700),
                 ),
@@ -1303,7 +1323,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
         return _flowStatusCard(
           icon: Icons.swap_horiz_rounded,
           label: LocalizationService.instance
-              .t('swapExecuting', {'default': 'Выполняю обмен...'}),
+              .t('swapExecuting', {'default': 'Swapping...'}),
           showSpinner: true,
         );
 
@@ -1400,6 +1420,13 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                 label: LocalizationService.instance.t('swapSlippageTol'),
                 value: '$_slippage%',
               ),
+              if (_quoteFeeText(quote) != null) ...[
+                const SizedBox(height: 6),
+                _FeeRow(
+                  label: LocalizationService.instance.t('swapNetworkFee'),
+                  value: _quoteFeeText(quote)!,
+                ),
+              ],
               if (quote.priceImpactPct > 0) ...[
                 const SizedBox(height: 6),
                 _FeeRow(
@@ -1431,7 +1458,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
             ),
             child: Text(
               LocalizationService.instance
-                  .t('swapConfirm', {'default': 'Подтвердить обмен'}),
+                  .t('swapConfirm', {'default': 'Confirm Swap'}),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
@@ -1440,7 +1467,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
         TextButton(
           onPressed: _resetSwapFlow,
           child: Text(
-            LocalizationService.instance.t('swapCancel', {'default': 'Отмена'}),
+            LocalizationService.instance.t('swapCancel', {'default': 'Cancel'}),
             style: GuardianTextStyles.caption
                 .copyWith(color: GuardianColors.textTertiary),
           ),
@@ -1466,7 +1493,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
               const SizedBox(height: 8),
               Text(
                 LocalizationService.instance
-                    .t('swapSuccess', {'default': 'Обмен выполнен'}),
+                    .t('swapSuccess', {'default': 'Swap done'}),
                 style: GuardianTextStyles.bodyPrimary.copyWith(
                   fontWeight: FontWeight.w700,
                   color: GuardianColors.success,
@@ -1536,8 +1563,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                   borderRadius: BorderRadius.circular(16)),
             ),
             child: Text(
-              LocalizationService.instance
-                  .t('btnClose', {'default': 'Закрыть'}),
+              LocalizationService.instance.t('btnClose', {'default': 'Close'}),
               style: GuardianTextStyles.caption
                   .copyWith(color: GuardianColors.textSecondary),
             ),
@@ -1564,7 +1590,9 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  _swapError ?? 'Unknown error',
+                  _swapError ??
+                      LocalizationService.instance.t(
+                          'scrSwapUnknownError', {'default': 'Unknown error'}),
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.danger, height: 1.3),
                   maxLines: 4,
@@ -1588,7 +1616,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                 ),
                 child: Text(
                   LocalizationService.instance
-                      .t('swapRetry', {'default': 'Повторить'}),
+                      .t('swapRetry', {'default': 'Retry'}),
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.textSecondary),
                 ),
@@ -1600,7 +1628,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                 onPressed: _openAiHelper,
                 child: Text(
                   LocalizationService.instance
-                      .t('swapAskAi', {'default': 'Спросить AI'}),
+                      .t('swapAskAi', {'default': 'Ask the AI assistant'}),
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.accent),
                 ),
@@ -1673,8 +1701,10 @@ class _TokenAmountBox extends StatelessWidget {
               if (balance != null) ...[
                 const SizedBox(width: 8),
                 Text(
-                  LocalizationService.instance.t('swapBalance',
-                      {'b': balance!.toStringAsFixed(4), 'sym': symbol}),
+                  LocalizationService.instance.t('swapBalance', {
+                    'b': _WalletSwapModalState._amountDown(balance!, 8),
+                    'sym': symbol
+                  }),
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.textSecondary),
                 ),
@@ -1790,14 +1820,20 @@ class _FeeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Long values (e.g. a fee in coin + USD) wrap under their own column
+    // instead of running past the card edge.
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
             style: GuardianTextStyles.caption.copyWith(color: Colors.white70)),
-        const Spacer(),
-        Text(value,
-            style: GuardianTextStyles.caption
-                .copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(value,
+              textAlign: TextAlign.right,
+              style: GuardianTextStyles.caption
+                  .copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+        ),
       ],
     );
   }
@@ -1864,6 +1900,14 @@ class _SwapTokenPickerSheetState extends State<_SwapTokenPickerSheet> {
 
   String get _nativeSymbol =>
       PrivyChainRegistry.getChain(_localChainKey).nativeSymbol ?? 'ETH';
+
+  /// The network's own coin as held in the wallet (for its balance line).
+  WalletAsset? get _nativeHeld {
+    for (final a in _walletAssets) {
+      if (a.isNative) return a;
+    }
+    return null;
+  }
 
   int get _nativeDecimals {
     switch (_localChainKey) {
@@ -2192,11 +2236,14 @@ class _SwapTokenPickerSheetState extends State<_SwapTokenPickerSheet> {
         // ── Section: Your tokens ──
         _sectionHeader(LocalizationService.instance
             .t('swapYourTokens', {'default': 'Your tokens'})),
-        // Native token
+        // Native token, with its balance like the other coins.
         _TokenListTile(
           symbol: _nativeSymbol,
           name: LocalizationService.instance
               .t('swapNativeToken', {'default': 'Native token'}),
+          subtitle: _nativeHeld == null
+              ? null
+              : '${_WalletSwapModalState._amountDown(_nativeHeld!.balance, _nativeDecimals)} · \$${_nativeHeld!.valueUsd.toStringAsFixed(2)}',
           logoUrl: _nativeTokenLogos[_nativeSymbol],
           onTap: () {
             widget.onChainSelected?.call(_localChainKey);
@@ -2210,7 +2257,7 @@ class _SwapTokenPickerSheetState extends State<_SwapTokenPickerSheet> {
                 symbol: a.symbol,
                 name: a.name,
                 subtitle:
-                    '${a.balance.toStringAsFixed(4)} · \$${a.valueUsd.toStringAsFixed(2)}',
+                    '${_WalletSwapModalState._amountDown(a.balance, a.decimals)} · \$${a.valueUsd.toStringAsFixed(2)}',
                 logoUrl: a.logoUrl,
                 onTap: () {
                   widget.onChainSelected?.call(_localChainKey);
@@ -2351,7 +2398,6 @@ class _TokenListTile extends StatelessWidget {
   final String? subtitle;
   final String? logoUrl;
   final String? badge;
-  final Widget? iconWidget;
   final bool enabled;
   final bool isVerified;
   final VoidCallback? onTap;
@@ -2362,7 +2408,6 @@ class _TokenListTile extends StatelessWidget {
     this.subtitle,
     this.logoUrl,
     this.badge,
-    this.iconWidget,
     this.enabled = true,
     this.isVerified = false,
     this.onTap,
@@ -2380,22 +2425,21 @@ class _TokenListTile extends StatelessWidget {
             color: GuardianColors.surfaceElevated,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: iconWidget ??
-              (logoUrl != null
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.network(
-                        logoUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.token_rounded,
-                          color: GuardianColors.textTertiary,
-                          size: 20,
-                        ),
-                      ),
-                    )
-                  : const Icon(Icons.token_rounded,
-                      color: GuardianColors.textTertiary, size: 20)),
+          child: logoUrl != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.network(
+                    logoUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.token_rounded,
+                      color: GuardianColors.textTertiary,
+                      size: 20,
+                    ),
+                  ),
+                )
+              : const Icon(Icons.token_rounded,
+                  color: GuardianColors.textTertiary, size: 20),
         ),
         title: Row(
           children: [

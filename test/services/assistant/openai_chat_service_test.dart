@@ -25,6 +25,8 @@ import 'package:ibiti_guardian/services/security/system_status_service.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/i18n_test_strings.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -78,6 +80,7 @@ void main() {
   }
 
   setUp(() {
+    loadTestStrings();
     // Fresh storage per test: saved Safe Scan results must not leak.
     SharedPreferences.setMockInitialValues({});
     requests = [];

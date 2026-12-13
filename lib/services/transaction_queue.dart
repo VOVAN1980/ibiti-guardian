@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:ibiti_guardian/models/approval.dart';
 import 'package:ibiti_guardian/models/gas_estimation_result.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/revoke_service.dart';
 import 'package:ibiti_guardian/services/security/security_event_service.dart';
 import 'package:ibiti_guardian/models/security_event.dart';
@@ -121,9 +122,13 @@ class TransactionQueue {
               severity: 'low',
               timestamp: DateTime.now(),
               walletAddress: job.approval.walletAddress,
-              title: 'Revoke Successful',
-              message:
-                  'Permission revoked for ${job.approval.tokenSymbol} on ${job.approval.spender}',
+              title: LocalizationService.instance
+                  .t('spkRevokeDoneTitle', {'default': 'Revoke Successful'}),
+              message: LocalizationService.instance.t('spkRevokeDoneMessage', {
+                'token': job.approval.tokenSymbol,
+                'spender': job.approval.spender,
+                'default': 'Permission revoked for {token} on {spender}',
+              }),
               metadata: {
                 'token': job.approval.token,
                 'spender': job.approval.spenderAddress,

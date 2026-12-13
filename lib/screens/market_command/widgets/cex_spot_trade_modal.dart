@@ -228,7 +228,9 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
             _executedQty = result.executedQty > 0 ? result.executedQty : _totalToken;
             _executedPrice = result.executedPrice > 0 ? result.executedPrice : _assetPrice;
           } else {
-            _errorMessage = result.errorMessage ?? 'Execution failed';
+            _errorMessage = result.errorMessage ??
+                LocalizationService.instance.t(
+                    'mktExecutionFailed', {'default': 'Execution failed'});
             _isConfirming = false;
           }
         });
@@ -261,8 +263,6 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
 
   @override
   Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final isRu = locale == 'ru' || locale == 'uk';
     final mode = AiControlService.instance.settings.mode;
 
     return Container(
@@ -288,15 +288,15 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
         child: _isSuccess
-            ? _buildSuccessState(isRu)
+            ? _buildSuccessState()
             : _isConfirming
-                ? _buildConfirmationState(isRu)
-                : _buildMainState(isRu, mode),
+                ? _buildConfirmationState()
+                : _buildMainState(mode),
       ),
     );
   }
 
-  Widget _buildMainState(bool isRu, AiMode mode) {
+  Widget _buildMainState(AiMode mode) {
     // This window is the user's own order: it works in every AI mode, also
     // in «Советник» (the AI only advises there), and always asks the PIN.
     final t = LocalizationService.instance;
@@ -377,7 +377,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          isRu ? 'КУПИТЬ' : 'BUY',
+                          t.t('mktTabBuy', {'default': 'BUY'}),
                           style: GuardianTextStyles.button.copyWith(
                             color: _isBuy ? Colors.black : Colors.white,
                             fontSize: 14,
@@ -399,7 +399,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          isRu ? 'ПРОДАТЬ' : 'SELL',
+                          t.t('mktTabSell', {'default': 'SELL'}),
                           style: GuardianTextStyles.button.copyWith(
                             color: !_isBuy ? Colors.white : Colors.white70,
                             fontSize: 14,
@@ -418,9 +418,10 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  isRu
-                      ? 'Цена: \$${_assetPrice.toStringAsFixed(4)}'
-                      : 'Price: \$${_assetPrice.toStringAsFixed(4)}',
+                  t.t('mktPriceLabel', {
+                    'price': _assetPrice.toStringAsFixed(4),
+                    'default': 'Price: \${price}',
+                  }),
                   style: GuardianTextStyles.caption,
                 ),
                 _isLoadingBalance
@@ -436,16 +437,18 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                                 .keyRejectionFor(_exchangeId) !=
                             null
                         ? Text(
-                            isRu
-                                ? 'Биржа отклонила API-ключ'
-                                : 'API key rejected by the exchange',
+                            t.t('mktApiKeyRejected', {
+                              'default': 'API key rejected by the exchange',
+                            }),
                             style: GuardianTextStyles.caption
                                 .copyWith(color: Colors.orangeAccent),
                           )
                         : Text(
-                            isRu
-                                ? 'Доступно: ${_usdtBalance.toStringAsFixed(2)} $_quoteAsset'
-                                : 'Available: ${_usdtBalance.toStringAsFixed(2)} $_quoteAsset',
+                            t.t('mktAvailable', {
+                              'amount': _usdtBalance.toStringAsFixed(2),
+                              'asset': _quoteAsset,
+                              'default': 'Available: {amount} {asset}',
+                            }),
                             style: GuardianTextStyles.caption
                                 .copyWith(color: Colors.white70),
                           ),
@@ -456,8 +459,14 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
             // ── Amount Input ───────────────────────────────────────────────────
             Text(
               _isBuy
-                  ? (isRu ? 'Сумма покупки ($_quoteAsset)' : 'Buy amount ($_quoteAsset)')
-                  : (isRu ? 'Количество ${widget.asset.symbol}' : 'Amount (${widget.asset.symbol})'),
+                  ? t.t('mktBuyAmountLabel', {
+                      'asset': _quoteAsset,
+                      'default': 'Buy amount ({asset})',
+                    })
+                  : t.t('mktSellAmountLabel', {
+                      'asset': widget.asset.symbol,
+                      'default': 'Amount ({asset})',
+                    }),
               style: GuardianTextStyles.caption.copyWith(
                 color: GuardianColors.textSecondary,
                 fontWeight: FontWeight.bold,
@@ -491,12 +500,13 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
               validator: (val) {
                 if (val == null || val.trim().isEmpty) {
                   return _isBuy
-                      ? (isRu ? 'Введите сумму покупки' : 'Enter buy amount')
-                      : (isRu ? 'Введите количество' : 'Enter amount');
+                      ? t.t('mktEnterBuyAmount', {'default': 'Enter buy amount'})
+                      : t.t('mktEnterAmount', {'default': 'Enter amount'});
                 }
                 final amount = double.tryParse(val.replaceAll(',', '.')) ?? 0.0;
                 if (amount <= 0) {
-                  return isRu ? 'Сумма должна быть больше 0' : 'Amount must be greater than 0';
+                  return t.t('mktAmountPositive',
+                      {'default': 'Amount must be greater than 0'});
                 }
                 return _shortfall;
               },
@@ -521,8 +531,8 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
               children: [
                 Text(
                   _isBuy
-                      ? (isRu ? 'Получите (примерно):' : 'Receive (approx):')
-                      : (isRu ? 'Всего (примерно):' : 'Total (approx):'),
+                      ? t.t('mktReceiveApprox', {'default': 'Receive (approx):'})
+                      : t.t('mktTotalApprox', {'default': 'Total (approx):'}),
                   style: GuardianTextStyles.caption,
                 ),
                 Text(
@@ -590,9 +600,9 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
 
             // ── Real Execution Disclaimer ──────────────────────────────────────
             Text(
-              isRu
-                  ? 'Ордер будет исполнен на вашем реальном CEX-аккаунте.'
-                  : 'Order will be executed on your real CEX account.',
+              t.t('mktRealCexDisclaimer', {
+                'default': 'Order will be executed on your real CEX account.',
+              }),
               textAlign: TextAlign.center,
               style: GuardianTextStyles.caption.copyWith(
                 color: Colors.white54,
@@ -631,7 +641,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                       ),
                     ),
                     child: Text(
-                      isRu ? 'Отмена' : 'Cancel',
+                      t.t('cancel', {'default': 'Cancel'}),
                       style: const TextStyle(color: Colors.white70),
                     ),
                   ),
@@ -664,8 +674,8 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                           )
                         : Text(
                             _isBuy
-                                ? (isRu ? 'Купить' : 'Buy')
-                                : (isRu ? 'Продать' : 'Sell'),
+                                ? t.t('marketBtnBuy', {'default': 'Buy'})
+                                : t.t('marketBtnSell', {'default': 'Sell'}),
                             style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                   ),
@@ -677,7 +687,8 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
     );
   }
 
-  Widget _buildConfirmationState(bool isRu) {
+  Widget _buildConfirmationState() {
+    final t = LocalizationService.instance;
     return Column(
       key: const ValueKey('confirm_state'),
       mainAxisSize: MainAxisSize.min,
@@ -688,7 +699,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
             const Icon(Icons.security, color: Color(0xFFFF9100), size: 24),
             const SizedBox(width: 10),
             Text(
-              isRu ? 'Подтверждение ордера' : 'Confirm Order',
+              t.t('mktConfirmOrderTitle', {'default': 'Confirm Order'}),
               style: GuardianTextStyles.headline,
             ),
           ],
@@ -702,33 +713,35 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
           ),
           child: Column(
             children: [
-              _buildDetailRow(isRu ? 'Биржа' : 'Exchange', _exchangeName),
+              _buildDetailRow(
+                  t.t('mktExchangeLabel', {'default': 'Exchange'}),
+                  _exchangeName),
               const Divider(color: Colors.white12, height: 20),
               _buildDetailRow(
-                isRu ? 'Тип ордера' : 'Order Type',
-                _isBuy 
-                    ? (isRu ? 'ПОКУПКА (Market)' : 'BUY (Market)') 
-                    : (isRu ? 'ПРОДАЖА (Market)' : 'SELL (Market)')
+                t.t('mktOrderType', {'default': 'Order Type'}),
+                _isBuy
+                    ? t.t('mktOrderTypeBuyMarket', {'default': 'BUY (Market)'})
+                    : t.t('mktOrderTypeSellMarket', {'default': 'SELL (Market)'}),
               ),
               const Divider(color: Colors.white12, height: 20),
               if (_isBuy) ...[
                 _buildDetailRow(
-                  isRu ? 'Потратить' : 'Spend',
+                  t.t('mktSpend', {'default': 'Spend'}),
                   '${_totalUsdt.toStringAsFixed(2)} $_quoteAsset',
                 ),
                 const Divider(color: Colors.white12, height: 20),
                 _buildDetailRow(
-                  isRu ? 'Получить (прим.)' : 'Receive (approx)',
+                  t.t('mktReceiveApproxShort', {'default': 'Receive (approx)'}),
                   '${_totalToken.toStringAsFixed(6)} ${widget.asset.symbol}',
                 ),
               ] else ...[
                 _buildDetailRow(
-                  isRu ? 'Продать' : 'Sell',
+                  t.t('marketBtnSell', {'default': 'Sell'}),
                   '${_totalToken.toStringAsFixed(6)} ${widget.asset.symbol}',
                 ),
                 const Divider(color: Colors.white12, height: 20),
                 _buildDetailRow(
-                  isRu ? 'Получить (прим.)' : 'Receive (approx)',
+                  t.t('mktReceiveApproxShort', {'default': 'Receive (approx)'}),
                   '${_totalUsdt.toStringAsFixed(2)} $_quoteAsset',
                 ),
               ],
@@ -749,7 +762,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                   ),
                 ),
                 child: Text(
-                  isRu ? 'Назад' : 'Back',
+                  t.t('mktBack', {'default': 'Back'}),
                   style: const TextStyle(color: Colors.white70),
                 ),
               ),
@@ -776,7 +789,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                         ),
                       )
                     : Text(
-                        isRu ? 'Подтвердить' : 'Confirm',
+                        t.t('mktConfirm', {'default': 'Confirm'}),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
               ),
@@ -787,12 +800,20 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
     );
   }
 
-  Widget _buildSuccessState(bool isRu) {
+  Widget _buildSuccessState() {
+    final t = LocalizationService.instance;
     final symbol = widget.asset.symbol;
-    final priceStr = _executedPrice > 0 ? '\n\nЦена: \$${_executedPrice.toStringAsFixed(4)}' : '';
-    final priceStrEn = _executedPrice > 0 ? '\n\nPrice: \$${_executedPrice.toStringAsFixed(4)}' : '';
-    final idStr = '\nID ордера: ${_orderId ?? "N/A"}';
-    final idStrEn = '\nOrder ID: ${_orderId ?? "N/A"}';
+    final priceStr = _executedPrice > 0
+        ? '\n\n${t.t('mktPriceLabel', {
+            'price': _executedPrice.toStringAsFixed(4),
+            'default': 'Price: \${price}',
+          })}'
+        : '';
+    final idStr = '\n${t.t('mktOrderIdLabel', {
+      'id': _orderId ?? 'N/A',
+      'default': 'Order ID: {id}',
+    })}';
+    final tail = '$priceStr$idStr';
 
     String text;
     if (_executedQty > 1e-8) {
@@ -808,19 +829,48 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
           qtyStr = qtyStr.substring(0, qtyStr.length - 1);
         }
       }
-      text = isRu
-          ? 'Рыночный ордер на ${_isBuy ? 'покупку' : 'продажу'} $qtyStr $symbol через $_exchangeName Spot успешно исполнен.$priceStr$idStr'
-          : 'Market ${_isBuy ? 'BUY' : 'SELL'} order of $qtyStr $symbol via $_exchangeName Spot successfully executed.$priceStrEn$idStrEn';
+      final args = {
+        'qty': qtyStr,
+        'symbol': symbol,
+        'exchange': _exchangeName,
+      };
+      text = (_isBuy
+              ? t.t('mktOrderDoneBuyQty', {
+                  ...args,
+                  'default': 'Market BUY order of {qty} {symbol} via '
+                      '{exchange} Spot successfully executed.',
+                })
+              : t.t('mktOrderDoneSellQty', {
+                  ...args,
+                  'default': 'Market SELL order of {qty} {symbol} via '
+                      '{exchange} Spot successfully executed.',
+                })) +
+          tail;
     } else {
       if (_isBuy && widget.initialAmount != null && widget.initialAmount! > 0.0) {
         final amountStr = '\$${widget.initialAmount!.toStringAsFixed(2)}';
-        text = isRu
-            ? 'Рыночный ордер на покупку $symbol на $amountStr через $_exchangeName Spot успешно исполнен.$priceStr$idStr'
-            : 'Market BUY order of $symbol for $amountStr via $_exchangeName Spot successfully executed.$priceStrEn$idStrEn';
+        text = t.t('mktOrderDoneBuyUsd', {
+              'symbol': symbol,
+              'amount': amountStr,
+              'exchange': _exchangeName,
+              'default': 'Market BUY order of {symbol} for {amount} via '
+                  '{exchange} Spot successfully executed.',
+            }) +
+            tail;
       } else {
-        text = isRu
-            ? 'Рыночный ордер на ${_isBuy ? 'покупку' : 'продажу'} $symbol через $_exchangeName Spot успешно исполнен.$priceStr$idStr'
-            : 'Market ${_isBuy ? 'BUY' : 'SELL'} order of $symbol via $_exchangeName Spot successfully executed.$priceStrEn$idStrEn';
+        final args = {'symbol': symbol, 'exchange': _exchangeName};
+        text = (_isBuy
+                ? t.t('mktOrderDoneBuy', {
+                    ...args,
+                    'default': 'Market BUY order of {symbol} via {exchange} '
+                        'Spot successfully executed.',
+                  })
+                : t.t('mktOrderDoneSell', {
+                    ...args,
+                    'default': 'Market SELL order of {symbol} via {exchange} '
+                        'Spot successfully executed.',
+                  })) +
+            tail;
       }
     }
 
@@ -836,7 +886,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
         ),
         const SizedBox(height: 16),
         Text(
-          isRu ? 'Ордер Исполнен' : 'Order Executed',
+          t.t('mktOrderExecutedTitle', {'default': 'Order Executed'}),
           textAlign: TextAlign.center,
           style: GuardianTextStyles.titleMedium.copyWith(color: GuardianColors.success),
         ),
@@ -857,7 +907,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
             ),
           ),
           child: Text(
-            isRu ? 'Готово' : 'Done',
+            t.t('mktDone', {'default': 'Done'}),
             style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
           ),
         ),

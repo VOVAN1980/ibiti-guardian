@@ -38,6 +38,7 @@ import 'package:ibiti_guardian/services/security/approval_scan_service.dart';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/models/approval.dart';
 import 'package:ibiti_guardian/services/voice/ai_voice.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 
 /// Resolves user intent into structured JSON with [chatModel]
 /// (OpenAI Chat Completions).
@@ -76,6 +77,11 @@ class OpenAIChatService {
 
   // Ref-counted activity stack: prevents flicker when multiple tools run.
   int _activityDepth = 0;
+
+  /// An activity status in the app language.
+  static String _activityText(String key, String english,
+          [Map<String, Object> args = const {}]) =>
+      LocalizationService.instance.t(key, {...args, 'default': english});
 
   void _setActivity(String? status) {
     if (status != null) {
@@ -232,23 +238,30 @@ class OpenAIChatService {
         ' out=${usage is Map ? usage['completion_tokens'] : '?'}');
   }
 
-  /// Russian if the message (or, when it gives no hint, the app) is Russian.
-  static bool _isRu(String input, String languageCode) {
+  /// The language of the message (or, when it gives no hint, the app's):
+  /// the fallback replies below follow it (see [LocalizationService.tIn]).
+  static String _replyLang(String input, String languageCode) {
     final detected = LanguageDetector.detect(input);
-    final code = detected.isNotEmpty ? detected : languageCode;
-    return code.startsWith('ru');
+    return detected.isNotEmpty ? detected : languageCode;
   }
+
+  /// A fallback reply text in [lang]; [english] is the fallback text.
+  static String _say(String lang, String key, String english) =>
+      LocalizationService.instance.tIn(lang, key, {'default': english});
+
+  /// Picks the key of a spoken line in the grammatical gender of the voice
+  /// chosen in Settings ([AiVoice]): [male] or [female].
+  static String _voiceKey(String male, String female) =>
+      AiVoice.isFemale ? female : male;
 
   /// The user-facing "AI can't answer right now" reply. No key, quota or
   /// HTTP details: the user can't act on them (logged instead).
-  static Map<String, dynamic> _unavailableResponse(bool isRu) => {
-        'displayMessage': isRu
-            ? 'Guardian AI сейчас недоступен. Попробуйте чуть позже.'
-            : 'Guardian AI is temporarily unavailable. Please try again later.',
-        'speechText': isRu
-            ? AiVoice.ru('Я сейчас недоступен. Попробуйте чуть позже.',
-                'Я сейчас недоступна. Попробуйте чуть позже.')
-            : "I'm unavailable right now. Please try again later.",
+  static Map<String, dynamic> _unavailableResponse(String lang) => {
+        'displayMessage': _say(lang, 'spkAiUnavailable',
+            'Guardian AI is temporarily unavailable. Please try again later.'),
+        'speechText': _say(lang, _voiceKey(
+            'spkAiUnavailableSpeechMale', 'spkAiUnavailableSpeechFemale'),
+            "I'm unavailable right now. Please try again later."),
       };
 
   /// Which grammatical gender the assistant uses about itself in Russian:
@@ -380,23 +393,20 @@ Act by the current AI mode and AI action PIN confirmation (both given below).
     final userWords = userText ?? input;
 
     if (_apiKey == null) {
-      final isRu = _isRu(userWords, languageCode);
+      final lang = _replyLang(userWords, languageCode);
       // Settings has a switch for the AI but no key field: only the switch
       // is something the user can change.
       if (!SettingsService.instance.settings.isNeuralOperatorEnabled) {
         return {
-          'displayMessage': isRu
-              ? 'Guardian AI выключен. Включите его: Меню → Guardian AI.'
-              : 'Guardian AI is turned off. Turn it on in Settings → Guardian AI.',
-          'speechText': isRu
-              ? AiVoice.ru(
-                  'Я выключен. Включите меня в меню, раздел Guardian AI.',
-                  'Я выключена. Включите меня в меню, раздел Guardian AI.')
-              : "I'm turned off. Turn me on in Settings, Guardian AI.",
+          'displayMessage': _say(lang, 'spkAiOff',
+              'Guardian AI is turned off. Turn it on in Settings → Guardian AI.'),
+          'speechText': _say(lang, _voiceKey(
+              'spkAiOffSpeechMale', 'spkAiOffSpeechFemale'),
+              "I'm turned off. Turn me on in Settings, Guardian AI."),
         };
       }
       _log.w('No API key available');
-      return _unavailableResponse(isRu);
+      return _unavailableResponse(lang);
     }
 
     final aiSettings = AiControlService.instance.settings;
@@ -796,7 +806,7 @@ $personalContext
     String? pendingGuardianMode;
     var usedUntrustedTool = false;
 
-    final isRuTurn = _isRu(userWords, languageCode);
+    final turnLang = _replyLang(userWords, languageCode);
 
     try {
       const maxLoops = 3;
@@ -823,7 +833,7 @@ $personalContext
         if (response.statusCode != 200) {
           _log.e('Chat request failed: HTTP ${response.statusCode}: '
               '${_errorDetail(response)}');
-          return _unavailableResponse(isRuTurn);
+          return _unavailableResponse(turnLang);
         }
 
         final body = jsonDecode(response.body);
@@ -841,14 +851,13 @@ $personalContext
           _log.w('Response truncated (finish_reason=length)');
           // Same language choice as every other reply of this turn.
           return {
-            'displayMessage': isRuTurn
-                ? 'Ответ оказался слишком длинным и был обрезан. '
-                    'Попробуйте задать вопрос конкретнее.'
-                : 'My response was too long and got cut off. '
-                    'Please try a simpler question.',
-            'speechText': isRuTurn
-                ? 'Ответ слишком длинный. Спросите конкретнее.'
-                : 'Sorry, my answer was too long. Can you ask more specifically?',
+            'displayMessage': _say(
+                turnLang,
+                'spkAiReplyTooLong',
+                'My response was too long and got cut off. '
+                    'Please try a simpler question.'),
+            'speechText': _say(turnLang, 'spkAiReplyTooLongSpeech',
+                'Sorry, my answer was too long. Can you ask more specifically?'),
           };
         }
 
@@ -979,14 +988,13 @@ $personalContext
       }
       // Only reached if even the tool-free last round gave no usable text.
       _log.w('No answer after $maxLoops rounds');
-      final msg = isRuTurn
-          ? 'Не получилось ответить. Спросите, пожалуйста, ещё раз.'
-          : "I couldn't finish the answer. Please ask again.";
+      final msg = _say(turnLang, 'spkAiNoAnswer',
+          "I couldn't finish the answer. Please ask again.");
       return {'displayMessage': msg, 'speechText': msg};
     } catch (e) {
       // Timeouts, network and parse errors: the details go to the log.
       _log.e('solve failed', e);
-      return _unavailableResponse(isRuTurn);
+      return _unavailableResponse(turnLang);
     }
   }
 
@@ -1189,13 +1197,13 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
 
   Stream<String> solveStreaming(String input,
       [String languageCode = 'ru']) async* {
-    final isRu = _isRu(input, languageCode);
+    final lang = _replyLang(input, languageCode);
     try {
       final result = await solve(input, languageCode);
       final speechText = result['speechText']?.toString() ?? '';
       if (speechText.isEmpty) {
         yield result['displayMessage']?.toString() ??
-            (isRu ? 'Нет ответа.' : 'No response.');
+            _say(lang, 'spkAiNoResponse', 'No response.');
         return;
       }
 
@@ -1219,7 +1227,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
       }
     } catch (e) {
       _log.e('solveStreaming error', e);
-      yield _unavailableResponse(isRu)['speechText'] as String;
+      yield _unavailableResponse(lang)['speechText'] as String;
     }
   }
 
@@ -1246,7 +1254,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
 
     switch (name) {
       case 'get_wallet_balance':
-        _setActivity('Проверяю баланс кошелька...');
+        _setActivity(_activityText('spkActBalance', 'Checking the wallet balance...'));
         // Every network of the wallet; the single-network summary below is
         // the fallback when the unified portfolio cannot be read.
         final holdings = await HoldingsSource.load();
@@ -1311,7 +1319,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         });
 
       case 'get_vault_info':
-        _setActivity('Получаю информацию о кошельке...');
+        _setActivity(_activityText('spkActWalletInfo', 'Getting wallet info...'));
         final vaultInfo = IBITIVaultService.instance;
         final cards = vaultInfo.evmCardAddresses;
         // Card names follow the CardAccent order: Black, Silver, Gold, Platinum
@@ -1339,7 +1347,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         });
 
       case 'get_wallet_address':
-        _setActivity('Получаю адрес кошелька...');
+        _setActivity(_activityText('spkActAddress', 'Getting the wallet address...'));
         if (!wallet.isConnected) {
           _setActivity(null);
           return '{"error": "Wallet disconnected"}';
@@ -1352,7 +1360,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         });
 
       case 'get_crypto_price':
-        _setActivity('Получаю актуальную цену...');
+        _setActivity(_activityText('spkActPrice', 'Getting the current price...'));
         try {
           final args = jsonDecode(argumentsJson);
           final symbol = (args['query']?.toString() ?? 'ETH').toLowerCase();
@@ -1365,7 +1373,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         }
 
       case 'get_fiat_rate':
-        _setActivity('Смотрю курс валют...');
+        _setActivity(_activityText('spkActFx', 'Checking exchange rates...'));
         try {
           final args = jsonDecode(argumentsJson);
           final from = (args['from']?.toString() ?? 'USD').toUpperCase();
@@ -1381,7 +1389,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
       case 'scan_security_risks':
         // Reads results only. It used to report "0 risks" when no scan had
         // run at all, which sounded like a clean wallet.
-        _setActivity('Смотрю результаты Safe Scan...');
+        _setActivity(_activityText('spkActSafeScan', 'Checking Safe Scan results...'));
         await _loadSystemStatus();
         final scanPayload = buildSafeScanPayload(
           lastScanAt: ApprovalScanService.lastScanTime,
@@ -1392,7 +1400,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         return jsonEncode({...scanPayload, 'timestamp': ts});
 
       case 'get_system_status':
-        _setActivity('Проверяю статус системы...');
+        _setActivity(_activityText('spkActSystemStatus', 'Checking system status...'));
         await _loadSystemStatus();
         final statusPayload = buildSystemStatusPayload(
           problems: SystemStatusService.instance.problems,
@@ -1402,7 +1410,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         return jsonEncode({...statusPayload, 'timestamp': ts});
 
       case 'panic_revoke_all':
-        _setActivity('Запускаю экстренный отзыв...');
+        _setActivity(_activityText('spkActPanic', 'Starting emergency revoke...'));
         _setActivity(null);
         // Signal to the UI layer to open panic modal
         return jsonEncode({
@@ -1432,7 +1440,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         });
 
       case 'safe_revoke_review':
-        _setActivity('Открываю безопасный режим...');
+        _setActivity(_activityText('spkActSafeMode', 'Opening safe review...'));
         _setActivity(null);
         // Signal to the UI layer to open safe modal
         return jsonEncode({
@@ -1444,7 +1452,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         });
 
       case 'web_search':
-        _setActivity('Ищу в интернете...');
+        _setActivity(_activityText('spkActWebSearch', 'Searching the web...'));
         try {
           final args = jsonDecode(argumentsJson);
           final query = args['query']?.toString() ?? '';
@@ -1462,7 +1470,8 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
           final url = args['url']?.toString() ?? '';
           // Show the domain being read for a more informative status
           final domain = Uri.tryParse(url)?.host ?? url;
-          _setActivity('Читаю сайт $domain...');
+          _setActivity(_activityText(
+              'spkActReadSite', 'Reading {domain}...', {'domain': domain}));
           final result = await _readUrl(url);
           _setActivity(null);
           return result;
@@ -1472,7 +1481,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         }
 
       case 'get_market_overview':
-        _setActivity('Анализирую рынок...');
+        _setActivity(_activityText('spkActMarket', 'Analyzing the market...'));
         final markets = MarketDataService.instance.cachedMarkets;
         if (markets.isEmpty) {
           _setActivity(null);
@@ -1522,7 +1531,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
 
       // ── Phase K: expanded knowledge tool handlers ─────────────────────
       case 'get_transaction_history':
-        _setActivity('Загружаю историю транзакций...');
+        _setActivity(_activityText('spkActHistory', 'Loading transaction history...'));
         if (!wallet.isConnected) {
           _setActivity(null);
           return '{"error": "Wallet disconnected"}';
@@ -1558,7 +1567,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         }
 
       case 'get_audit_log':
-        _setActivity('Читаю лог действий...');
+        _setActivity(_activityText('spkActAuditLog', 'Reading the action log...'));
         final entries = AuditLogService.instance.entries.take(10).map((e) => {
               'action': e.actionLabel,
               'summary': e.summary,
@@ -1575,7 +1584,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         });
 
       case 'get_address_book':
-        _setActivity('Загружаю контакты...');
+        _setActivity(_activityText('spkActContacts', 'Loading contacts...'));
         final contacts = AddressBookService.instance.entries.map((e) {
           final addr = e.address;
           final short = addr.length > 10
@@ -1591,7 +1600,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         });
 
       case 'get_trusted_addresses':
-        _setActivity('Загружаю доверенные адреса...');
+        _setActivity(_activityText('spkActTrusted', 'Loading trusted addresses...'));
         final payload = buildTrustedAddressesPayload(
           PolicyProfileStore.instance.current,
           TrustedAddressDirectory.current(),
@@ -1600,7 +1609,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
         return jsonEncode({...payload, 'timestamp': ts});
 
       case 'get_pending_transactions':
-        _setActivity('Проверяю статус транзакций...');
+        _setActivity(_activityText('spkActTxStatus', 'Checking transaction status...'));
         final reg = TxRegistry.instance;
         final active = reg.activeTx;
         final recentTerminal = reg.history
@@ -1647,8 +1656,10 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
 
           final isAdd = action == 'add';
           _setActivity(isAdd
-              ? 'Добавляю $symbol в отслеживание...'
-              : 'Убираю $symbol из отслеживания...');
+              ? _activityText('spkActWatchAdd',
+                  'Adding {symbol} to the watchlist...', {'symbol': symbol})
+              : _activityText('spkActWatchRemove',
+                  'Removing {symbol} from the watchlist...', {'symbol': symbol}));
 
           // MarketWatchlistService uses asset IDs (lowercase symbol for simplicity)
           final assetId = symbol.toLowerCase();

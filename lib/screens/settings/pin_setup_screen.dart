@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 import 'package:ibiti_guardian/theme/guardian_text_styles.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:ibiti_guardian/utils/secure_screen.dart';
 
@@ -90,10 +91,14 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _isConfirming ? 'Повторите PIN' : 'Придумайте PIN';
+    final t = LocalizationService.instance;
+    final title = _isConfirming
+        ? t.t('scrPinRepeat', {'default': 'Repeat your PIN'})
+        : t.t('scrPinCreate', {'default': 'Create a PIN'});
     final subtitle = _isConfirming
-        ? 'Введите 6 цифр для подтверждения'
-        : 'Этот PIN будет использоваться для доступа к Vault';
+        ? t.t('scrPinConfirmHint', {'default': 'Enter 6 digits to confirm'})
+        : t.t('scrPinVaultHint',
+            {'default': 'This PIN will be used to access the Vault'});
 
     return Scaffold(
       backgroundColor: GuardianColors.background,
@@ -117,7 +122,9 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              _isError ? 'PIN-коды не совпадают' : title,
+              _isError
+                  ? t.t('scrPinMismatch', {'default': 'PINs do not match'})
+                  : title,
               style: GuardianTextStyles.headline.copyWith(
                   color:
                       _isError ? Colors.redAccent : GuardianColors.textPrimary),

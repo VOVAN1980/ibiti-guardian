@@ -5,6 +5,7 @@ import 'package:ibiti_guardian/services/alerts/notification_service.dart';
 import 'package:ibiti_guardian/services/alerts/sound_service.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_interface.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_registry.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/market/rocket_alert_settings.dart';
 import 'package:ibiti_guardian/services/market/market_data_service.dart';
 import 'package:ibiti_guardian/services/market/watchlist_service.dart';
@@ -267,11 +268,19 @@ class RocketAlertService {
 
     // 1. Push notification
     try {
+      final l = LocalizationService.instance;
       await NotificationService.instance.showPriceAlert(
-        title: '🚀 Rocket — $symbol',
-        body: '$symbol +${changePct.toStringAsFixed(1)}% '
-            'in ${windowMinutes}m. '
-            'Price: \$${price < 1 ? price.toStringAsFixed(6) : price.toStringAsFixed(2)}',
+        title: l.t('mktRocketTitle',
+            {'symbol': symbol, 'default': '🚀 Rocket — {symbol}'}),
+        body: l.t('mktRocketBody', {
+          'symbol': symbol,
+          'pct': changePct.toStringAsFixed(1),
+          'min': windowMinutes,
+          'price': price < 1
+              ? price.toStringAsFixed(6)
+              : price.toStringAsFixed(2),
+          'default': '{symbol} +{pct}% in {min}m. Price: \${price}',
+        }),
         payload: {
           'type': 'price_alert',
           'symbol': symbol,
@@ -292,7 +301,10 @@ class RocketAlertService {
     final buffer = StringBuffer();
     for (int i = 0; i < rockets.length; i++) {
       if (i >= 5) {
-        buffer.write('...и ещё ${rockets.length - 5}');
+        buffer.write(LocalizationService.instance.t('mktRocketMore', {
+          'n': rockets.length - 5,
+          'default': '...and {n} more',
+        }));
         break;
       }
       final r = rockets[i];
@@ -304,7 +316,10 @@ class RocketAlertService {
 
     try {
       await NotificationService.instance.showPriceAlert(
-        title: '🚀 ${rockets.length} монет двинулись',
+        title: LocalizationService.instance.t('mktRocketBatchTitle', {
+          'n': rockets.length,
+          'default': '🚀 Coins on the move: {n}',
+        }),
         body: buffer.toString(),
         payload: {
           'type': 'market_summary',

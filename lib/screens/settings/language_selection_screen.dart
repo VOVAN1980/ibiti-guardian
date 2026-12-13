@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:ibiti_guardian/screens/vault/vault_onboarding_screen.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/main.dart';
 
@@ -79,9 +80,10 @@ class LanguageSelectionScreen extends StatelessWidget {
                     .animate()
                     .scale(duration: 400.ms, curve: Curves.easeOutBack),
                 const SizedBox(height: 16),
-                const Text(
-                  'Choose Language',
-                  style: TextStyle(
+                Text(
+                  LocalizationService.instance
+                      .t('scrLangChoose', {'default': 'Choose Language'}),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 20,
                     fontWeight: FontWeight.w700,

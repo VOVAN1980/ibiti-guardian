@@ -426,7 +426,12 @@ class _MarketRow extends StatelessWidget {
           if (bestPair == null) {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text('Пара ${asset.symbol.toUpperCase()} недоступна для торговли на вашем аккаунте OKX (ограничение региона).'),
+                content: Text(LocalizationService.instance.t(
+                    'mktOkxPairUnavailable', {
+                  'symbol': asset.symbol.toUpperCase(),
+                  'default': 'The {symbol} pair is not available for trading '
+                      'on your OKX account (region restriction).',
+                })),
                 backgroundColor: Colors.redAccent,
               ));
             }

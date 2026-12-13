@@ -1222,7 +1222,7 @@ class _MacroTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              macro.description,
+              UserMemoryService.displayDescription(macro),
               style: GuardianTextStyles.bodySecondary.copyWith(fontSize: 12),
             ),
             const SizedBox(height: 4),

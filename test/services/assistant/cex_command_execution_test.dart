@@ -36,6 +36,7 @@ import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../helpers/i18n_test_strings.dart';
 
 class MockExchangeExecutionAdapter implements ExchangeExecutionAdapter {
   final Map<String, double> balances = {};
@@ -114,6 +115,7 @@ Future<AssistantResponse> _process(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => loadTestStrings());
 
   group('CEX Command Execution Tests', () {
     late MockExchangeExecutionAdapter mockMexc;
@@ -782,7 +784,8 @@ void main() {
         price: 100.0,
       );
       expect(buyRes.isSuccess, false);
-      expect(buyRes.errorMessage, contains('баланс меньше 20'));
+      // App language English in tests (the Russian text says «баланс меньше»).
+      expect(buyRes.errorMessage, contains('less than 20'));
 
       // 2. MEXC sell all succeeds with SOL balance and 0 USDT
       final sellAllRes = await ExchangeOrderService.instance.placeMarketOrder(

@@ -4,10 +4,12 @@ import 'package:ibiti_guardian/models/autonomy_mandate.dart';
 import 'package:ibiti_guardian/services/assistant/guardian_assistant_service.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
-import 'package:ibiti_guardian/services/voice/speech_formatter.dart';
+import 'package:ibiti_guardian/services/voice/speech_formatter.dart';
+import '../../helpers/i18n_test_strings.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => loadTestStrings());
 
   test('Russian policy limits use user-facing Russian names', () async {
     SettingsService.instance.settingsForTest = AppSettings(

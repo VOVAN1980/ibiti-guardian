@@ -1,5 +1,6 @@
 import 'package:ibiti_guardian/models/tx_status.dart';
 import 'package:ibiti_guardian/services/assistant/language_detector.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 
 /// Generates clean, human-readable TTS phrases for every execution event.
 ///
@@ -15,169 +16,129 @@ import 'package:ibiti_guardian/services/assistant/language_detector.dart';
 /// response.speechText = voice.swapSent();
 /// ```
 class VoiceScriptMapper {
-  final bool _ru;
+  /// The user's language code ('ru', 'en', ...): every phrase is in the
+  /// reply language for it (see [LocalizationService.tIn]).
+  final String _lang;
 
-  const VoiceScriptMapper._(this._ru);
+  const VoiceScriptMapper._(this._lang);
 
   /// Pick a variant from a pool based on current time (cheap pseudo-random).
-  static String _pick(List<String> pool) =>
-      pool[DateTime.now().millisecond % pool.length];
+  /// Each variant: its text key and the English text.
+  String _pick(List<(String, String)> pool) {
+    final v = pool[DateTime.now().millisecond % pool.length];
+    return _say(v.$1, v.$2);
+  }
 
-  /// Select mapper for the detected user language code ('ru' → Russian, else English).
+  String _say(String key, String english,
+          [Map<String, Object> args = const {}]) =>
+      LocalizationService.instance
+          .tIn(_lang, key, {...args, 'default': english});
+
+  /// Select mapper for the detected user language code (null → English).
   factory VoiceScriptMapper.forLang(String? languageCode) =>
-      VoiceScriptMapper._(languageCode == 'ru');
+      VoiceScriptMapper._(languageCode ?? 'en');
 
   // ── Send ──────────────────────────────────────────────────────────────────
 
-  String sendSent() => _ru
-      ? _pick(const [
-          'Перевод ушёл. Жду подтверждение.',
-          'Отправлено. Сеть обрабатывает.',
-          'Перевод в пути.'
-        ])
-      : _pick(const [
-          'Transfer sent. Awaiting confirmation.',
-          'Sent. Network is processing.',
-          'Transfer on its way.'
-        ]);
+  String sendSent() => _pick(const [
+        ('spkSendSent1', 'Transfer sent. Awaiting confirmation.'),
+        ('spkSendSent2', 'Sent. Network is processing.'),
+        ('spkSendSent3', 'Transfer on its way.'),
+      ]);
 
-  String sendConfirmed() => _ru
-      ? _pick(const [
-          'Перевод прошёл.',
-          'Готово, перевод выполнен.',
-          'Перевод доставлен.'
-        ])
-      : _pick(const [
-          'Transfer confirmed.',
-          'Done, transfer complete.',
-          'Transfer delivered.'
-        ]);
+  String sendConfirmed() => _pick(const [
+        ('spkSendConfirmed1', 'Transfer confirmed.'),
+        ('spkSendConfirmed2', 'Done, transfer complete.'),
+        ('spkSendConfirmed3', 'Transfer delivered.'),
+      ]);
 
-  String sendFailed() => _ru
-      ? _pick(const [
-          'Перевод не прошёл.',
-          'К сожалению, перевод не выполнен.',
-          'Не удалось выполнить перевод.'
-        ])
-      : _pick(const [
-          'Transfer failed.',
-          'Unfortunately, the transfer didn\'t go through.',
-          'Transfer could not be completed.'
-        ]);
+  String sendFailed() => _pick(const [
+        ('spkSendFailed1', 'Transfer failed.'),
+        ('spkSendFailed2', 'Unfortunately, the transfer didn\'t go through.'),
+        ('spkSendFailed3', 'Transfer could not be completed.'),
+      ]);
 
   // ── Approve ───────────────────────────────────────────────────────────────
 
-  String approveSent() => _ru ? 'Разрешение выдано.' : 'Approval sent.';
+  String approveSent() => _say('spkApproveSent', 'Approval sent.');
 
-  String revokeSent() => _ru ? 'Разрешение отозвано.' : 'Approval revoked.';
+  String revokeSent() => _say('spkRevokeSent', 'Approval revoked.');
 
   // ── Swap ──────────────────────────────────────────────────────────────────
 
-  String swapSent() => _ru
-      ? _pick(const [
-          'Обмен запущен. Жду подтверждение.',
-          'Обмен отправлен, сеть обрабатывает.',
-          'Обмен в процессе.'
-        ])
-      : _pick(const [
-          'Swap initiated. Awaiting confirmation.',
-          'Swap sent, network processing.',
-          'Swap in progress.'
-        ]);
+  String swapSent() => _pick(const [
+        ('spkSwapSent1', 'Swap initiated. Awaiting confirmation.'),
+        ('spkSwapSent2', 'Swap sent, network processing.'),
+        ('spkSwapSent3', 'Swap in progress.'),
+      ]);
 
   String swapConfirmed({String? receivedAmount, String? tokenSymbol}) {
-    if (_ru) {
-      if (receivedAmount != null && tokenSymbol != null) {
-        return 'Обмен выполнен. Вы получили $receivedAmount $tokenSymbol.';
-      }
-      return 'Обмен выполнен.';
-    }
     if (receivedAmount != null && tokenSymbol != null) {
-      return 'Swap complete. You received $receivedAmount $tokenSymbol.';
+      return _say('spkSwapConfirmedReceived',
+          'Swap complete. You received {amount} {symbol}.', {
+        'amount': receivedAmount,
+        'symbol': tokenSymbol,
+      });
     }
-    return 'Swap complete.';
+    return _say('spkSwapConfirmed', 'Swap complete.');
   }
 
-  String swapFailed() => _ru
-      ? _pick(const [
-          'Обмен не прошёл.',
-          'К сожалению, обмен не выполнен.',
-          'Не удалось завершить обмен.'
-        ])
-      : _pick(const [
-          'Swap failed.',
-          'Unfortunately, the swap didn\'t complete.',
-          'Swap could not be executed.'
-        ]);
+  String swapFailed() => _pick(const [
+        ('spkSwapFailed1', 'Swap failed.'),
+        ('spkSwapFailed2', 'Unfortunately, the swap didn\'t complete.'),
+        ('spkSwapFailed3', 'Swap could not be executed.'),
+      ]);
 
-  String swapNoRoute() => _ru
-      ? 'Маршрут не найден. Попробуйте другую сумму.'
-      : 'No route found. Try a different amount.';
+  String swapNoRoute() =>
+      _say('spkSwapNoRoute', 'No route found. Try a different amount.');
 
   // ── Policy blocks ─────────────────────────────────────────────────────────
 
-  String policyBlocked() =>
-      _ru ? 'Операция заблокирована.' : 'Operation blocked.';
+  String policyBlocked() => _say('spkPolicyBlocked', 'Operation blocked.');
 
-  String policyLimitExceeded() => _ru
-      ? 'Операция заблокирована. Превышен лимит.'
-      : 'Operation blocked. Limit exceeded.';
+  String policyLimitExceeded() =>
+      _say('spkPolicyLimitExceeded', 'Operation blocked. Limit exceeded.');
 
-  String policySlippageTooHigh() => _ru
-      ? 'Операция заблокирована. Слишком высокое проскальзывание.'
-      : 'Operation blocked. Slippage too high.';
+  String policySlippageTooHigh() => _say(
+      'spkPolicySlippageTooHigh', 'Operation blocked. Slippage too high.');
 
-  String policyAddressBlocked() => _ru
-      ? 'Операция заблокирована. Адрес в списке ограничений.'
-      : 'Operation blocked. Address is restricted.';
+  String policyAddressBlocked() => _say(
+      'spkPolicyAddressBlocked', 'Operation blocked. Address is restricted.');
 
   // ── Tx lifecycle (for TxStatusPoller callbacks) ───────────────────────────
 
-  String txSubmitted() => _ru
-      ? _pick(const [
-          'Транзакция отправлена.',
-          'Отправлено в сеть.',
-          'Транзакция ушла.'
-        ])
-      : _pick(const [
-          'Transaction sent.',
-          'Submitted to network.',
-          'Transaction dispatched.'
-        ]);
+  String txSubmitted() => _pick(const [
+        ('spkTxSubmitted1', 'Transaction sent.'),
+        ('spkTxSubmitted2', 'Submitted to network.'),
+        ('spkTxSubmitted3', 'Transaction dispatched.'),
+      ]);
 
   String txConfirmed({String? assetLabel}) {
-    if (_ru) {
-      return assetLabel != null
-          ? 'Готово. Вы получили $assetLabel.'
-          : 'Транзакция подтверждена.';
-    }
     return assetLabel != null
-        ? 'Done. You received $assetLabel.'
-        : 'Transaction confirmed.';
+        ? _say('spkTxConfirmedReceived', 'Done. You received {asset}.',
+            {'asset': assetLabel})
+        : _say('spkTxConfirmed', 'Transaction confirmed.');
   }
 
-  String txFailed() => _ru ? 'Транзакция не прошла.' : 'Transaction failed.';
+  String txFailed() => _say('spkTxFailed', 'Transaction failed.');
 
-  String txTimeout() => _ru
-      ? 'Подтверждение не получено. Проверьте обозреватель блоков.'
-      : 'Confirmation timeout. Check the explorer.';
+  String txTimeout() =>
+      _say('spkTxTimeout', 'Confirmation timeout. Check the explorer.');
 
   // ── Informational ─────────────────────────────────────────────────────────
 
-  String balanceFetched(String totalUsd) => _ru
-      ? 'Ваш портфель: $totalUsd долларов.'
-      : 'Your portfolio: $totalUsd dollars.';
+  String balanceFetched(String totalUsd) => _say(
+      'spkBalanceFetched', 'Your portfolio: {usd} dollars.', {'usd': totalUsd});
 
-  String noBalance() => _ru ? 'Активы не найдены.' : 'No assets found.';
+  String noBalance() => _say('spkNoBalance', 'No assets found.');
 
-  String scanClean() => _ru
-      ? 'Угроз не обнаружено. Активы под защитой.'
-      : 'No threats found. Assets are protected.';
+  String scanClean() =>
+      _say('spkScanClean', 'No threats found. Assets are protected.');
 
   String scanThreats(int count) =>
-      _ru ? 'Обнаружено $count угроз.' : '$count threats found.';
+      _say('spkScanThreats', 'Threats found: {count}.', {'count': count});
 
-  String rejected() => _ru ? 'Операция отменена.' : 'Operation cancelled.';
+  String rejected() => _say('spkOperationCancelled', 'Operation cancelled.');
 
   // ── TxRegistry integration ────────────────────────────────────────────────
 
@@ -191,25 +152,28 @@ class VoiceScriptMapper {
     switch (event.status) {
       case TxStatus.submitted:
         return op != null
-            ? (_ru
-                ? '$op. Жду подтверждения.'
-                : '$op. Waiting for confirmation.')
+            ? _say('spkTxOpWaiting', '{operation}. Waiting for confirmation.',
+                {'operation': op})
             : txSubmitted();
       case TxStatus.pending:
-        return _ru ? 'Жду подтверждения.' : 'Waiting for confirmation.';
+        return _say('spkTxWaiting', 'Waiting for confirmation.');
       case TxStatus.confirmed:
         if (op != null && assetLabel != null) {
-          return _ru
-              ? '$op завершено. Вы получили $assetLabel.'
-              : '$op completed. You received $assetLabel.';
+          return _say('spkTxOpCompletedReceived',
+              '{operation} completed. You received {asset}.', {
+            'operation': op,
+            'asset': assetLabel,
+          });
         }
         if (op != null) {
-          return _ru ? '$op завершено.' : '$op completed.';
+          return _say('spkTxOpCompleted', '{operation} completed.',
+              {'operation': op});
         }
         return txConfirmed(assetLabel: assetLabel);
       case TxStatus.failed:
         if (op != null) {
-          return _ru ? '$op не выполнено.' : '$op failed.';
+          return _say(
+              'spkTxOpFailed', '{operation} failed.', {'operation': op});
         }
         return txFailed();
       case TxStatus.timeout:

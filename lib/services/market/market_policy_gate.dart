@@ -2,6 +2,7 @@ import 'package:ibiti_guardian/models/audit_log_entry.dart';
 import 'package:ibiti_guardian/models/execution_result.dart';
 import 'package:ibiti_guardian/models/intent_data.dart';
 import 'package:ibiti_guardian/services/audit_log_service.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/market/market_data_service.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/adapters/wallet_adapter.dart';
@@ -65,14 +66,19 @@ class MarketGateResult {
         aiExplanationPrompt: aiPrompt,
       );
 
-  factory MarketGateResult.noWallet() => const MarketGateResult._(
+  factory MarketGateResult.noWallet() => MarketGateResult._(
         verdict: MarketGateVerdict.noWallet,
-        reason: 'No wallet connected. Connect a wallet before trading.',
+        reason: _noWalletReason(),
         aiExplanationPrompt:
             'The user wants to trade but no wallet is connected. '
             'Explain how to connect a wallet in Guardian.',
       );
 }
+
+/// "No wallet connected ...", in the app language.
+String _noWalletReason() => LocalizationService.instance.t('mktGateNoWallet', {
+      'default': 'No wallet connected. Connect a wallet before trading.',
+    });
 
 // ─── MarketPolicyGate ──────────────────────────────────────────────────────────
 
@@ -110,16 +116,18 @@ class MarketPolicyGate {
 
     // ── 1. Wallet connected ───────────────────────────────────────────────────
     if (!wallet.isConnected) {
-      const reason = 'No wallet connected. Connect a wallet before trading.';
+      final reason = _noWalletReason();
       _logBlock(asset, reason);
       return MarketGateResult.noWallet();
     }
 
     // ── 2. Mode check: «Советник» (Advisor) → always blocked ─────────────────
     if (mode == AiMode.manual) {
-      const reason = 'Advisor mode is active — the AI only advises, so the '
-          'live swap form is not opened. The AI will explain the opportunity '
-          'instead.';
+      final reason = LocalizationService.instance.t('mktGateAdvisorMode', {
+        'default': 'Advisor mode is active — the AI only advises, so the '
+            'live swap form is not opened. The AI will explain the '
+            'opportunity instead.',
+      });
       _logBlock(asset, reason);
       return MarketGateResult.blockedByMode(
         reason: reason,
@@ -139,8 +147,15 @@ class MarketPolicyGate {
       final allowed = mandate.allowedAssets.isEmpty
           ? 'all assets'
           : mandate.allowedAssets.join(', ');
-      final reason = 'Asset ${asset.symbol} is outside your AI mandate. '
-          'Allowed: $allowed.';
+      final reason = LocalizationService.instance.t('mktGateAssetOutside', {
+        'symbol': asset.symbol,
+        'allowed': mandate.allowedAssets.isEmpty
+            ? LocalizationService.instance
+                .t('mktGateAllAssets', {'default': 'all assets'})
+            : allowed,
+        'default': 'Asset {symbol} is outside your AI mandate. '
+            'Allowed: {allowed}.',
+      });
       _logBlock(asset, reason);
       return MarketGateResult.blockedByMandate(
         reason: reason,
@@ -158,8 +173,15 @@ class MarketPolicyGate {
       final allowed = mandate.allowedNetworks.isEmpty
           ? 'all networks'
           : mandate.allowedNetworks.join(', ');
-      final reason = 'Network "$chainKey" is outside your AI mandate. '
-          'Allowed: $allowed.';
+      final reason = LocalizationService.instance.t('mktGateNetworkOutside', {
+        'network': chainKey,
+        'allowed': mandate.allowedNetworks.isEmpty
+            ? LocalizationService.instance
+                .t('mktGateAllNetworks', {'default': 'all networks'})
+            : allowed,
+        'default': 'Network "{network}" is outside your AI mandate. '
+            'Allowed: {allowed}.',
+      });
       _logBlock(asset, reason);
       return MarketGateResult.blockedByMandate(
         reason: reason,

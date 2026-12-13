@@ -1,8 +1,6 @@
-import 'dart:ui' show PlatformDispatcher;
-
 import 'package:ibiti_guardian/services/alerts/notification_service.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_account_store.dart';
-import 'package:ibiti_guardian/services/settings/settings_service.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -125,35 +123,36 @@ class ApiKeyExpiryService {
     final ids = _notifyIds[exchangeId];
     if (expiry == null || ids == null) return;
     final name = _names[exchangeId] ?? exchangeId;
-    final isRu = _isRu();
+    final l = LocalizationService.instance;
     final extend = canExtend(exchangeId);
 
     for (final (id, daysBefore) in [(ids.$1, 4), (ids.$2, 1)]) {
       final day = expiry.subtract(Duration(days: daysBefore));
-      final when = isRu
-          ? (daysBefore == 1 ? '1 день' : '$daysBefore дня')
-          : '$daysBefore day${daysBefore == 1 ? '' : 's'}';
-      final title = isRu
-          ? (extend ? 'Продлите API-ключ $name' : 'Замените API-ключ $name')
-          : (extend
-              ? 'Renew your $name API key'
-              : 'Replace your $name API key');
+      final when = daysBefore == 1
+          ? l.t('mktKeyWhenOneDay', {'default': '1 day'})
+          : l.t('mktKeyWhenDays', {'n': daysBefore, 'default': '{n} days'});
+      final title = extend
+          ? l.t('mktKeyRenewTitle',
+              {'name': name, 'default': 'Renew your {name} API key'})
+          : l.t('mktKeyReplaceTitle',
+              {'name': name, 'default': 'Replace your {name} API key'});
       final body = extend
-          ? (isRu
-              ? 'Ключ $name отключится примерно через $when. '
-                  'Продлите его на $name: «Управление API» → «Мои ключи API» → '
-                  '«Продлить». Затем в приложении: «Политика» → $name Spot → '
-                  '«Уже продлил».'
-              : 'The $name key switches off in about $when. Extend it on '
-                  '$name: API Management → My API Keys → Extend. Then in the '
-                  'app: Policy → $name Spot → "Already renewed".')
-          : (isRu
-              ? 'Ключ $name отключится примерно через $when, продлить его '
-                  'нельзя. Создайте на $name новый ключ (чтение и спотовая '
-                  'торговля, без вывода) и подключите: «Политика» → $name Spot.'
-              : 'The $name key switches off in about $when and cannot be '
-                  'extended. Create a new key on $name (read and spot trading, '
-                  'no withdrawals) and connect it: Policy → $name Spot.');
+          ? l.t('mktKeyRenewBody', {
+              'name': name,
+              'when': when,
+              'default': 'The {name} key switches off in about {when}. '
+                  'Extend it on {name}: API Management → My API Keys → '
+                  'Extend. Then in the app: Policy → {name} Spot → '
+                  '"Already renewed".',
+            })
+          : l.t('mktKeyReplaceBody', {
+              'name': name,
+              'when': when,
+              'default': 'The {name} key switches off in about {when} and '
+                  'cannot be extended. Create a new key on {name} (read and '
+                  'spot trading, no withdrawals) and connect it: Policy → '
+                  '{name} Spot.',
+            });
       await NotificationService.instance.scheduleReminder(
         id: id,
         when: DateTime(day.year, day.month, day.day, 10),
@@ -161,12 +160,5 @@ class ApiKeyExpiryService {
         body: body,
       );
     }
-  }
-
-  bool _isRu() {
-    final code = SettingsService.instance.settings.languageCode.trim();
-    final lang =
-        code.isNotEmpty ? code : PlatformDispatcher.instance.locale.languageCode;
-    return lang == 'ru' || lang == 'uk';
   }
 }

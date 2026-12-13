@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ibiti_guardian/models/user_memory.dart';
 
@@ -219,40 +220,33 @@ class UserMemoryService {
 
   /// Returns a human-readable summary of all stored memory.
   String describeMemory(String lang) {
+    String say(String key, String english,
+            [Map<String, Object> args = const {}]) =>
+        LocalizationService.instance
+            .tIn(lang, key, {...args, 'default': english});
+    String entry(String phrase, String meaning) => say(
+        'spkMemoryEntry',
+        '• "{phrase}" → {meaning}',
+        {'phrase': phrase, 'meaning': meaning});
+
     if (_vocab.isEmpty && _macros.isEmpty) {
-      return lang == 'ru'
-          ? 'У меня пока нет личных правил. Вы можете научить меня, сказав: «Запомни: когда я говорю X, это значит Y».'
-          : 'I have no personal rules yet. You can teach me by saying: "Remember: when I say X, it means Y".';
+      return say('spkMemoryEmpty',
+          'I have no personal rules yet. You can teach me by saying: "Remember: when I say X, it means Y".');
     }
 
     final buf = StringBuffer();
-    if (lang == 'ru') {
-      buf.writeln('Вот что я помню о вас:');
-      if (_vocab.isNotEmpty) {
-        buf.writeln('\n**Личный словарь:**');
-        for (final v in _vocab) {
-          buf.writeln('• «${v.phrase}» → ${v.normalizedMeaning}');
-        }
+    buf.writeln(say('spkMemoryHeader', 'Here is what I remember about you:'));
+    if (_vocab.isNotEmpty) {
+      buf.writeln(
+          '\n**${say('spkMemoryVocabTitle', 'Personal vocabulary:')}**');
+      for (final v in _vocab) {
+        buf.writeln(entry(v.phrase, v.normalizedMeaning));
       }
-      if (_macros.where((m) => !isDefaultMacro(m)).isNotEmpty) {
-        buf.writeln('\n**Голосовые макросы:**');
-        for (final m in _macros.where((m) => !isDefaultMacro(m))) {
-          buf.writeln('• «${m.triggerPhrase}» → ${m.description}');
-        }
-      }
-    } else {
-      buf.writeln('Here is what I remember about you:');
-      if (_vocab.isNotEmpty) {
-        buf.writeln('\n**Personal vocabulary:**');
-        for (final v in _vocab) {
-          buf.writeln('• "${v.phrase}" → ${v.normalizedMeaning}');
-        }
-      }
-      if (_macros.where((m) => !isDefaultMacro(m)).isNotEmpty) {
-        buf.writeln('\n**Voice macros:**');
-        for (final m in _macros.where((m) => !isDefaultMacro(m))) {
-          buf.writeln('• "${m.triggerPhrase}" → ${m.description}');
-        }
+    }
+    if (_macros.where((m) => !isDefaultMacro(m)).isNotEmpty) {
+      buf.writeln('\n**${say('spkMemoryMacrosTitle', 'Voice macros:')}**');
+      for (final m in _macros.where((m) => !isDefaultMacro(m))) {
+        buf.writeln(entry(m.triggerPhrase, m.description));
       }
     }
     return buf.toString().trim();
@@ -361,6 +355,28 @@ class UserMemoryService {
   static const legacyEvacuationDescription =
       'Panic → отозвать все разрешения → переключить на Manual';
 
+  /// What «разведка» does.
+  static const scoutDescription = 'Сканировать рынок → показать топ-сигналы';
+
+  /// [m]'s description for display: the built-in macros' stored Russian
+  /// texts are translated (into [lang], or the app language); a user's own
+  /// description is shown as typed.
+  static String displayDescription(VoiceMacro m, {String? lang}) {
+    final loc = LocalizationService.instance;
+    String l(String key, String english) => lang == null
+        ? loc.t(key, {'default': english})
+        : loc.tIn(lang, key, {'default': english});
+    if (m.description == evacuationDescription ||
+        m.description == legacyEvacuationDescription) {
+      return l('asstMacroEvacuationDesc',
+          'Panic → revoke all approvals → the Advisor mode');
+    }
+    if (m.description == scoutDescription) {
+      return l('memMacroScoutDesc', 'Scan the market → show top signals');
+    }
+    return m.description;
+  }
+
   /// Whether this macro is a built-in default.
   bool isDefaultMacro(VoiceMacro m) =>
       _defaultTriggers.contains(m.triggerPhrase.toLowerCase());
@@ -387,7 +403,7 @@ class UserMemoryService {
     if (!existing.contains('разведка')) {
       _macros.add(VoiceMacro(
         triggerPhrase: 'разведка',
-        description: 'Сканировать рынок → показать топ-сигналы',
+        description: scoutDescription,
         actions: const [
           MacroAction(type: MacroActionType.navigate, target: 'market'),
         ],

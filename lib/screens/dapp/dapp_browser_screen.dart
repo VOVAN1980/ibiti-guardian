@@ -44,8 +44,7 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
 
   /// A site chosen before the web view was ready; opened once it is.
   String? _pendingUrl;
-  bool get _ru => Localizations.localeOf(context).languageCode == 'ru';
-  String _l(String ru, String en) => _ru ? ru : en;
+  LocalizationService get _loc => LocalizationService.instance;
 
   @override
   void initState() {
@@ -123,8 +122,8 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
     } on DappError {
       if (mounted) {
         setState(() {
-          _error = _l('Введите корректный HTTPS-адрес.',
-              'Enter a valid HTTPS address.');
+          _error = _loc.t('scrDappInvalidHttps',
+              {'default': 'Enter a valid HTTPS address.'});
         });
       }
     }
@@ -168,34 +167,29 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
       if (mounted && error.code != 4001) {
         setState(() {
           _error = switch (error.message) {
-            'Your policy does not allow this contract or address.' => _l(
-                'Этот контракт не разрешён вашей текущей политикой. Браузер не добавляет сайты в доверенные и не меняет правила автоматически.',
-                error.message),
-            'Contract code is not a reviewed receiver.' => _l(
-                'Код контракта не совпал с проверенной версией получения выплаты. Подпись заблокирована.',
-                error.message),
-            'The simulated withdrawal does not match its payout.' => _l(
-                'Симуляция не подтвердила точное поступление выплаты. Подпись заблокирована.',
-                error.message),
-            'Withdrawal token or deadline is invalid.' => _l(
-                'Котировка вывода истекла либо токен не проверен. Создайте новую операцию на сайте.',
-                error.message),
+            'Your policy does not allow this contract or address.' =>
+              _loc.t('scrDappErrPolicy', {'default': error.message}),
+            'Contract code is not a reviewed receiver.' =>
+              _loc.t('scrDappErrReceiver', {'default': error.message}),
+            'The simulated withdrawal does not match its payout.' =>
+              _loc.t('scrDappErrSimulation', {'default': error.message}),
+            'Withdrawal token or deadline is invalid.' =>
+              _loc.t('scrDappErrQuote', {'default': error.message}),
             'EPK cannot verify this contract call against your spending limits.' =>
-              _l('EPK не может проверить расход токенов в этом вызове контракта. Подпись заблокирована; правила защиты не изменены.',
-                  error.message),
+              _loc.t('scrDappErrEpkSpend', {'default': error.message}),
             'Spending authorizations require a dedicated EPK permit validator.' =>
-              _l('Разрешение на расход токенов через подпись пока не поддерживается безопасно. Запрос заблокирован.',
-                  error.message),
-            'Not enough native coin to pay value and network fees.' => _l(
-                'Недостаточно монеты сети для суммы и комиссии.',
-                error.message),
+              _loc.t('scrDappErrPermit', {'default': error.message}),
+            'Not enough native coin to pay value and network fees.' =>
+              _loc.t('scrDappErrNoGas', {'default': error.message}),
             'Unlock your Guardian EVM wallet first.' =>
-              _l('Сначала разблокируйте EVM-кошелёк Guardian.', error.message),
-            'Guardian protection is paused.' => _l(
-                'Защита Guardian приостановлена. Подпись запрещена.',
-                error.message),
-            _ => _l('Запрос сайта отклонён кошельком (код ${error.code}).',
-                error.message),
+              _loc.t('scrDappErrUnlock', {'default': error.message}),
+            'Guardian protection is paused.' =>
+              _loc.t('scrDappErrPaused', {'default': error.message}),
+            _ => _loc.t('scrDappErrRejected', {
+                'code': error.code,
+                'default': 'The wallet rejected the website request '
+                    '(code {code}).',
+              }),
           };
         });
       }
@@ -219,40 +213,53 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
     } catch (_) {}
   }
 
-  String _title(DappApproval request) => request.warnings.contains('oneTimeReceive')
-      ? _l('Получить выплату', 'Receive payout') : switch (request.method) {
-        'connect' => _l('Подключить сайт', 'Connect website'),
-        'switchChain' => _l('Сменить сеть сайта', 'Switch website network'),
-        'personal_sign' => _l('Подписать сообщение', 'Sign message'),
-        'eth_signTypedData_v4' =>
-          _l('Подписать структурированные данные', 'Sign typed data'),
-        _ => _l('Подтвердить транзакцию', 'Confirm transaction'),
-      };
+  String _title(DappApproval request) => request.warnings
+          .contains('oneTimeReceive')
+      ? _loc.t('scrDappTitleReceivePayout', {'default': 'Receive payout'})
+      : switch (request.method) {
+          'connect' =>
+            _loc.t('scrDappTitleConnect', {'default': 'Connect website'}),
+          'switchChain' => _loc.t('scrDappTitleSwitchChain',
+              {'default': 'Switch website network'}),
+          'personal_sign' =>
+            _loc.t('scrDappTitleSignMessage', {'default': 'Sign message'}),
+          'eth_signTypedData_v4' =>
+            _loc.t('scrDappTitleSignTyped', {'default': 'Sign typed data'}),
+          _ => _loc.t('scrDappTitleConfirmTx',
+              {'default': 'Confirm transaction'}),
+        };
 
   String _warning(String key) => switch (key) {
-        'messageAuthorization' => _l(
-            'Подпись может дать сайту права доступа. Прочитайте сообщение целиком.',
-            'A signature may authorize access. Read the complete message.'),
-        'typedAuthorization' => _l(
-            'Структурированная подпись может разрешить действия без дальнейшего подтверждения.',
-            'Typed signatures may authorize actions without further confirmation.'),
-        'tokenApproval' => _l(
-            'Сайт запрашивает разрешение расходовать токены. Проверьте адрес получателя разрешения и сумму.',
-            'The website requests token spending permission. Check the spender and amount.'),
-        'unlimitedApproval' => _l('Безлимитное разрешение на расход токенов.',
-            'Unlimited token spending permission.'),
-        'verifiedReceive' => _l(
-            'Получение выплаты: проверены код контракта, получатель и точное поступление токенов в симуляции. С вашего кошелька оплачивается только комиссия сети. До включения транзакции состояние сети может измениться.',
-            'Receive payout: contract code, recipient and exact token credit were checked in simulation. Your wallet pays only the network fee. Network state can change before inclusion.'),
-        'oneTimeReceive' => _l(
-            'Вы разрешаете только эту выплату с указанной комиссией. Контракт не добавляется в доверенные. Следующая операция потребует нового подтверждения.',
-            'You authorize only this payout with the displayed fee. The contract is not added to trusted contracts. Another transaction needs a new confirmation.'),
-        'unverifiedTokenChanges' => _l(
-            'Изменения токенов не расшифрованы. Это вызов контракта, а не простой перевод.',
-            'Token changes have not been decoded. This is a contract call, not a simple transfer.'),
-        _ => _l(
-            'Сеть проверила выполнение и газ. Эта проверка не гарантирует безопасность контракта или все изменения токенов.',
-            'The network checked execution and gas. This does not guarantee contract safety or all token changes.'),
+        'messageAuthorization' => _loc.t('scrDappWarnMessageAuth', {
+            'default':
+                'A signature may authorize access. Read the complete message.'
+          }),
+        'typedAuthorization' => _loc.t('scrDappWarnTypedAuth', {
+            'default':
+                'Typed signatures may authorize actions without further confirmation.'
+          }),
+        'tokenApproval' => _loc.t('scrDappWarnTokenApproval', {
+            'default':
+                'The website requests token spending permission. Check the spender and amount.'
+          }),
+        'unlimitedApproval' => _loc.t('scrDappWarnUnlimited',
+            {'default': 'Unlimited token spending permission.'}),
+        'verifiedReceive' => _loc.t('scrDappWarnVerifiedReceive', {
+            'default':
+                'Receive payout: contract code, recipient and exact token credit were checked in simulation. Your wallet pays only the network fee. Network state can change before inclusion.'
+          }),
+        'oneTimeReceive' => _loc.t('scrDappWarnOneTimeReceive', {
+            'default':
+                'You authorize only this payout with the displayed fee. The contract is not added to trusted contracts. Another transaction needs a new confirmation.'
+          }),
+        'unverifiedTokenChanges' => _loc.t('scrDappWarnUnverifiedTokens', {
+            'default':
+                'Token changes have not been decoded. This is a contract call, not a simple transfer.'
+          }),
+        _ => _loc.t('scrDappWarnSimulated', {
+            'default':
+                'The network checked execution and gas. This does not guarantee contract safety or all token changes.'
+          }),
       };
 
   Future<bool> _approve(DappApproval request) async {
@@ -277,47 +284,53 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                                 color: Colors.cyan)),
                         const SizedBox(height: 12),
                         Text(
-                            '${_l('Сеть', 'Network')}: ${PrivyChainRegistry.getEvmChain(request.chainId)?.displayName ?? request.chainId}'),
+                            '${_loc.t('fieldNetwork', {'default': 'Network'})}: ${PrivyChainRegistry.getEvmChain(request.chainId)?.displayName ?? request.chainId}'),
                         SelectableText(
-                            '${_l('Кошелёк', 'Wallet')}: ${request.account}'),
+                            '${_loc.t('shellWallet', {'default': 'Wallet'})}: ${request.account}'),
                         for (final entry in request.transactionDetails.entries)
                           Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: SelectableText('${switch (entry.key) {
-                                'operation' => _l('Операция', 'Operation'),
-                                'receiveAmount' =>
-                                  _l('Вы получите', 'You receive'),
-                                'receiveToken' =>
-                                  _l('Контракт токена', 'Token contract'),
-                                'recipient' =>
-                                  _l('Получатель выплаты', 'Payout recipient'),
-                                'outgoingAssets' => _l(
-                                    'Расход активов без комиссии',
-                                    'Asset spend excluding fee'),
-                                'target' => _l('Контракт / получатель',
-                                    'Contract / recipient'),
-                                'nativeValue' => _l('Отправляемая монета',
-                                    'Outgoing native coin'),
+                                'operation' => _loc.t('scrDappDetailOperation',
+                                    {'default': 'Operation'}),
+                                'receiveAmount' => _loc.t(
+                                    'scrDappDetailReceive',
+                                    {'default': 'You receive'}),
+                                'receiveToken' => _loc.t(
+                                    'scrDappDetailTokenContract',
+                                    {'default': 'Token contract'}),
+                                'recipient' => _loc.t(
+                                    'scrDappDetailPayoutRecipient',
+                                    {'default': 'Payout recipient'}),
+                                'outgoingAssets' => _loc.t(
+                                    'scrDappDetailAssetSpend',
+                                    {'default': 'Asset spend excluding fee'}),
+                                'target' => _loc.t('scrDappDetailTarget',
+                                    {'default': 'Contract / recipient'}),
+                                'nativeValue' => _loc.t(
+                                    'scrDappDetailNativeValue',
+                                    {'default': 'Outgoing native coin'}),
                                 'tokenRecipient' =>
                                   request.warnings.contains('tokenApproval')
-                                      ? _l('Кому разрешён расход',
-                                          'Authorized spender')
-                                      : _l('Получатель токенов',
-                                          'Token recipient'),
-                                _ => _l('Сумма токенов / разрешения',
-                                    'Token / allowance amount'),
-                              }}: ${entry.value == 'verifiedReceive' ? _l('Получение выплаты', 'Receive payout') : entry.value}')),
+                                      ? _loc.t('scrDappDetailSpender',
+                                          {'default': 'Authorized spender'})
+                                      : _loc.t('scrDappDetailTokenRecipient',
+                                          {'default': 'Token recipient'}),
+                                _ => _loc.t('scrDappDetailAmount',
+                                    {'default': 'Token / allowance amount'}),
+                              }}: ${entry.value == 'verifiedReceive' ? _loc.t('scrDappValueReceivePayout', {'default': 'Receive payout'}) : entry.value}')),
                         if (request.method == 'connect')
                           Padding(
                               padding: const EdgeInsets.only(top: 12),
-                              child: Text(_l(
-                                  'Сайт увидит только ваш адрес. Каждая подпись потребует отдельного подтверждения. Доступ можно отозвать.',
-                                  'The website can see your address. Each signature requires separate approval. You can revoke access.'))),
+                              child: Text(_loc.t('scrDappConnectNote', {
+                                'default':
+                                    'The website can see your address. Each signature requires separate approval. You can revoke access.'
+                              }))),
                         if (request.fee != null)
                           Padding(
                               padding: const EdgeInsets.only(top: 12),
                               child: Text(
-                                  '${_l('Максимальная комиссия по оценке', 'Estimated maximum network fee')}: ${request.fee}')),
+                                  '${_loc.t('scrDappMaxFee', {'default': 'Estimated maximum network fee'})}: ${request.fee}')),
                         for (final warning in request.warnings)
                           Padding(
                               padding: const EdgeInsets.only(top: 12),
@@ -332,12 +345,13 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                         ],
                       ]),
                 )),
-            rejectLabel: _l('Отклонить', 'Reject'),
+            rejectLabel: _loc.t('scrDappReject', {'default': 'Reject'}),
             approveLabel: request.method == 'connect'
-                ? _l('Подключить', 'Connect')
+                ? _loc.t('scrDappConnect', {'default': 'Connect'})
                 : request.warnings.contains('oneTimeReceive')
-                    ? _l('Разрешить эту выплату', 'Authorize this payout')
-                    : _l('Продолжить', 'Continue'),
+                    ? _loc.t('scrDappAuthorizePayout',
+                        {'default': 'Authorize this payout'})
+                    : _loc.t('commonContinue', {'default': 'Continue'}),
           );
         });
     _dialogContext = null;
@@ -350,12 +364,13 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
     await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
-              title: Text(_l('Подключённые сайты', 'Connected websites')),
+              title: Text(_loc.t('scrDappConnectedSites',
+                  {'default': 'Connected websites'})),
               content: SizedBox(
                   width: double.maxFinite,
                   child: origins.isEmpty
-                      ? Text(_l('Нет разрешений для сайтов.',
-                          'No website permissions.'))
+                      ? Text(_loc.t('scrDappNoPermissions',
+                          {'default': 'No website permissions.'}))
                       : ListView(
                           shrinkWrap: true,
                           children: origins
@@ -376,7 +391,7 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
               actions: [
                 TextButton(
                     onPressed: () => Navigator.of(dialog).pop(),
-                    child: Text(_l('Закрыть', 'Close')))
+                    child: Text(_loc.t('btnClose', {'default': 'Close'})))
               ],
             ));
   }
@@ -384,11 +399,15 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_l('Браузер dApp', 'dApp Browser')), actions: [
-        IconButton(
-            onPressed: _sites,
-            icon: const Icon(Icons.verified_user_outlined),
-            tooltip: _l('Разрешения сайтов', 'Website permissions'))
+      appBar: AppBar(
+          title: Text(
+              _loc.t('scrDappBrowserTitle', {'default': 'dApp Browser'})),
+          actions: [
+            IconButton(
+                onPressed: _sites,
+                icon: const Icon(Icons.verified_user_outlined),
+                tooltip: _loc.t('scrDappSitePermissions',
+                    {'default': 'Website permissions'}))
       ]),
       body: Column(children: [
         Padding(
@@ -438,8 +457,9 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Center(
-                        child: Text(_l('Не удалось загрузить мост кошелька.',
-                            'The wallet bridge could not be loaded.')));
+                        child: Text(_loc.t('scrDappBridgeFailed', {
+                      'default': 'The wallet bridge could not be loaded.'
+                    })));
                   }
                   if (!snapshot.hasData) {
                     return const Center(child: CircularProgressIndicator());
@@ -447,9 +467,10 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                   if (defaultTargetPlatform != TargetPlatform.android &&
                       defaultTargetPlatform != TargetPlatform.iOS) {
                     return Center(
-                        child: Text(_l(
-                            'Браузер кошелька доступен на Android и iOS.',
-                            'Wallet browser is available on Android and iOS.')));
+                        child: Text(_loc.t('scrDappMobileOnly', {
+                      'default':
+                          'Wallet browser is available on Android and iOS.'
+                    })));
                   }
                   return InAppWebView(
                     initialSettings: InAppWebViewSettings(
@@ -475,9 +496,10 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                                   WebViewFeature.DOCUMENT_START_SCRIPT))) {
                         if (mounted) {
                           setState(() {
-                            _error = _l(
-                                'Обновите Android System WebView для безопасного подключения кошелька.',
-                                'Update Android System WebView for a secure wallet connection.');
+                            _error = _loc.t('scrDappUpdateWebView', {
+                              'default':
+                                  'Update Android System WebView for a secure wallet connection.'
+                            });
                           });
                         }
                         return;
@@ -520,9 +542,10 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                             setState(() {
                               _error = opened
                                   ? null
-                                  : _l(
-                                      'Не удалось открыть LVS. Откройте приложение вручную: статус вывода сохранён.',
-                                      'Could not open LVS. Open the app manually: your withdrawal status is preserved.');
+                                  : _loc.t('scrDappLvsOpenFailed', {
+                                      'default':
+                                          'Could not open LVS. Open the app manually: your withdrawal status is preserved.'
+                                    });
                             });
                           }
                         }
@@ -589,8 +612,10 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                         _session.navigate(null);
                         if (mounted) {
                           setState(() {
-                            _error = _l('Не удалось безопасно загрузить сайт.',
-                                'The website could not be loaded securely.');
+                            _error = _loc.t('scrDappLoadFailed', {
+                              'default':
+                                  'The website could not be loaded securely.'
+                            });
                           });
                         }
                       }
@@ -612,8 +637,7 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                 setState(() => _home = true);
               },
               icon: const Icon(Icons.home_outlined),
-              tooltip: LocalizationService.instance
-                  .t('dappHome', {'default': 'Home'})),
+              tooltip: _loc.t('dappHome', {'default': 'Home'})),
           IconButton(
               onPressed: () async {
                 if (_home) {

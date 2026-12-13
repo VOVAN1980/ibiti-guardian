@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:ibiti_guardian/models/assistant_directive.dart';
 import 'package:ibiti_guardian/services/assistant/screen_context_service.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/market/token_discovery_service.dart';
 import 'package:ibiti_guardian/utils/token_symbol_normalizer.dart';
 import 'package:ibiti_guardian/services/adapters/vault_portfolio_listener.dart';
@@ -34,6 +35,13 @@ class SwapVoiceOrchestrator {
 
   final _discovery = TokenDiscoveryService.instance;
 
+  /// A spoken reply in the user's language [lang] (see
+  /// [LocalizationService.tIn]); [english] is the fallback text.
+  static String _say(String lang, String key, String english,
+          [Map<String, Object> args = const {}]) =>
+      LocalizationService.instance
+          .tIn(lang, key, {...args, 'default': english});
+
   // ── Full swap intent: "поменяй USDT на PEPE" ─────────────────────────────
 
   Future<SwapVoiceResult> handleSwapIntent({
@@ -42,7 +50,6 @@ class SwapVoiceOrchestrator {
     required double? amount,
     required String lang,
   }) async {
-    final isRu = lang.startsWith('ru');
     final commands = <UICommand>[];
 
     // First, ensure the swap modal is open
@@ -83,9 +90,8 @@ class SwapVoiceOrchestrator {
     if (amount != null) {
       if (srcResult == null) {
         return SwapVoiceResult(
-          speechText: isRu
-              ? 'Сначала выберите токен, который отдаёте. Без него я не могу проверить баланс.'
-              : 'Choose the source token first. I cannot verify balance without it.',
+          speechText: _say(lang, 'spkSwapPickSourceFirst',
+              'Choose the source token first. I cannot verify balance without it.'),
           commands: commands,
         );
       }
@@ -96,9 +102,9 @@ class SwapVoiceOrchestrator {
       final portfolio = VaultPortfolioListener.instance.summary;
       if (portfolio == null) {
         return SwapVoiceResult(
-          speechText: isRu
-              ? 'Баланс ${srcResult.symbol} не загружен. Не ставлю сумму.'
-              : 'Balance for ${srcResult.symbol} is not loaded. Skipping amount.',
+          speechText: _say(lang, 'spkSwapBalanceNotLoaded',
+              'Balance for {symbol} is not loaded. Skipping amount.',
+              {'symbol': srcResult.symbol}),
           commands: commands, // Still open modal and select token
         );
       }
@@ -112,9 +118,9 @@ class SwapVoiceOrchestrator {
 
       if (matchingAsset == null) {
         return SwapVoiceResult(
-          speechText: isRu
-              ? '${srcResult.symbol} не найден в кошельке. Не ставлю сумму.'
-              : '${srcResult.symbol} not found in wallet. Skipping amount.',
+          speechText: _say(lang, 'spkSwapTokenNotInWallet',
+              '{symbol} not found in wallet. Skipping amount.',
+              {'symbol': srcResult.symbol}),
           commands: commands,
         );
       }
@@ -134,9 +140,8 @@ class SwapVoiceOrchestrator {
 
       if (balance <= 0) {
         return SwapVoiceResult(
-          speechText: isRu
-              ? 'Недостаточно ${srcResult.symbol}. Баланс: 0.'
-              : 'Insufficient ${srcResult.symbol}. Balance: 0.',
+          speechText: _say(lang, 'spkSwapInsufficientZero',
+              'Insufficient {symbol}. Balance: 0.', {'symbol': srcResult.symbol}),
           commands: commands,
         );
       }
@@ -182,10 +187,9 @@ class SwapVoiceOrchestrator {
     if (tgtNorm == null) {
       // Short confirmation — full tutorial is spoken by WalletSwapModal._startGuideOnce()
       final speech = srcResult != null
-          ? (isRu
-              ? 'Открываю обмен. Выбрала ${srcResult.symbol}.'
-              : 'Opening swap. Selected ${srcResult.symbol}.')
-          : (isRu ? 'Открываю обмен.' : 'Opening swap.');
+          ? _say(lang, 'spkSwapOpeningSelected', 'Opening swap. Selected {symbol}.',
+              {'symbol': srcResult.symbol})
+          : _say(lang, 'spkSwapOpening', 'Opening swap.');
       return SwapVoiceResult(speechText: speech, commands: commands);
     }
 
@@ -193,9 +197,11 @@ class SwapVoiceOrchestrator {
 
     if (tgtCandidates.isEmpty) {
       // Not found anywhere
-      final speech = isRu
-          ? 'Токен $tgtNorm не найден. Проверьте название или вставьте contract address в окне обмена.'
-          : 'Token $tgtNorm not found. Check the name or paste the contract address in the swap form.';
+      final speech = _say(
+          lang,
+          'spkSwapTokenNotFound',
+          'Token {symbol} not found. Check the name or paste the contract address in the swap form.',
+          {'symbol': tgtNorm});
       // Open search tab in picker
       commands.add(const UICommand(
         type: UICommandType.executeAction,
@@ -211,9 +217,11 @@ class SwapVoiceOrchestrator {
       if (tgtCandidates.length > 1) {
         // Multiple candidates without contracts
         final names = tgtCandidates.take(3).map((c) => c.name).join(', ');
-        final speech = isRu
-            ? 'Нашла несколько вариантов: $names. Контракт неизвестен. Вставьте contract address в окне обмена.'
-            : 'Found multiple matches: $names. Contract unknown. Paste the contract address in the swap form.';
+        final speech = _say(
+            lang,
+            'spkSwapSeveralNoContract',
+            'Found multiple matches: {names}. Contract unknown. Paste the contract address in the swap form.',
+            {'names': names});
         commands.add(const UICommand(
           type: UICommandType.executeAction,
           target: 'swap_open_search',
@@ -221,9 +229,11 @@ class SwapVoiceOrchestrator {
         return SwapVoiceResult(speechText: speech, commands: commands);
       }
 
-      final speech = isRu
-          ? 'Нашла ${bestTarget.name}, но контракт неизвестен. Вставьте contract address в окне обмена.'
-          : 'Found ${bestTarget.name}, but contract is unknown. Paste the contract address in the swap form.';
+      final speech = _say(
+          lang,
+          'spkSwapFoundNoContract',
+          'Found {name}, but contract is unknown. Paste the contract address in the swap form.',
+          {'name': bestTarget.name});
       commands.add(const UICommand(
         type: UICommandType.executeAction,
         target: 'swap_open_search',
@@ -248,21 +258,27 @@ class SwapVoiceOrchestrator {
 
       String prefix = '';
       if (wasClamped) {
-        prefix = isRu
-            ? 'Баланс ${srcResult.symbol}: $balanceText. Ставлю максимум $displayAmount ${srcResult.symbol}. '
-            : 'Balance ${srcResult.symbol}: $balanceText. Setting max $displayAmount ${srcResult.symbol}. ';
+        prefix = '${_say(lang, 'spkSwapSettingMax', 'Balance {symbol}: {balance}. Setting max {amount} {symbol}.', {
+              'symbol': srcResult.symbol,
+              'balance': balanceText ?? '',
+              'amount': displayAmount,
+            })} ';
       }
 
-      final speech = isRu
-          ? '${prefix}Нашла ${bestTarget.symbol}. Готовлю котировку: $displayAmount ${srcResult.symbol} → ${bestTarget.symbol}.'
-          : '$prefix Found ${bestTarget.symbol}. Preparing quote: $displayAmount ${srcResult.symbol} → ${bestTarget.symbol}.';
+      final speech = prefix +
+          _say(lang, 'spkSwapPreparingQuote',
+              'Found {target}. Preparing quote: {amount} {source} → {target}.', {
+            'target': bestTarget.symbol,
+            'amount': displayAmount,
+            'source': srcResult.symbol,
+          });
       return SwapVoiceResult(speechText: speech, commands: commands);
     }
 
     // Partial fill
-    final speech = isRu
-        ? 'Нашла ${bestTarget.symbol}. Выберите сумму и проверьте котировку.'
-        : 'Found ${bestTarget.symbol}. Enter the amount and check the quote.';
+    final speech = _say(lang, 'spkSwapFoundEnterAmount',
+        'Found {symbol}. Enter the amount and check the quote.',
+        {'symbol': bestTarget.symbol});
     return SwapVoiceResult(speechText: speech, commands: commands);
   }
 
@@ -272,7 +288,6 @@ class SwapVoiceOrchestrator {
   /// Routes to the active swap picker field (from or to) based on
   /// ScreenContextService.activeSwapField. Defaults to 'from' if unknown.
   SwapVoiceResult handleTokenSelection(String rawSymbol, String lang) {
-    final isRu = lang.startsWith('ru');
     final symbol = TokenSymbolNormalizer.normalize(rawSymbol);
 
     // Determine target field from screen context
@@ -286,26 +301,24 @@ class SwapVoiceOrchestrator {
         payload: {'symbol': symbol},
       ),
     ];
-    final fieldLabel = swapField == 'to'
-        ? (isRu ? 'получение' : 'receive')
-        : (isRu ? 'отправку' : 'send');
-    final speech = isRu
-        ? 'Выбрала $symbol для $fieldLabel.'
-        : 'Selected $symbol for $fieldLabel.';
+    final speech = swapField == 'to'
+        ? _say(lang, 'spkSwapSelectedForReceive', 'Selected {symbol} for receive.',
+            {'symbol': symbol})
+        : _say(lang, 'spkSwapSelectedForSend', 'Selected {symbol} for send.',
+            {'symbol': symbol});
     return SwapVoiceResult(speechText: speech, commands: commands);
   }
 
   // ── Quote request: "получи котировку" ─────────────────────────────────
 
   SwapVoiceResult handleQuoteRequest(String lang) {
-    final isRu = lang.startsWith('ru');
     final commands = <UICommand>[
       const UICommand(
         type: UICommandType.executeAction,
         target: 'wallet_swap_quote',
       ),
     ];
-    final speech = isRu ? 'Запрашиваю котировку.' : 'Requesting quote.';
+    final speech = _say(lang, 'spkSwapRequestingQuote', 'Requesting quote.');
     return SwapVoiceResult(speechText: speech, commands: commands);
   }
 }

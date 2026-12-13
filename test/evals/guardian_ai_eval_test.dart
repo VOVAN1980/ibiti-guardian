@@ -30,7 +30,8 @@ import 'package:ibiti_guardian/models/rpc_simulation_result.dart';
 import 'package:ibiti_guardian/models/transaction_request.dart';
 import 'package:ibiti_guardian/services/swap/swap_provider.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_order_history_store.dart';
-import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
+import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
+import '../helpers/i18n_test_strings.dart';
 
 class MockExchangeExecutionAdapter implements ExchangeExecutionAdapter {
   final Map<String, double> balances = {};
@@ -341,6 +342,7 @@ class _MockHttpClientResponse implements HttpClientResponse {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => loadTestStrings());
 
   group('Guardian AI Deterministic Arena Tests', () {
     late MockExchangeExecutionAdapter mockMexc;

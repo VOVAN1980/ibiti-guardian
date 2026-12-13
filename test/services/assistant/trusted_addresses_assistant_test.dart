@@ -13,13 +13,15 @@ import 'package:ibiti_guardian/services/policy/trusted_address_directory.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../helpers/i18n_test_strings.dart';
 
 /// The assistant knows the trusted addresses (AI whitelist) the way it knows
 /// the address book: it lists them, opens their screen when asked, and never
 /// changes them — only the owner can, with the PIN.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => loadTestStrings());
 
   // The address book keeps checksummed addresses; the whitelist lower case.
   const mexc = '0x195898373cC0c85F7fE7b325C3fE0e1FfF701383';

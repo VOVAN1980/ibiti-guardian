@@ -68,7 +68,7 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
 
     setState(() {
       _chatHistory.add(JarvisMessage(
-        text: 'Вы: $text',
+        text: _userLine(text),
         timestamp: DateTime.now(),
         type: JarvisMessageType.report,
       ));
@@ -95,7 +95,10 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
       if (mounted) {
         setState(() {
           _chatHistory.add(JarvisMessage(
-            text: 'Ошибка: $e',
+            text: LocalizationService.instance.t('mktChatError', {
+              'error': e,
+              'default': 'Error: {error}',
+            }),
             timestamp: DateTime.now(),
             type: JarvisMessageType.report,
           ));
@@ -110,6 +113,11 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
       }
     }
   }
+
+  /// The user's own line in the chat ("You: ..."); its prefix tells the
+  /// user's lines from the replies.
+  static String _userLine(String text) => LocalizationService.instance
+      .t('mktChatYou', {'text': text, 'default': 'You: {text}'});
 
   @override
   void dispose() {
@@ -265,7 +273,8 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                     child: _chatHistory.isEmpty
                         ? Center(
                             child: Text(
-                              'JARVIS пока молчит...',
+                              LocalizationService.instance.t('mktChatEmpty',
+                                  {'default': 'JARVIS is quiet for now...'}),
                               style: TextStyle(
                                 color: Colors.white.withOpacity(0.3),
                                 fontSize: 13,
@@ -279,7 +288,8 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                                 const SizedBox(height: 12),
                             itemBuilder: (context, index) {
                               final msg = _chatHistory[index];
-                              final isUser = msg.text.startsWith('Вы: ');
+                              final isUser =
+                                  msg.text.startsWith(_userLine(''));
                               return Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -334,7 +344,9 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                             style: const TextStyle(
                                 color: Colors.white, fontSize: 13),
                             decoration: InputDecoration(
-                              hintText: 'Спросить JARVIS...',
+                              hintText: LocalizationService.instance.t(
+                                  'mktChatHint',
+                                  {'default': 'Ask JARVIS...'}),
                               hintStyle: TextStyle(
                                   color: Colors.white.withOpacity(0.3),
                                   fontSize: 13),
@@ -646,7 +658,7 @@ class _AiStatusHeaderState extends State<AiStatusHeader> {
                 context,
                 icon: Icons.tune_rounded,
                 label: LocalizationService.instance
-                    .t('marketQuickLimits', {'default': 'Лимиты'}),
+                    .t('marketQuickLimits', {'default': 'Limits'}),
                 color: Colors.orange.shade400,
                 onTap: () => Navigator.push(
                   context,
@@ -885,22 +897,25 @@ class _DailyLimitBalancesDialogState extends State<DailyLimitBalancesDialog> {
 
   void _showOkxRegionAlert(BuildContext context, String region) {
     final isEea = region == 'eea';
-    final locale = Localizations.localeOf(context).languageCode;
-    final isRu = locale == 'ru' || locale == 'uk';
+    final l = LocalizationService.instance;
 
-    final title = isRu
-        ? (isEea ? 'Ограничение региона OKX' : 'Регион OKX: Global')
-        : (isEea ? 'OKX Region Restriction' : 'OKX Region: Global');
+    final title = isEea
+        ? l.t('mktOkxRegionEeaTitle', {'default': 'OKX Region Restriction'})
+        : l.t('mktOkxRegionGlobalTitle', {'default': 'OKX Region: Global'});
 
-    final message = isRu
-        ? (isEea
-            ? 'Ваш аккаунт OKX находится в регионе EEA (Европейская экономическая зона). В связи с правилами MiCA, торговля будет автоматически переведена на USDC вместо USDT. Баланс OKX отображается в USDC.'
-            : 'Ваш аккаунт OKX определен как Global. Все операции и балансы будут осуществляться в парах к USDT.')
-        : (isEea
-            ? 'Your OKX account is located in the EEA (European Economic Area) region. Due to MiCA regulations, trading will automatically route to USDC instead of USDT. OKX balance is displayed in USDC.'
-            : 'Your OKX account is detected as Global. All operations and balances will be processed in USDT pairs.');
+    final message = isEea
+        ? l.t('mktOkxRegionEeaBody', {
+            'default': 'Your OKX account is located in the EEA (European '
+                'Economic Area) region. Due to MiCA regulations, trading will '
+                'automatically route to USDC instead of USDT. OKX balance is '
+                'displayed in USDC.',
+          })
+        : l.t('mktOkxRegionGlobalBody', {
+            'default': 'Your OKX account is detected as Global. All '
+                'operations and balances will be processed in USDT pairs.',
+          });
 
-    final buttonText = isRu ? 'Понятно' : 'Understood';
+    final buttonText = l.t('mktUnderstood', {'default': 'Understood'});
 
     showDialog(
       context: context,
@@ -1000,8 +1015,7 @@ class _DailyLimitBalancesDialogState extends State<DailyLimitBalancesDialog> {
   @override
   Widget build(BuildContext context) {
     final activeSources = widget.settings.activeSources;
-    final locale = Localizations.localeOf(context).languageCode;
-    final isRu = locale == 'ru' || locale == 'uk';
+    final l = LocalizationService.instance;
 
     // Build the list of sources
     final items = <_DailyLimitBalanceItem>[];
@@ -1052,7 +1066,8 @@ class _DailyLimitBalancesDialogState extends State<DailyLimitBalancesDialog> {
               children: [
                 Expanded(
                   child: Text(
-                    isRu ? 'Daily Trading Sources' : 'Daily Trading Sources',
+                    l.t('mktDailySourcesTitle',
+                        {'default': 'Daily Trading Sources'}),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -1095,20 +1110,28 @@ class _DailyLimitBalancesDialogState extends State<DailyLimitBalancesDialog> {
                    }
 
                    if (isLoading) {
-                     line1 = isRu ? 'Загрузка баланса...' : 'Loading balance...';
+                     line1 = l.t('mktLoadingBalance',
+                         {'default': 'Loading balance...'});
                    } else if (!isConnected) {
-                     line1 = isRu ? 'Не подключено' : 'Not connected';
+                     line1 = l.t('mktNotConnected', {'default': 'Not connected'});
                    } else {
-                     line1 = isRu ? 'Баланс: \$${balance.toStringAsFixed(2)} $quoteAsset' : 'Balance: \$${balance.toStringAsFixed(2)} $quoteAsset';
+                     line1 = l.t('mktBalanceAmount', {
+                       'amount': '\$${balance.toStringAsFixed(2)}',
+                       'asset': quoteAsset,
+                       'default': 'Balance: {amount} {asset}',
+                     });
                      if (!hasMinBalance) {
-                       line2 = isRu 
-                           ? 'Buy недоступен: минимум ${minTradeBal.toStringAsFixed(0)} $quoteAsset' 
-                           : 'Buy unavailable: minimum ${minTradeBal.toStringAsFixed(0)} $quoteAsset';
+                       line2 = l.t('mktBuyUnavailableMin', {
+                         'min': minTradeBal.toStringAsFixed(0),
+                         'asset': quoteAsset,
+                         'default': 'Buy unavailable: minimum {min} {asset}',
+                       });
                        line2Color = Colors.orangeAccent;
                      } else {
-                       line2 = isSelected
-                           ? (isRu ? 'Активно: ON' : 'Active: ON')
-                           : (isRu ? 'Активно: OFF' : 'Active: OFF');
+                       line2 = l.t('mktActiveState', {
+                         'state': isSelected ? 'ON' : 'OFF',
+                         'default': 'Active: {state}',
+                       });
                        line2Color = isSelected ? const Color(0xFF00E676) : Colors.white54;
                      }
                    }

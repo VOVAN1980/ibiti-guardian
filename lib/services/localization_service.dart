@@ -16,26 +16,110 @@ class LocalizationService {
   /// Keys already reported as missing (see [t]).
   final Set<String> _missingLogged = {};
 
+  /// Language code of the loaded app language ('en', 'ru', 'de', ...).
+  String _currentLang = 'en';
+  String get currentLang => _currentLang;
+
+  /// Texts of other languages the assistant may answer in (see [tIn]),
+  /// each with English underneath. Russian and English are kept ready.
+  final Map<String, Map<String, String>> _otherLangs = {};
+
   /// Loads the JSON file for the given locale.
   /// First loads 'en' as a baseline to ensure all keys have a value.
   Future<void> load(Locale locale) async {
     // 1. Load English as baseline
     if (locale.languageCode != 'en') {
-      await _loadToMap('en');
+      await _loadToMap('en', _localizedStrings);
     }
 
     // 2. Load target locale and overlay
-    await _loadToMap(locale.languageCode);
+    await _loadToMap(locale.languageCode, _localizedStrings);
+    _currentLang = locale.languageCode;
+
+    // 3. Keep Russian and English ready for spoken replies (see [tIn]).
+    for (final lang in const ['en', 'ru']) {
+      if (lang != _currentLang && !_otherLangs.containsKey(lang)) {
+        final map = <String, String>{};
+        if (lang != 'en') await _loadToMap('en', map);
+        await _loadToMap(lang, map);
+        _otherLangs[lang] = map;
+      }
+    }
   }
 
-  Future<void> _loadToMap(String langCode) async {
+  /// The language a spoken or typed reply should use.
+  ///
+  /// The assistant only tells Cyrillic ('ru') from Latin ('en') input. The
+  /// app language wins whenever it is written in the same script: a German
+  /// app answers German to Latin input, a Ukrainian app answers Ukrainian to
+  /// Cyrillic input. Otherwise the reply follows the script the user used.
+  static String replyLang(String detected, String appLang) {
+    const cyrillic = {'ru', 'uk'};
+    final inputCyrillic = detected.startsWith('ru') || detected.startsWith('uk');
+    if (inputCyrillic) return cyrillic.contains(appLang) ? appLang : 'ru';
+    return cyrillic.contains(appLang) ? 'en' : appLang;
+  }
+
+  /// Like [t], but in the reply language for [lang] (see [replyLang]):
+  /// for assistant and voice texts that follow the language the user spoke.
+  String tIn(String lang, String key, [Map<String, dynamic>? args]) {
+    final target = replyLang(lang, _currentLang);
+    if (target == _currentLang) return t(key, args);
+    final map = _otherLangs[target];
+    if (map == null) return t(key, args);
+    final found = map[key];
+    if (found == null) return t(key, args);
+    var text = found;
+    args?.forEach((k, v) {
+      if (k != 'default') text = text.replaceAll('{$k}', v.toString());
+    });
+    return text;
+  }
+
+  /// Text in exactly [lang] ('ru' or 'en'), ignoring the app language: for
+  /// command sentences the assistant's own parser must read, which only
+  /// understands Russian and English.
+  String tExact(String lang, String key, [Map<String, dynamic>? args]) {
+    final target = lang.startsWith('ru') ? 'ru' : 'en';
+    if (target == _currentLang) return t(key, args);
+    final found = _otherLangs[target]?[key];
+    if (found == null) {
+      return args != null && args.containsKey('default')
+          ? _fill(args['default'].toString(), args)
+          : t(key, args);
+    }
+    return _fill(found, args);
+  }
+
+  static String _fill(String text, Map<String, dynamic>? args) {
+    var out = text;
+    args?.forEach((k, v) {
+      if (k != 'default') out = out.replaceAll('{$k}', v.toString());
+    });
+    return out;
+  }
+
+  /// Test hook: sets the app language and texts without asset loading.
+  @visibleForTesting
+  void debugSetStrings(String lang, Map<String, String> strings,
+      {Map<String, Map<String, String>> others = const {}}) {
+    _currentLang = lang;
+    _localizedStrings
+      ..clear()
+      ..addAll(strings);
+    _otherLangs
+      ..clear()
+      ..addAll(others);
+  }
+
+  Future<void> _loadToMap(String langCode, Map<String, String> into) async {
     final path = 'assets/i18n/$langCode.json';
     try {
       final jsonString = await rootBundle.loadString(path);
       final Map<String, dynamic> jsonMap = json.decode(jsonString);
 
       jsonMap.forEach((key, value) {
-        _localizedStrings[key] = value.toString();
+        into[key] = value.toString();
       });
       const log = GuardianLogger('Localization');
       log.d('Loaded: $path');

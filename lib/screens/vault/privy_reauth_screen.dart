@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/app/guardian_app_shell.dart';
 import 'package:ibiti_guardian/screens/vault/components/privy_auth_modal.dart';
 import 'package:ibiti_guardian/screens/vault/vault_unlock_screen.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 
@@ -46,6 +47,7 @@ class _PrivyReauthScreenState extends State<PrivyReauthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = LocalizationService.instance;
     return Scaffold(
       backgroundColor: GuardianColors.background,
       body: SafeArea(
@@ -57,18 +59,21 @@ class _PrivyReauthScreenState extends State<PrivyReauthScreen> {
               const Icon(Icons.lock_clock_rounded,
                   size: 56, color: GuardianColors.accent),
               const SizedBox(height: 24),
-              const Text(
-                'Сессия истекла',
-                style: TextStyle(
+              Text(
+                t.t('scrReauthTitle', {'default': 'Session expired'}),
+                style: const TextStyle(
                     color: Colors.white,
                     fontSize: 24,
                     fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
               Text(
-                'Чтобы подписывать транзакции кошелька ${_maskedWallet()}, '
-                'войдите тем же аккаунтом Google или email, через который '
-                'создавали кошелёк.',
+                t.t('scrReauthBody', {
+                  'wallet': _maskedWallet(),
+                  'default': 'To sign transactions for wallet {wallet}, '
+                      'sign in with the same Google account or email you '
+                      'used to create the wallet.',
+                }),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     color: GuardianColors.textSecondary, fontSize: 15),
@@ -85,9 +90,10 @@ class _PrivyReauthScreenState extends State<PrivyReauthScreen> {
                         borderRadius: BorderRadius.circular(999)),
                   ),
                   onPressed: _signIn,
-                  child: const Text('Войти',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  child: Text(
+                      t.t('privyReauthSignIn', {'default': 'Sign in'}),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 17)),
                 ),
               ),
               const SizedBox(height: 12),
@@ -102,9 +108,10 @@ class _PrivyReauthScreenState extends State<PrivyReauthScreen> {
                         borderRadius: BorderRadius.circular(999)),
                   ),
                   onPressed: _later,
-                  child: const Text('Позже — только просмотр',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                  child: Text(
+                      t.t('scrReauthLater', {'default': 'Later — view only'}),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 16)),
                 ),
               ),
             ],
