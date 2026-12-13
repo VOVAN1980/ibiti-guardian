@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/models/on_chain_tx.dart';
 import 'package:ibiti_guardian/utils/tron_utils.dart';
+import 'package:ibiti_guardian/services/security/lookalike_address.dart';
 
 /// Removes token transfers that the wallet never made from its history.
 ///
@@ -34,6 +35,26 @@ class ForgedTransferGuard {
     required Future<String?> Function(String hash) signerOf,
   }) async {
     final me = wallet.toLowerCase();
+    // Address poisoning, any amount: something "received" from an address
+    // made to look like one the owner really deals with (same start and
+    // end, another middle). The real ones: the address book, trusted and
+    // own addresses, and everyone the wallet itself sent to on this page.
+    final known = <KnownAddress>[
+      KnownAddress(wallet, own: true),
+      for (final t in txs)
+        if (t.type == OnChainTxType.send &&
+            (t.signer ?? t.from).toLowerCase() == me &&
+            t.to.isNotEmpty)
+          KnownAddress(t.to),
+    ];
+    try {
+      known.addAll(LookalikeAddress.knownSource());
+    } catch (_) {}
+    bool poisoned(OnChainTx t) =>
+        t.type == OnChainTxType.receive &&
+        t.from.isNotEmpty &&
+        LookalikeAddress.find(t.from, known) != null;
+
     // A poisoned wallet gets dozens of planted rows per page: ask the public
     // node a few at a time instead of all at once.
     final checks = <bool>[];
@@ -45,7 +66,7 @@ class ForgedTransferGuard {
     }
     return [
       for (var i = 0; i < txs.length; i++)
-        if (checks[i]) txs[i],
+        if (checks[i] && !poisoned(txs[i])) txs[i],
     ];
   }
 

@@ -112,6 +112,24 @@ void main() {
       expect(lookedUp, isEmpty);
     });
 
+    test('anything "received" from a look-alike of a real counterparty goes',
+        () async {
+      final kept = await keep([
+        // The owner really pays the exchange.
+        _row(hash: 'real-send', type: OnChainTxType.send, contract: _usdt,
+            value: 10, signer: _me, to: _exchange),
+        // Dust and a real-token "receive" from its look-alike: poisoning.
+        _row(hash: 'dust', type: OnChainTxType.receive, contract: null,
+            value: 0.01, from: _lookAlike, to: _me, signer: _lookAlike),
+        _row(hash: 'bait', type: OnChainTxType.receive, contract: _usdt,
+            value: 0.1, from: _lookAlike, to: _me, signer: _lookAlike),
+        // A small but real payment from an unrelated address stays.
+        _row(hash: 'tip', type: OnChainTxType.receive, contract: null,
+            value: 0.00002, from: _scammer, to: _me, signer: _scammer),
+      ]);
+      expect(kept, ['real-send', 'tip']);
+    });
+
     test('a send that cannot be confirmed is not shown', () async {
       Future<String?> failing(String _) async => throw Exception('offline');
       final kept = await ForgedTransferGuard.clean([

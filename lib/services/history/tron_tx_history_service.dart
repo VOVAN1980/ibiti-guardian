@@ -219,6 +219,11 @@ class TronTxMapper {
 
     // TRC-20 movement: the leg that touches this wallet.
     for (final leg in legs) {
+      // TronGrid's token list also carries Approval events: a stranger
+      // "approving" this wallet showed as received 1.15e+71 USDT. Only a
+      // Transfer moves tokens.
+      final kind = (leg['type'] ?? 'Transfer').toString();
+      if (kind != 'Transfer') continue;
       final from = (leg['from'] ?? '').toString();
       final to = (leg['to'] ?? '').toString();
       if (from != me && to != me) continue;

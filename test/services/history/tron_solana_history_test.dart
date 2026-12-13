@@ -167,6 +167,29 @@ void main() {
       expect(rows, isEmpty);
     });
 
+    test('an Approval event is not a received transfer', () {
+      final rows = TronTxMapper.map(
+        transactions: const [],
+        trc20: [
+          {
+            'transaction_id': 'e6',
+            'type': 'Approval',
+            'token_info': <String, dynamic>{
+              'address': 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+              'symbol': 'USDT',
+              'decimals': 6,
+            },
+            'block_timestamp': 1745272476000,
+            'from': _friend,
+            'to': _me,
+            'value': '115792089237316195423570985008687907853269984665640564039457584007913129639935',
+          }
+        ],
+        wallet: _me,
+      );
+      expect(rows, isEmpty);
+    });
+
     test('pages both lists one after the other and carries both cursors',
         () async {
       final seen = <String>[];
