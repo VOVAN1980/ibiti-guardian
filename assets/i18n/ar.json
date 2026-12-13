@@ -783,7 +783,7 @@
   "txRowApproval": "موافقة على الرمز",
   "txRowSwap": "مبادلة",
   "txRowSwapped": "تمت مبادلة {sell} → {buy}",
-  "txRowTransaction": "معاملة",
+  "txRowTransaction": "تفاعل مع عقد",
   "txRowFunds": "الأموال",
   "txSubTo": "إلى {address}",
   "txSubFrom": "من {address}",

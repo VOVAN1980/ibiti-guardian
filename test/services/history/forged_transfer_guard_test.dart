@@ -89,6 +89,29 @@ void main() {
           reason: 'the real USDT send needs no network lookup');
     });
 
+    test('a stranger\'s call on the real USDT contract is not the wallet\'s',
+        () async {
+      final kept = await keep([
+        // Zero-amount transferFrom planted by a poisoner: listed as a plain
+        // contract call with the wallet in its logs.
+        _row(hash: 'poison', type: OnChainTxType.other, contract: null,
+            value: 0, signer: _scammer, from: _scammer, to: _usdt),
+        // A fake token's Approval event naming the wallet.
+        _row(hash: 'fake-approve', type: OnChainTxType.approval,
+            contract: _fakeUsdt, value: 0, signer: _scammer, from: _scammer),
+        // The owner's own contract call and approval stay.
+        _row(hash: 'own-call', type: OnChainTxType.other, contract: null,
+            value: 0, signer: _me, to: _usdt),
+        _row(hash: 'own-approve', type: OnChainTxType.approval,
+            contract: _usdt, value: 0, signer: _me),
+        // Signer unknown: kept, nothing to judge it by.
+        _row(hash: 'unknown-call', type: OnChainTxType.other, contract: null,
+            value: 0, signer: null, to: _usdt),
+      ]);
+      expect(kept, ['own-call', 'own-approve', 'unknown-call']);
+      expect(lookedUp, isEmpty);
+    });
+
     test('a send that cannot be confirmed is not shown', () async {
       Future<String?> failing(String _) async => throw Exception('offline');
       final kept = await ForgedTransferGuard.clean([
@@ -159,8 +182,8 @@ void main() {
     });
 
     test(
-        'received tokens, native coins and approvals are left to the spam '
-        'filter', () async {
+        'an unknown token dropped on the wallet is hidden; own sends and '
+        'approvals stay', () async {
       final kept = await keep([
         _row(
             hash: '0xairdrop',
@@ -178,8 +201,21 @@ void main() {
             value: 0,
             signer: _me),
       ]);
-      expect(kept, ['0xairdrop', '0xnative', '0xapprove']);
+      expect(kept, ['0xnative', '0xapprove']);
       expect(lookedUp, isEmpty);
+    });
+
+    test('a known token received stays; dust of the coin from a stranger goes',
+        () async {
+      final kept = await keep([
+        _row(hash: '0xusdt-in', type: OnChainTxType.receive, contract: _usdt,
+            value: 10.99, from: _exchange, to: _me, signer: _exchange),
+        _row(hash: '0xdust', type: OnChainTxType.receive, contract: null,
+            value: 0.0000001, from: _lookAlike, to: _me, signer: _lookAlike),
+        _row(hash: '0xbnb-in', type: OnChainTxType.receive, contract: null,
+            value: 0.05, from: _exchange, to: _me, signer: _exchange),
+      ]);
+      expect(kept, ['0xusdt-in', '0xbnb-in']);
     });
   });
 

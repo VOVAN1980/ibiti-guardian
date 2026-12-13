@@ -20,3 +20,25 @@ bool isKnownHistoryToken(String chainKey, String contract) {
       (chainId == null || t.chainId == chainId) &&
       t.address.toLowerCase() == c);
 }
+
+/// Symbol and decimals of a recognised token (see [isKnownHistoryToken]),
+/// or null for any other contract.
+({String symbol, int decimals})? historyTokenInfo(
+    String chainKey, String contract) {
+  final c = contract.toLowerCase();
+  final core = PortfolioAdapter.coreTokenInfo(chainKey, c);
+  if (core != null) return core;
+  final builtIn =
+      TokenRegistryService.instance.resolveBuiltInAddress(c, chainKey);
+  if (builtIn.address != null) {
+    return (symbol: builtIn.symbol, decimals: builtIn.decimals);
+  }
+  final chainId = PrivyChainRegistry.getChain(chainKey).evmChainId;
+  for (final t in TokenManagerService.instance.customTokens) {
+    if ((chainId == null || t.chainId == chainId) &&
+        t.address.toLowerCase() == c) {
+      return (symbol: t.symbol, decimals: t.decimals);
+    }
+  }
+  return null;
+}

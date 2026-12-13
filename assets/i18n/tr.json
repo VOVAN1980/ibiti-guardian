@@ -783,7 +783,7 @@
   "txRowApproval": "Token onayı",
   "txRowSwap": "Takas",
   "txRowSwapped": "{sell} → {buy} takas edildi",
-  "txRowTransaction": "İşlem",
+  "txRowTransaction": "Sözleşme etkileşimi",
   "txRowFunds": "fon",
   "txSubTo": "Alıcı: {address}",
   "txSubFrom": "Gönderen: {address}",

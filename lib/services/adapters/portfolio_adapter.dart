@@ -84,6 +84,17 @@ class PortfolioAdapter extends ChangeNotifier {
 
   /// True when [contract] is one of the wallet's own core tokens on
   /// [chainKey] (e.g. IBITI and USDT on BNB Chain).
+  /// Symbol and decimals of a core token, or null.
+  static ({String symbol, int decimals})? coreTokenInfo(
+      String chainKey, String contract) {
+    for (final t in _knownTokens[chainKey] ?? const <_KnownToken>[]) {
+      if (t.contract.toLowerCase() == contract.toLowerCase()) {
+        return (symbol: t.symbol, decimals: t.decimals);
+      }
+    }
+    return null;
+  }
+
   static bool isCoreToken(String chainKey, String contract) =>
       (_knownTokens[chainKey] ?? const <_KnownToken>[]).any(
           (t) => t.contract.toLowerCase() == contract.toLowerCase());

@@ -783,7 +783,7 @@
   "txRowApproval": "토큰 승인",
   "txRowSwap": "스왑",
   "txRowSwapped": "{sell} → {buy} 스왑",
-  "txRowTransaction": "트랜잭션",
+  "txRowTransaction": "컨트랙트 호출",
   "txRowFunds": "자금",
   "txSubTo": "받는 주소: {address}",
   "txSubFrom": "보낸 주소: {address}",

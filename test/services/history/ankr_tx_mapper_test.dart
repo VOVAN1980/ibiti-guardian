@@ -66,6 +66,30 @@ List<OnChainTx> _map(
     );
 
 void main() {
+  test('the wallet\'s own USDT transfer call reads as a send with its amount',
+      () {
+    // transfer(0x2020…2021, 1.1 USDT) as the wallet signed it; the transfer
+    // stream has not delivered its leg yet.
+    const recipient = '2020202020202020202020202020202020202021';
+    final amount = BigInt.parse('1100000000000000000').toRadixString(16);
+    final input = '0xa9059cbb'
+        '${recipient.padLeft(64, '0')}'
+        '${amount.padLeft(64, '0')}';
+    final result = _map([
+      _tx(hash: '0xusdt', from: _me, to: _usdt, input: input),
+      _tx(hash: '0xunknown', from: _me, to: _other, input: input),
+    ], const []);
+    final usdt = result.firstWhere((t) => t.hash == '0xusdt');
+    expect(usdt.type, OnChainTxType.send);
+    expect(usdt.tokenSymbol, 'USDT');
+    expect(usdt.value, closeTo(1.1, 1e-12));
+    expect(usdt.to, '0x$recipient');
+    expect(usdt.contractAddress, _usdt);
+    // An unknown contract's call stays a plain call until its leg arrives.
+    expect(result.firstWhere((t) => t.hash == '0xunknown').type,
+        OnChainTxType.other);
+  });
+
   test('an LVS withdrawal: the wallet pays gas, the vault sends USDT back', () {
     final result = _map(
       [

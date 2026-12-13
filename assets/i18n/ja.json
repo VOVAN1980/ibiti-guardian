@@ -783,7 +783,7 @@
   "txRowApproval": "トークン承認",
   "txRowSwap": "スワップ",
   "txRowSwapped": "{sell} → {buy} をスワップ",
-  "txRowTransaction": "トランザクション",
+  "txRowTransaction": "コントラクト操作",
   "txRowFunds": "資金",
   "txSubTo": "宛先: {address}",
   "txSubFrom": "送信元: {address}",

@@ -783,7 +783,7 @@
   "txRowApproval": "Autorisation de jeton",
   "txRowSwap": "Échange",
   "txRowSwapped": "Échange {sell} → {buy}",
-  "txRowTransaction": "Transaction",
+  "txRowTransaction": "Interaction avec un contrat",
   "txRowFunds": "fonds",
   "txSubTo": "À {address}",
   "txSubFrom": "De {address}",

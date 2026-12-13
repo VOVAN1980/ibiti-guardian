@@ -783,7 +783,7 @@
   "txRowApproval": "Persetujuan token",
   "txRowSwap": "Swap",
   "txRowSwapped": "Swap {sell} → {buy}",
-  "txRowTransaction": "Transaksi",
+  "txRowTransaction": "Interaksi kontrak",
   "txRowFunds": "dana",
   "txSubTo": "Ke {address}",
   "txSubFrom": "Dari {address}",

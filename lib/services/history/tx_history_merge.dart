@@ -6,9 +6,20 @@ List<OnChainTx> mergeHistoryPages(
   List<OnChainTx> existing,
   List<OnChainTx> incoming,
 ) {
-  final byHash = {
-    for (final tx in [...existing, ...incoming]) tx.hash.toLowerCase(): tx,
-  };
+  final byHash = <String, OnChainTx>{};
+  for (final tx in [...existing, ...incoming]) {
+    final key = tx.hash.toLowerCase();
+    final previous = byHash[key];
+    // The source lists a token transfer twice: as the detailed row
+    // ("Sent 1.1 USDT to 0x1958…") and as the bare contract call. The bare
+    // call must never replace the detailed row, on any page order.
+    if (previous != null &&
+        tx.type == OnChainTxType.other &&
+        previous.type != OnChainTxType.other) {
+      continue;
+    }
+    byHash[key] = tx;
+  }
   return byHash.values.toList()
     ..sort((a, b) {
       final timeOrder = b.blockTimestamp.compareTo(a.blockTimestamp);

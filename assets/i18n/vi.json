@@ -783,7 +783,7 @@
   "txRowApproval": "Phê duyệt token",
   "txRowSwap": "Hoán đổi",
   "txRowSwapped": "Hoán đổi {sell} → {buy}",
-  "txRowTransaction": "Giao dịch",
+  "txRowTransaction": "Tương tác hợp đồng",
   "txRowFunds": "tiền",
   "txSubTo": "Đến {address}",
   "txSubFrom": "Từ {address}",

@@ -835,7 +835,7 @@
   "txRowApproval": "Разрешение для токена",
   "txRowSwap": "Обмен",
   "txRowSwapped": "Обмен {sell} → {buy}",
-  "txRowTransaction": "Транзакция",
+  "txRowTransaction": "Вызов контракта",
   "txRowFunds": "средства",
   "txSubTo": "Кому: {address}",
   "txSubFrom": "От: {address}",

@@ -656,14 +656,14 @@ class _OnChainTile extends StatelessWidget {
   String _amountText() {
     // Swaps: show the incoming (buy) side
     if (tx.type == OnChainTxType.swap && tx.buySymbol != null) {
-      return '+${(tx.buyValue ?? tx.value).toStringAsFixed(4)} ${tx.buySymbol}';
+      return '+${historyAmount(tx.buyValue ?? tx.value)} ${tx.buySymbol}';
     }
+    // An approval's row says who may spend; its "value" is not an amount.
+    if (tx.type == OnChainTxType.approval) return '';
     if (tx.tokenSymbol != null) {
-      return '${tx.value.toStringAsFixed(4)} ${tx.tokenSymbol}';
+      return '${historyAmount(tx.value)} ${tx.tokenSymbol}';
     }
-    if (tx.value > 0) {
-      return tx.value.toStringAsFixed(6);
-    }
+    if (tx.value > 0) return historyAmount(tx.value);
     return '';
   }
 
@@ -1180,4 +1180,22 @@ class _ErrorState extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An amount as people read it, MetaMask-style: 10, 1.1, 0.0041,
+/// 0.0000001 — never a rounded "0.0000" for a real amount.
+String historyAmount(double v) {
+  if (!v.isFinite || v == 0) return '0';
+  final a = v.abs();
+  if (a < 0.00000001) return '<0.00000001';
+  final digits = a >= 1000
+      ? 2
+      : a >= 1
+          ? 4
+          : 8;
+  var s = a.toStringAsFixed(digits);
+  if (s.contains('.')) {
+    s = s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
+  return v < 0 ? '-$s' : s;
 }

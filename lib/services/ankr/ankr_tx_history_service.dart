@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:ibiti_guardian/models/on_chain_tx.dart';
 import 'package:ibiti_guardian/services/ankr/ankr_config_service.dart';
 import 'package:ibiti_guardian/services/history/tx_history_source.dart';
+import 'package:ibiti_guardian/services/history/history_token_trust.dart';
 
 /// Wallet history from the Ankr Advanced API (`ankr_getTransactionsByAddress`
 /// plus `ankr_getTokenTransfers`), merged into one entry per transaction hash.
@@ -277,6 +278,11 @@ class AnkrTxMapper {
   AnkrTxMapper._();
 
   static const _approveSelector = '0x095ea7b3';
+  static const _transferSelector = '0xa9059cbb';
+
+  /// Symbol and decimals of a recognised token; replaceable in tests.
+  static ({String symbol, int decimals})? Function(
+      String chainKey, String contract) tokenInfo = historyTokenInfo;
 
   static List<OnChainTx> map({
     required List<Map<String, dynamic>> transactions,
@@ -461,6 +467,27 @@ class AnkrTxMapper {
         value: 0,
         contractAddress: txTo.isEmpty ? null : txTo,
       );
+    }
+    // The wallet's own transfer(to, amount) call on a recognised token:
+    // read it from the call itself, like MetaMask. The source's transfer
+    // stream lists it pages later, and until then it was a bare
+    // "Transaction" with no amount.
+    if (paidByMe &&
+        input.startsWith(_transferSelector) &&
+        input.length >= 138 &&
+        txTo.isNotEmpty) {
+      final info = tokenInfo(chainKey, txTo.toLowerCase());
+      final raw = BigInt.tryParse(input.substring(74, 138), radix: 16);
+      if (info != null && raw != null) {
+        return make(
+          type: OnChainTxType.send,
+          from: txFrom,
+          to: '0x${input.substring(34, 74)}',
+          value: _scale(raw, info.decimals),
+          tokenSymbol: info.symbol,
+          contractAddress: txTo.toLowerCase(),
+        );
+      }
     }
     if (paidByMe) {
       return make(

@@ -20,8 +20,10 @@ import 'package:ibiti_guardian/utils/tron_utils.dart';
 ///   approved calls it, and a spender emptying the wallet must stay visible.
 /// Everything else — an unknown token's "send" signed by someone else, and
 /// any zero-amount token row the wallet did not sign — is dropped, whatever
-/// the spam-filter setting says. Native-coin rows and approvals are untouched:
-/// sources list native sends only for transactions the wallet signed.
+/// the spam-filter setting says. A contract call or an approval stays only
+/// when the wallet signed it (or the signer is not known). Native-coin rows
+/// are untouched: sources list native sends only for transactions the wallet
+/// signed.
 class ForgedTransferGuard {
   const ForgedTransferGuard._();
 
@@ -49,13 +51,35 @@ class ForgedTransferGuard {
 
   static const _batch = 6;
 
+  /// Below this, a received amount of the network's coin is dust.
+  static const double nativeDust = 0.00001;
+
   static Future<bool> _isReal(
     OnChainTx tx,
     String me,
     bool Function(String contract) isKnownToken,
     Future<String?> Function(String hash) signerOf,
   ) async {
+    // A contract call or an approval belongs to the wallet only if the
+    // wallet signed it. Poisoners call the real USDT contract with a
+    // zero-amount transfer "from" the victim; the source then lists the
+    // stranger's call as a plain "Transaction" with the wallet in its logs.
+    if (tx.type == OnChainTxType.other || tx.type == OnChainTxType.approval) {
+      final signer = tx.signer?.toLowerCase();
+      return signer == null || signer.isEmpty || signer == me;
+    }
+
     final contract = (tx.contractAddress ?? '').toLowerCase();
+
+    // Dust of the network's coin from a stranger: a look-alike address
+    // planting itself in the history (0.0000001 BNB showed as "0.0000").
+    if (contract.isEmpty &&
+        tx.type == OnChainTxType.receive &&
+        tx.value < nativeDust &&
+        tx.signer?.toLowerCase() != me) {
+      return false;
+    }
+
     final movesToken = contract.isNotEmpty &&
         (tx.type == OnChainTxType.send || tx.type == OnChainTxType.receive);
     if (!movesToken) return true;
@@ -63,8 +87,10 @@ class ForgedTransferGuard {
     final known = isKnownToken(contract);
     final realAmount = tx.value > 0;
     if (tx.type == OnChainTxType.receive) {
-      // Receiving a real or an unknown token needs no signature from the
-      // wallet; only empty transfers from look-alike senders are planted.
+      // An unknown token dropped on the wallet is an airdrop ad or bait
+      // (CATMARIO, ANT ... from contracts ending in 7777): not shown, as in
+      // MetaMask. Known and imported tokens show any real amount.
+      if (!known) return tx.signer?.toLowerCase() == me;
       return realAmount || tx.signer?.toLowerCase() == me;
     }
     if (known && realAmount) return true;

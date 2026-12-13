@@ -783,7 +783,7 @@
   "txRowApproval": "Zatwierdzenie tokena",
   "txRowSwap": "Wymiana",
   "txRowSwapped": "Wymieniono {sell} → {buy}",
-  "txRowTransaction": "Transakcja",
+  "txRowTransaction": "Wywołanie kontraktu",
   "txRowFunds": "środki",
   "txSubTo": "Do: {address}",
   "txSubFrom": "Od: {address}",

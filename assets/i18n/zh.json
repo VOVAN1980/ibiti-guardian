@@ -783,7 +783,7 @@
   "txRowApproval": "代币授权",
   "txRowSwap": "兑换",
   "txRowSwapped": "已兑换 {sell} → {buy}",
-  "txRowTransaction": "交易",
+  "txRowTransaction": "合约交互",
   "txRowFunds": "资金",
   "txSubTo": "收款方：{address}",
   "txSubFrom": "发送方：{address}",

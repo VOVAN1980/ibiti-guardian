@@ -2,6 +2,7 @@ import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/services/ankr/ankr_tx_history_service.dart';
 import 'package:ibiti_guardian/services/etherscan/etherscan_tx_history_service.dart';
 import 'package:ibiti_guardian/services/history/forged_transfer_guard.dart';
+import 'package:ibiti_guardian/services/history/tx_history_merge.dart';
 import 'package:ibiti_guardian/services/history/history_token_trust.dart';
 import 'package:ibiti_guardian/services/history/solana_tx_history_service.dart';
 import 'package:ibiti_guardian/services/history/tron_tx_history_service.dart';
@@ -76,7 +77,8 @@ class TxHistoryService {
           isKnownToken: (contract) => isKnownToken(chainKey, contract),
           signerOf: (hash) => signerOf(chainKey, hash),
         );
-        return HistoryPage(real, next);
+        // One row per transaction, the detailed one (see mergeHistoryPages).
+        return HistoryPage(mergeHistoryPages(const [], real), next);
       } on TxHistoryUnavailable catch (e) {
         failures.add('${source.name}: ${e.message}');
       } catch (e) {
