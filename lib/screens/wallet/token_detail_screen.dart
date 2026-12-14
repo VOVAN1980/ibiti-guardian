@@ -124,12 +124,16 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
 
     showModalBottomSheet(
       context: context,
+      // As tall as its rows (more than 9/16 of a small phone), below the
+      // status bar; scrolls if even that is short.
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: const Color(0xFF141820),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetCtx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -154,9 +158,11 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
                   const Icon(Icons.info_outline_rounded,
                       color: GuardianColors.accent, size: 22),
                   const SizedBox(width: 10),
-                  Text(
-                    t.t('walletTokenInfo'),
-                    style: GuardianTextStyles.headline.copyWith(fontSize: 18),
+                  Flexible(
+                    child: Text(
+                      t.t('walletTokenInfo'),
+                      style: GuardianTextStyles.headline.copyWith(fontSize: 18),
+                    ),
                   ),
                 ],
               ),
@@ -203,7 +209,7 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
               const SizedBox(height: 6),
               if (isNative)
                 Text(
-                  '${asset.symbol} — native gas token',
+                  t.t('tokenInfoNativeGas', {'symbol': asset.symbol}),
                   style: TextStyle(
                     color: Colors.white.withOpacity(0.6),
                     fontSize: 14,
@@ -220,7 +226,7 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
                           content: Text(LocalizationService.instance
                               .t('contractAddressCopied')),
                           behavior: SnackBarBehavior.floating,
-                          duration: Duration(seconds: 1),
+                          duration: const Duration(seconds: 1),
                         ),
                       );
                     }
@@ -318,24 +324,34 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        asset.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                      // The toolbar is one line high: a long name
+                      // («Wrapped Ethereum (Binance-Peg)») shrinks to fit
+                      // instead of «…»; the balance card below shows it in
+                      // full.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          asset.name,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                      Text(
-                        '${asset.symbol} · ${_chainDisplayName(asset.chainId, chainKey: asset.chainKey)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.5),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${asset.symbol} · ${_chainDisplayName(asset.chainId, chainKey: asset.chainKey)}',
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.5),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -396,10 +412,9 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // The full name: wraps, never cut.
                             Text(
                               asset.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -510,12 +525,17 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
           ),
 
           // ── Transaction list ──
+          // hasScrollBody: false — fills the rest of the screen, but never
+          // less than its content (a small phone / large font left no room
+          // and the empty-history note overflowed).
           if (_isLoading)
             const SliverFillRemaining(
+              hasScrollBody: false,
               child: Center(child: CircularProgressIndicator()),
             )
           else if (_txns.isEmpty)
             SliverFillRemaining(
+              hasScrollBody: false,
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -549,7 +569,11 @@ class _TokenDetailScreenState extends State<TokenDetailScreen> {
               ),
             ),
 
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          // 32 below the last row, plus the system navigation bar
+          // (edge-to-edge), so the end of the page scrolls clear of it.
+          SliverToBoxAdapter(
+              child:
+                  SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom)),
         ],
       ),
     );
@@ -765,6 +789,7 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A long value («Wrapped Ethereum (Binance-Peg)») wraps, right-aligned.
     return Row(
       children: [
         Text(label,
@@ -773,13 +798,16 @@ class _InfoRow extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w500,
             )),
-        const Spacer(),
-        Text(value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            )),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              )),
+        ),
       ],
     );
   }
@@ -837,14 +865,17 @@ class _ActionButton extends StatelessWidget {
               const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    )),
+                // Shrinks to fit a narrow tile instead of «Отпра…».
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      )),
+                ),
               ),
             ],
           ),
@@ -864,12 +895,16 @@ class _FallbackIcon extends StatelessWidget {
     return Container(
       color: Colors.white.withOpacity(0.06),
       child: Center(
-        child: Text(
-          symbol.isNotEmpty ? symbol.substring(0, 1) : '?',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 28,
-            fontWeight: FontWeight.w900,
+        // Shrinks inside the small avatar with a large system font.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            symbol.isNotEmpty ? symbol.substring(0, 1) : '?',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 28,
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ),
       ),

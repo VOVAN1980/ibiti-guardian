@@ -32,6 +32,7 @@ import 'package:ibiti_guardian/services/exchanges/exchange_registry.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_interface.dart';
 import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
+import 'package:ibiti_guardian/services/assistant/answer_words.dart';
 import 'package:ibiti_guardian/services/assistant/contact_matcher.dart';
 import 'package:ibiti_guardian/services/assistant/holdings.dart';
 import 'package:ibiti_guardian/services/assistant/holdings_source.dart';
@@ -1946,33 +1947,14 @@ class GuardianAssistantService {
     }
   }
 
-  static final _cardYes = RegExp(
-    r'^(да|ага|угу|давай|подтверждаю|подтверди|подтвердить|верно|ок|окей|'
-    r'хорошо|конечно|выполняй|yes|yeah|yep|sure|confirm|ok|okay|go ahead|'
-    r'do it|proceed)'
-    r'([\s,]+(да|давай|подтверждаю|подтверди|подтвердить|выполняй|конечно|'
-    r'пожалуйста|yes|confirm|please|go ahead|do it))*$',
-  );
-
-  static final _cardNo = RegExp(
-    r'^(нет|не надо|не нужно|не делай|отмена|отмени|отменить|отменяй|стоп|'
-    r'стой|no|nope|cancel|stop|do not|dont)'
-    r'([\s,]+(нет|не надо|не нужно|отмена|отмени|отменить|стоп|пожалуйста|'
-    r'no|cancel|stop|please))*$',
-  );
-
-  /// «да» / «нет» while an AI confirmation card is open, else null.
-  static bool? _cardAnswerFor(String lower, AssistantInputSource source) {
+  /// «да» / «нет» while an AI confirmation card is open, else null: a short
+  /// whole answer in any of the app's languages («はい», "nein", «không»),
+  /// a no winning over a yes ([AnswerWords]).
+  static bool? _cardAnswerFor(String text, AssistantInputSource source) {
     if (source == AssistantInputSource.automated) return null;
     if (!AiActionGate.instance.hasOpenCard) return null;
-    final text = lower
-        .replaceAll(RegExp('[.!?…«»"\'’]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (text.isEmpty) return null;
-    if (_cardYes.hasMatch(text)) return true;
-    if (_cardNo.hasMatch(text)) return false;
-    return null;
+    return AnswerWords.yesOrNo(text,
+        lang: LocalizationService.instance.currentLang);
   }
 
   /// «А можешь купить…?» — what the AI does in the current mode.
@@ -2064,10 +2046,6 @@ class GuardianAssistantService {
     _exchangeChosenFor = null;
   }
 
-  static final _cancelPattern = RegExp(
-      r'^(нет|не надо|не нужно|отмена|отмени|стоп|cancel|no|stop|never mind)'
-      r'[\s.!]*$');
-
   Future<AssistantResponse?> _answerFollowUp(
     String trimmed, {
     String? languageCode,
@@ -2081,7 +2059,9 @@ class GuardianAssistantService {
     final lower = trimmed.toLowerCase();
     final ru = pending.ru;
 
-    if (_cancelPattern.hasMatch(lower)) {
+    // «нет» / «отмена» / «いいえ» / "nein" drop the question.
+    if (AnswerWords.isNo(lower,
+        lang: LocalizationService.instance.currentLang)) {
       final msg = _tr(ru ? 'ru' : 'en', 'asstNothingDone', 'OK, nothing done.');
       return AssistantResponse.info(msg, speechText: msg);
     }

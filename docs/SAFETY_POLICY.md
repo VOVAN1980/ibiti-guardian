@@ -28,13 +28,13 @@ The Policy Engine checks every transaction against these strict, user-defined th
 
 ## 🚨 Safety Gates & Guards
 
-### 1. SandboxGuard
-Before signing any Web3 transaction, the transaction payload is run in a local pre-flight sandbox.
-* **State Check**: SandboxGuard inspects simulated wallet balances before and after the call. If the simulation results in unexpected asset outflows, it immediately aborts the trade.
-* **Proxy and Code Integrity**: Detects if the contract target has upgradeable proxy attributes or suspicious self-destruct methods.
+### 1. Pre-flight simulation and SandboxGuard
+* **Simulation**: before signing, every EVM transaction is simulated over RPC (`eth_call` / gas estimate). A predicted revert is shown to the user before any gas is spent. Solana gets a balance check before signing; Tron a transfer-build check.
+* **SandboxGuard**: decides whether an AI-prepared action may run on its own (only in the Autonomous mode, only for allowed actions, never on a fallback execution path); otherwise it goes to the user for confirmation.
+* Not implemented yet (planned): comparing simulated balances before/after a call, and proxy / self-destruct detection of the target contract.
 
 ### 2. Slippage & Price Impact Caps
-* **Price Impact**: If a swap will result in a price impact between **1% and 5%**, the app flags a warning requiring manual confirmation. If the price impact exceeds **5%**, the transaction is blocked entirely to prevent frontrunning/sandwich attacks.
+* **Price Impact**: a price impact above **1%** is flagged as a warning; above **5%** the app shows a red danger warning and the swap needs the user's explicit confirmation (it is not executed silently).
 * **Slippage Cap**: User-defined slippage tolerance (max Bps) is checked against the swap provider routing.
 
 ### 3. Unlimited Approval Protection
@@ -46,4 +46,7 @@ Web3 apps commonly request "unlimited approvals" to spend tokens, leaving users 
 If a static check flags an address as high-risk (untrusted contract, young age), the transaction is blocked. However, if the address is added to the user's **Trusted Address Book**, the policy engine automatically downgrades the risk rating to a warning confirmation, allowing the trade to proceed under manual supervision.
 
 ### 5. CEX Withdrawal Keys Safety
-When adding centralized exchange API credentials (MEXC, OKX, Gate.io, Binance), the app scans the API key capabilities. Keys with **Withdrawal (transfer out of account) permissions enabled are strictly blocked** from being added to the database.
+Create exchange API keys **without withdrawal rights**. When a new key is connected, the app reads its permissions on Binance, OKX and Gate.io and refuses a key that can withdraw. For MEXC the app does not check the key's permissions yet; it shows a warning to disable withdrawals in the MEXC API settings.
+
+### 6. Scam-address check
+Before signing a send, swap, approval or dApp request, the recipient, spender or contract address is checked against the GoPlus Security feed (reports from SlowMist, BlockSec and others). A reported address is blocked. Answers are cached on the device for a day; if the feed does not answer, nothing is blocked and the other checks still run. Covered: EVM networks and Tron (GoPlus does not cover Solana).

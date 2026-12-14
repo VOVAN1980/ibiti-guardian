@@ -231,13 +231,49 @@ class _AssistantVoiceScreenState extends State<AssistantVoiceScreen>
         Column(
           children: [
             _buildHeader(t),
-            const Spacer(flex: 1),
-            _buildOrb(size: orbSize),
-            const SizedBox(height: 16),
-            _buildStatusLabel(),
-            const SizedBox(height: 8),
-            _buildWaveform(),
-            const Spacer(flex: 2),
+            // The tab's own height (the screen minus the status bar AND the
+            // bottom navigation): on a small phone it is far less than the
+            // screen-based orbSize assumes. The orb then shrinks to the room
+            // left; with room to spare the layout is exactly as before.
+            Expanded(
+              child: LayoutBuilder(builder: (context, box) {
+                // Gap, status line (32 when idle), gap, waveform (26).
+                const below = 16.0 + 32.0 + 8.0 + 26.0 + 8.0;
+                if (box.maxHeight >= orbSize + below) {
+                  return Column(
+                    children: [
+                      const Spacer(flex: 1),
+                      _buildOrb(size: orbSize),
+                      const SizedBox(height: 16),
+                      _buildStatusLabel(),
+                      const SizedBox(height: 8),
+                      _buildWaveform(),
+                      const Spacer(flex: 2),
+                    ],
+                  );
+                }
+                final small =
+                    (box.maxHeight - below).clamp(72.0, orbSize).toDouble();
+                return Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: box.maxWidth,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildOrb(size: small),
+                          const SizedBox(height: 16),
+                          _buildStatusLabel(),
+                          const SizedBox(height: 8),
+                          _buildWaveform(),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
             SizedBox(height: micZoneHeight),
           ],
         ),

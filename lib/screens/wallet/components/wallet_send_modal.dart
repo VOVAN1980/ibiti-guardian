@@ -868,7 +868,7 @@ class _WalletSendModalState extends State<WalletSendModal>
           appBar: AppBar(
             backgroundColor: Colors.black,
             title: Text(LocalizationService.instance.t('walletScanQr'),
-                style: TextStyle(color: Colors.white)),
+                style: const TextStyle(color: Colors.white)),
             leading: IconButton(
               icon: const Icon(Icons.close, color: Colors.white),
               onPressed: () => Navigator.of(scanCtx).pop(),
@@ -1174,6 +1174,11 @@ class _WalletSendModalState extends State<WalletSendModal>
                                             showModalBottomSheet(
                                               context: context,
                                               useRootNavigator: true,
+                                              // As tall as the contacts (up
+                                              // to below the status bar),
+                                              // then it scrolls.
+                                              isScrollControlled: true,
+                                              useSafeArea: true,
                                               backgroundColor:
                                                   const Color(0xFF141820),
                                               shape:
@@ -1184,7 +1189,8 @@ class _WalletSendModalState extends State<WalletSendModal>
                                                             20)),
                                               ),
                                               builder: (sheetCtx) => SafeArea(
-                                                child: Column(
+                                                child: SingleChildScrollView(
+                                                    child: Column(
                                                   mainAxisSize:
                                                       MainAxisSize.min,
                                                   children: [
@@ -1313,7 +1319,7 @@ class _WalletSendModalState extends State<WalletSendModal>
                                                               )),
                                                     const SizedBox(height: 16),
                                                   ],
-                                                ),
+                                                )),
                                               ),
                                             );
                                           },

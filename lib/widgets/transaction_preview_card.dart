@@ -492,10 +492,12 @@ class _TransactionPreviewCardState extends State<TransactionPreviewCard>
             children: [
               Icon(icon, size: 16, color: GuardianColors.textSecondary),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: GuardianTextStyles.bodyPrimary.copyWith(
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: Text(
+                  title,
+                  style: GuardianTextStyles.bodyPrimary.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -626,9 +628,12 @@ class _Badge extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
-          Text(text,
-              style: TextStyle(
-                  color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+          // Wraps inside the badge when wider than the card.
+          Flexible(
+            child: Text(text,
+                style: TextStyle(
+                    color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+          ),
         ],
       ),
     );

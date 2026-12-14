@@ -709,9 +709,9 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                           children: [
                             Text(
                               l.t('mktChainWallet', {
-                                'chain': PrivyChainRegistry.getChain(
-                                        _swapChainKey)
-                                    .displayName,
+                                'chain':
+                                    PrivyChainRegistry.getChain(_swapChainKey)
+                                        .displayName,
                                 'default': '{chain} Wallet',
                               }),
                               style: GuardianTextStyles.caption.copyWith(
@@ -801,26 +801,32 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                   const SizedBox(height: 16),
 
                   // ── Price & Balance ──────────────────────────────────────────
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        l.t('mktPriceLabel', {
-                          'price': assetPrice?.toStringAsFixed(4) ?? '0.00',
-                          'default': 'Price: \${price}',
-                        }),
-                        style: GuardianTextStyles.caption,
-                      ),
-                      Text(
-                        l.t('mktAvailable', {
-                          'amount': fromBalance?.toStringAsFixed(4) ?? '0.00',
-                          'asset': fromSymbol,
-                          'default': 'Available: {amount} {asset}',
-                        }),
-                        style: GuardianTextStyles.caption
-                            .copyWith(color: Colors.white70),
-                      ),
-                    ],
+                  // One line when both fit; otherwise «Доступно» goes under
+                  // the price, whole, instead of running off the window.
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          l.t('mktPriceLabel', {
+                            'price': assetPrice?.toStringAsFixed(4) ?? '0.00',
+                            'default': 'Price: \${price}',
+                          }),
+                          style: GuardianTextStyles.caption,
+                        ),
+                        Text(
+                          l.t('mktAvailable', {
+                            'amount': fromBalance?.toStringAsFixed(4) ?? '0.00',
+                            'asset': fromSymbol,
+                            'default': 'Available: {amount} {asset}',
+                          }),
+                          style: GuardianTextStyles.caption
+                              .copyWith(color: Colors.white70),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
 
@@ -962,7 +968,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                             child: Text(
                               LocalizationService.instance.t(
                                   'swapBestRoute', {'default': 'Best route'}),
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: GuardianColors.success,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
@@ -995,11 +1001,15 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                l.t('swapSlippageTol',
-                                    {'default': 'Slippage tolerance'}),
-                                style: GuardianTextStyles.caption.copyWith(
-                                    color: GuardianColors.textSecondary),
+                              // Wraps instead of pushing the value off the
+                              // row on a narrow phone / with a large font.
+                              Flexible(
+                                child: Text(
+                                  l.t('swapSlippageTol',
+                                      {'default': 'Slippage tolerance'}),
+                                  style: GuardianTextStyles.caption.copyWith(
+                                      color: GuardianColors.textSecondary),
+                                ),
                               ),
                               Row(
                                 children: [
@@ -1423,8 +1433,7 @@ class _WalletTradeModalState extends State<WalletTradeModal> {
                   borderRadius: BorderRadius.circular(16)),
             ),
             child: Text(
-              LocalizationService.instance
-                  .t('btnClose', {'default': 'Close'}),
+              LocalizationService.instance.t('btnClose', {'default': 'Close'}),
               style: GuardianTextStyles.caption
                   .copyWith(color: GuardianColors.textSecondary),
             ),
@@ -1895,6 +1904,8 @@ class _SwapTokenPickerSheetState extends State<_SwapTokenPickerSheet> {
                 style: const TextStyle(color: Colors.white, fontSize: 14),
                 decoration: InputDecoration(
                   hintText: _searchHintForChain(),
+                  // Wraps on a narrow phone / large font instead of «…».
+                  hintMaxLines: 2,
                   hintStyle: const TextStyle(
                       color: GuardianColors.textSecondary, fontSize: 13),
                   prefixIcon: const Icon(Icons.search_rounded,
@@ -1922,7 +1933,7 @@ class _SwapTokenPickerSheetState extends State<_SwapTokenPickerSheet> {
 
   /// Horizontal scrollable network chips.
   Widget _buildNetworkChips() {
-    final chains = PrivyChainRegistry.supportedChains;
+    const chains = PrivyChainRegistry.supportedChains;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       child: SingleChildScrollView(

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
@@ -18,6 +20,7 @@ import 'package:ibiti_guardian/screens/vault/vault_unlock_screen.dart';
 import 'package:ibiti_guardian/widgets/ai_form_widget.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:ibiti_guardian/screens/settings/pin_setup_screen.dart';
+import 'package:ibiti_guardian/screens/settings/account_actions.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:ibiti_guardian/models/ai_personality.dart';
 import 'package:ibiti_guardian/screens/dapp/dapp_browser_screen.dart';
@@ -74,9 +77,13 @@ class SettingsScreen extends StatelessWidget {
               child: Container(height: 1, color: GuardianColors.glassBorder),
             ),
           ),
-          const SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            sliver: _SettingsBody(),
+          // Pushed on its own (e.g. from «Set up protection»), not as a tab
+          // above the app's bottom bar: the footer clears the navigation
+          // bar. As a tab the inset is 0 (the shell's bar takes it).
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+                16, 8, 16, 8 + MediaQuery.viewPaddingOf(context).bottom),
+            sliver: const _SettingsBody(),
           ),
         ],
       ),
@@ -152,7 +159,23 @@ class _SettingsBody extends StatelessWidget {
           subtitle: t.t('settingsAboutSub'),
           destination: const _AboutScreen(),
         ),
-        const SizedBox(height: 48),
+        const SizedBox(height: 28),
+
+        // Account section, last like in other wallets (sign out; Delete
+        // account is in Security)
+        if (IBITIVaultService.instance.isVaultCreated) ...[
+          _SectionHeader(
+              label: t.t('settingsSectionAccount', {'default': 'ACCOUNT'})),
+          AccountActionTile(
+            key: const ValueKey('settingsSignOut'),
+            icon: Icons.logout,
+            title: t.t('accountSignOut', {'default': 'Sign out'}),
+            subtitle: t.t('accountSignOutSub',
+                {'default': 'Your funds stay in the wallet'}),
+            onTap: () => AccountActions.confirmSignOut(context),
+          ),
+        ],
+        const SizedBox(height: 20),
 
         // Footer brand
         Center(
@@ -279,7 +302,12 @@ class _SettingsScaffold extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: GuardianColors.background,
         surfaceTintColor: Colors.transparent,
-        title: Text(title, style: GuardianTextStyles.headline),
+        // Shrinks to fit a small phone / large font instead of «…».
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(title, style: GuardianTextStyles.headline),
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: GuardianColors.glassBorder),
@@ -734,13 +762,17 @@ class _SecurityVaultScreenState extends State<_SecurityVaultScreen> {
     if (!mounted) return;
     final selected = await showModalBottomSheet<String>(
       context: context,
+      // As tall as its text (more than 9/16 of a small phone with a large
+      // system font), below the status bar; scrolls if even that is short.
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: GuardianColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -795,9 +827,8 @@ class _SecurityVaultScreenState extends State<_SecurityVaultScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(LocalizationService.instance.t(
-                  'scrSettingsBiometricUnavailable', {
-            'default': 'Biometrics are not available on this device'
-          }))),
+                  'scrSettingsBiometricUnavailable',
+                  {'default': 'Biometrics are not available on this device'}))),
         );
         return;
       }
@@ -1026,6 +1057,26 @@ class _SecurityVaultScreenState extends State<_SecurityVaultScreen> {
                   const Icon(Icons.lock_clock_outlined,
                       color: GuardianColors.textTertiary, size: 22),
                 ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Аккаунт: удаление (Google Play: in-app account deletion) ──
+            _SectionHeader(
+                label: LocalizationService.instance
+                    .t('settingsSectionAccount', {'default': 'ACCOUNT'})),
+            AccountActionTile(
+              key: const ValueKey('settingsDeleteAccount'),
+              icon: Icons.delete_forever_outlined,
+              title: LocalizationService.instance
+                  .t('accountDelete', {'default': 'Delete account'}),
+              subtitle: LocalizationService.instance.t('accountDeleteSub',
+                  {'default': "Erase this phone's data and request deletion"}),
+              danger: true,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DeleteAccountScreen()),
               ),
             ),
 
@@ -1445,8 +1496,9 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
             title: Text(t.t('settingsAiEnabled'),
                 style: GuardianTextStyles.bodyPrimary),
             subtitle: Text(
-              t.t('scrSettingsAiEnabledSub',
-                  {'default': 'Uses built-in intelligence (OpenAI) to assist.'}),
+              t.t('scrSettingsAiEnabledSub', {
+                'default': 'Uses built-in intelligence (OpenAI) to assist.'
+              }),
               style: GuardianTextStyles.caption
                   .copyWith(color: GuardianColors.accent),
             ),
@@ -1463,8 +1515,8 @@ class _AiSettingsScreenState extends State<_AiSettingsScreen> {
 
           // AI Form Selection
           _SectionHeader(
-              label: t.t('scrSettingsAiAppearance',
-                  {'default': 'AI Appearance'})),
+              label:
+                  t.t('scrSettingsAiAppearance', {'default': 'AI Appearance'})),
           const SizedBox(height: 16),
           _AiFormSelector(
             currentForm: _aiFormFromPath(settings.selectedMascotPath),
@@ -1550,6 +1602,20 @@ class _AiFormSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Each form is 72 px wide: on a narrow phone the whole row is scaled
+    // down to fit; with room to spare it is laid out as before.
+    return LayoutBuilder(builder: (context, box) {
+      final need = AiFormType.values.length * 80.0;
+      final row = _row();
+      if (!box.maxWidth.isFinite || box.maxWidth >= need) return row;
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(width: need, child: row),
+      );
+    });
+  }
+
+  Widget _row() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: AiFormType.values.map((form) {
@@ -1655,86 +1721,114 @@ class _PersonalitySelector extends StatelessWidget {
                   .copyWith(color: GuardianColors.accent),
             ),
           ),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.55,
-            children: AiPersonality.values.map((p) {
-              final isSelected = p == current;
-              return GestureDetector(
-                onTap: () => onSelect(p),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOut,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? GuardianColors.accent.withOpacity(0.15)
-                        : Colors.white.withOpacity(0.03),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
+          LayoutBuilder(builder: (context, box) {
+            // Cards keep their 1.55 shape; they only grow taller when the
+            // name and description do not fit (narrow phone, large font).
+            final cellWidth = (box.maxWidth - 10) / 2;
+            final scaler = MediaQuery.textScalerOf(context);
+            final base = DefaultTextStyle.of(context).style;
+            final descStyle =
+                base.merge(GuardianTextStyles.caption).copyWith(fontSize: 11);
+            var need = 0.0;
+            for (final p in AiPersonality.values) {
+              final painter = TextPainter(
+                text: TextSpan(text: p.displayDescription, style: descStyle),
+                textDirection: Directionality.of(context),
+                textScaler: scaler,
+                maxLines: 3,
+              )..layout(maxWidth: cellWidth - 24 - 3);
+              need = math.max(need, painter.height);
+              painter.dispose();
+            }
+            // Padding 20 and border 3 (a Container's border insets its
+            // child), the emoji / name row, gap 4, description, slack 4.
+            need += 20 +
+                3 +
+                math.max(scaler.scale(18) * 1.35, scaler.scale(14) * 1.6) +
+                4 +
+                4;
+            return GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: cellWidth / math.max(cellWidth / 1.55, need),
+              children: AiPersonality.values.map((p) {
+                final isSelected = p == current;
+                return GestureDetector(
+                  onTap: () => onSelect(p),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
+                    decoration: BoxDecoration(
                       color: isSelected
-                          ? GuardianColors.accent.withOpacity(0.6)
-                          : GuardianColors.glassBorder,
-                      width: isSelected ? 1.5 : 1,
+                          ? GuardianColors.accent.withOpacity(0.15)
+                          : Colors.white.withOpacity(0.03),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isSelected
+                            ? GuardianColors.accent.withOpacity(0.6)
+                            : GuardianColors.glassBorder,
+                        width: isSelected ? 1.5 : 1,
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            Text(p.emoji, style: const TextStyle(fontSize: 18)),
+                            const SizedBox(width: 6),
+                            // Long names («Дружелюбный») shrink to fit
+                            // instead of being cut to «Дружелю…».
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  p.displayName,
+                                  style:
+                                      GuardianTextStyles.bodyPrimary.copyWith(
+                                    color: isSelected
+                                        ? Colors.white
+                                        : GuardianColors.textSecondary,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    fontSize: 14,
+                                  ),
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ),
+                            if (isSelected)
+                              const Icon(Icons.check_circle_rounded,
+                                  size: 16, color: GuardianColors.accent),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          p.displayDescription,
+                          style: GuardianTextStyles.caption.copyWith(
+                            color: isSelected
+                                ? Colors.white70
+                                : GuardianColors.textSecondary.withOpacity(0.6),
+                            fontSize: 11,
+                          ),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Row(
-                        children: [
-                          Text(p.emoji, style: const TextStyle(fontSize: 18)),
-                          const SizedBox(width: 6),
-                          // Long names («Дружелюбный») shrink to fit
-                          // instead of being cut to «Дружелю…».
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                              p.displayName,
-                              style: GuardianTextStyles.bodyPrimary.copyWith(
-                                color: isSelected
-                                    ? Colors.white
-                                    : GuardianColors.textSecondary,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                fontSize: 14,
-                              ),
-                              maxLines: 1,
-                            ),
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(Icons.check_circle_rounded,
-                                size: 16, color: GuardianColors.accent),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        p.displayDescription,
-                        style: GuardianTextStyles.caption.copyWith(
-                          color: isSelected
-                              ? Colors.white70
-                              : GuardianColors.textSecondary.withOpacity(0.6),
-                          fontSize: 11,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+                );
+              }).toList(),
+            );
+          }),
         ],
       ),
     );
@@ -1765,9 +1859,9 @@ class _VoiceSelectorState extends State<_VoiceSelector> {
     setState(() => _previewing = voiceId);
     // Apply the voice (the parent marks it selected) & speak a test phrase.
     await widget.onSelect(voiceId);
-    await VoiceGreetingService.instance.speak(LocalizationService.instance
-        .t('scrSettingsVoicePreview',
-            {'default': 'IBITI Guardian. Operator online.'}));
+    await VoiceGreetingService.instance.speak(LocalizationService.instance.t(
+        'scrSettingsVoicePreview',
+        {'default': 'IBITI Guardian. Operator online.'}));
     if (mounted) setState(() => _previewing = null);
   }
 

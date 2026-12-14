@@ -13,7 +13,7 @@
 //
 //   Percent change:
 //     percent()      → 2 decimals  (lists, badges, terminal rows)
-//     percentLive()  → 4 decimals  (TokenDetail header — shows movement)
+//     percentLive()  → 2 decimals  (TokenDetail header, as exchanges show it)
 //
 //   Large (market cap / volume):
 //     T / B / M / K abbreviations, 2 decimal.
@@ -62,10 +62,11 @@ class PriceFormatter {
     return '$s%';
   }
 
-  /// Format percent change — 4 decimals for live TokenDetail header.
-  /// Shows micro-movement that matters in real-time view.
+  /// Percent change in the live TokenDetail header: 2 decimals, as the
+  /// exchanges show it. Exchange tickers give 24 h change to 2 decimals, so
+  /// 4 only padded it with zeros ("+12.8100%").
   static String percentLive(double pct, {bool showPlus = true}) {
-    final s = pct.toStringAsFixed(4);
+    final s = pct.toStringAsFixed(2);
     if (showPlus && pct >= 0) return '+$s%';
     return '$s%';
   }

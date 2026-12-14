@@ -54,13 +54,14 @@ In every mode:
 
 ### 3. Heuristic Policy Engine & SandboxGuard
 A double-layered shield validating every transaction *before* it leaves your device:
-- **SandboxGuard**: Automatically runs a local pre-flight RPC simulation of Web3 transactions to verify execution paths and inspect state changes.
-- **Dynamic Policy Checks**: Restricts execution based on daily trade limits, transaction sizes, slippage caps, and price impact (blocking swaps with >5% impact, warning on 1-5%).
+- **Pre-flight simulation**: every EVM transaction is simulated over RPC before signing; a predicted revert is shown before you pay gas.
+- **Dynamic Policy Checks**: Restricts execution based on daily trade limits, transaction sizes and slippage caps; price impact above 1% is flagged and above 5% shows a red warning that needs your explicit confirmation.
+- **Scam-address check**: recipients, spenders and contracts are checked against the GoPlus Security feed (SlowMist, BlockSec and others) before signing; reported addresses are blocked. EVM networks and Tron.
 - **Reputation Check**: Blocks untrusted contracts and automatically adjusts risk warnings for verified, trusted entities.
 
 ### 4. Eternal Permission Kernel (EPK)
 An **on-chain permission & policy enforcement** module for Smart Accounts — it governs *what the AI is allowed to do*, and does **not** store keys:
-- **On-chain rule enforcement**: per-transaction and daily spend limits, target/selector guards, and a threat blocklist check (no threat feed connected yet), validated against the EPK module deployed on the wallet's chain.
+- **On-chain rule enforcement**: per-transaction and daily spend limits, target/selector guards, and a threat blocklist check (fed by GoPlus Security in the app), validated against the EPK module deployed on the wallet's chain.
 - **Execution modes**: local, guarded, and on-chain EPK enforcement, with a safe fallback path.
 - Policy is enforced locally today; the EPK contract is live on **BSC Testnet** (mainnet pending audit — see *Coming Soon*).
 

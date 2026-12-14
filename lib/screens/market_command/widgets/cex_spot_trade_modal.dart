@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ibiti_guardian/screens/market_command/widgets/exchange_region_warning.dart';
 import 'package:ibiti_guardian/screens/vault/vault_unlock_screen.dart';
 import 'package:ibiti_guardian/services/market/market_data_service.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_account_store.dart';
@@ -355,6 +356,13 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
             ),
             const SizedBox(height: 16),
 
+            // ── Exchange does not serve the user's country (warning only:
+            //    the order works as before) ─────────────────────────────────
+            ExchangeRegionWarning.single(
+              _exchangeId,
+              padding: const EdgeInsets.only(bottom: 12),
+            ),
+
             // ── Buy/Sell Tabs ──────────────────────────────────────────────────
             Container(
               height: 44,
@@ -414,8 +422,14 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
             const SizedBox(height: 16),
 
             // ── Price & Balance ────────────────────────────────────────────────
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // One line when both fit; otherwise the balance goes under the
+            // price, whole, instead of running off the window.
+            SizedBox(
+             width: double.infinity,
+             child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 4,
               children: [
                 Text(
                   t.t('mktPriceLabel', {
@@ -453,6 +467,7 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
                                 .copyWith(color: Colors.white70),
                           ),
               ],
+             ),
             ),
             const SizedBox(height: 16),
 
@@ -529,12 +544,18 @@ class _CexSpotTradeModalState extends State<CexSpotTradeModal> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _isBuy
-                      ? t.t('mktReceiveApprox', {'default': 'Receive (approx):'})
-                      : t.t('mktTotalApprox', {'default': 'Total (approx):'}),
-                  style: GuardianTextStyles.caption,
+                // Wraps on a narrow phone / with a large font; the amount on
+                // the right stays whole.
+                Flexible(
+                  child: Text(
+                    _isBuy
+                        ? t.t('mktReceiveApprox',
+                            {'default': 'Receive (approx):'})
+                        : t.t('mktTotalApprox', {'default': 'Total (approx):'}),
+                    style: GuardianTextStyles.caption,
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   _isBuy
                       ? '${_totalToken.toStringAsFixed(6)} ${widget.asset.symbol}'

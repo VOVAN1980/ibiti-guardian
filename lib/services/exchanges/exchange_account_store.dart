@@ -1,3 +1,4 @@
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -19,6 +20,10 @@ String getOkxIsoTimestamp() {
 class ExchangeValidationResult {
   final bool isValid;
   final String? errorMessage;
+
+  /// The key was refused because it can withdraw funds (final: no other
+  /// region or retry can fix it).
+  final bool withdrawRefused;
   final String? warningMessage;
   final double usdtBalance;
   final String? detectedRegion;
@@ -33,6 +38,7 @@ class ExchangeValidationResult {
 
   ExchangeValidationResult({
     required this.isValid,
+    this.withdrawRefused = false,
     this.errorMessage,
     this.warningMessage,
     this.usdtBalance = 0.0,
@@ -407,6 +413,69 @@ class ExchangeAccountStore {
   }
 
   // ── Binance Validation ─────────────────────────────────────────────────────
+  /// Whether [apiKey] differs from the key already saved for [exchange]
+  /// (a new connection, not a balance refresh of the connected key).
+  Future<bool> _isNewKey(String exchange, String apiKey) async {
+    final saved = await getCredentials(exchange);
+    return saved == null || saved['apiKey']?.trim() != apiKey.trim();
+  }
+
+  static String _withdrawRefusedText(String exchange) =>
+      LocalizationService.instance.t('mktKeyWithdrawRefused', {
+        'exchange': exchange,
+        'default':
+            'This {exchange} API key can withdraw funds. For your safety Guardian only accepts keys without withdrawal rights: create a new key with withdrawals off and connect it.',
+      });
+
+  /// Binance: true if the key can withdraw, false if not, null if unknown.
+  Future<bool?> _binanceKeyCanWithdraw(String apiKey, String secret) async {
+    try {
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final query = 'timestamp=$ts&recvWindow=10000';
+      final sig = _hmacSha256(secret, query);
+      final r = await http.get(
+          Uri.parse(
+              'https://api.binance.com/sapi/v1/account/apiRestrictions?$query&signature=$sig'),
+          headers: {'X-MBX-APIKEY': apiKey}).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return null;
+      final d = jsonDecode(r.body);
+      if (d is! Map) return null;
+      final w = d['enableWithdrawals'];
+      return w is bool ? w : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// OKX: true if the key's permissions include withdraw, null if unknown.
+  Future<bool?> _okxKeyCanWithdraw(
+      String domain, String apiKey, String secret, String passphrase) async {
+    try {
+      final timestamp = getOkxIsoTimestamp();
+      const path = '/api/v5/account/config';
+      final sig = base64.encode(Hmac(sha256, utf8.encode(secret))
+          .convert(utf8.encode('${timestamp}GET$path'))
+          .bytes);
+      final r = await http.get(Uri.parse('$domain$path'), headers: {
+        'OK-ACCESS-KEY': apiKey,
+        'OK-ACCESS-SIGN': sig,
+        'OK-ACCESS-TIMESTAMP': timestamp,
+        'OK-ACCESS-PASSPHRASE': passphrase,
+        'accept': 'application/json',
+      }).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return null;
+      final d = jsonDecode(r.body);
+      if (d is! Map || d['code']?.toString() != '0') return null;
+      final list = d['data'];
+      if (list is! List || list.isEmpty || list.first is! Map) return null;
+      final perm = (list.first as Map)['perm']?.toString();
+      if (perm == null) return null;
+      return perm.toLowerCase().split(',').map((e) => e.trim()).contains('withdraw');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ExchangeValidationResult> _verifyBinance(String apiKey, String secret) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final queryString = 'timestamp=$timestamp&recvWindow=10000';
@@ -436,6 +505,14 @@ class ExchangeAccountStore {
         isValid: false,
         errorMessage: 'Trading permission is not enabled on this API Key.',
       );
+    }
+
+    // A new key that can withdraw is refused (Binance reports it). A key
+    // already connected is not re-judged here, so its balance keeps working.
+    if (await _isNewKey('binance', apiKey) &&
+        await _binanceKeyCanWithdraw(apiKey, secret) == true) {
+      return ExchangeValidationResult(
+          isValid: false, errorMessage: _withdrawRefusedText('Binance'));
     }
 
     double usdtBalance = 0.0;
@@ -602,6 +679,15 @@ class ExchangeAccountStore {
         }
       }
 
+      if (await _isNewKey('okx', apiKey) &&
+          await _okxKeyCanWithdraw(domain, apiKey, secret, passphrase) ==
+              true) {
+        return ExchangeValidationResult(
+            isValid: false,
+            errorMessage: _withdrawRefusedText('OKX'),
+            withdrawRefused: true);
+      }
+
       return ExchangeValidationResult(
         isValid: true,
         usdtBalance: usdtBalance,
@@ -668,6 +754,7 @@ class ExchangeAccountStore {
       trimmedSecret,
       trimmedPassphrase,
     );
+    if (globalResult.withdrawRefused) return globalResult;
 
     if (globalResult.isValid) {
       return ExchangeValidationResult(
@@ -685,6 +772,7 @@ class ExchangeAccountStore {
       trimmedSecret,
       trimmedPassphrase,
     );
+    if (eeaResult.withdrawRefused) return eeaResult;
 
     if (eeaResult.isValid) {
       return ExchangeValidationResult(
@@ -739,7 +827,7 @@ class ExchangeAccountStore {
               if (name == 'withdraw' || name == 'withdrawal') {
                 return ExchangeValidationResult(
                   isValid: false,
-                  errorMessage: 'Safety violation: API Key has withdrawal permission enabled. Please disable it.',
+                  errorMessage: _withdrawRefusedText('Gate.io'),
                 );
               }
             }

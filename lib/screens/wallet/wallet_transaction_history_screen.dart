@@ -273,8 +273,13 @@ class _WalletTransactionHistoryScreenState
       appBar: AppBar(
         backgroundColor: GuardianColors.background,
         elevation: 0,
-        title: Text(LocalizationService.instance.t('txHistoryTitle'),
-            style: GuardianTextStyles.headline),
+        // Shrinks to fit a small phone / large font instead of «…».
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(LocalizationService.instance.t('txHistoryTitle'),
+              style: GuardianTextStyles.headline),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
@@ -420,7 +425,9 @@ class _FilterRow extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: 44,
+      // Taller only with a large system font, so the filter labels are not
+      // cut at the bottom (44 at 100 %).
+      height: 44 + (MediaQuery.textScalerOf(context).scale(12) - 12) * 1.6,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),

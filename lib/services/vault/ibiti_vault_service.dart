@@ -855,8 +855,12 @@ class IBITIVaultService extends ChangeNotifier {
     await _storage.delete(key: _kPinAttempts);
     await _storage.delete(key: _kPinLockedUntil);
     await _storage.delete(key: _kPasskeyEnabled);
+    await _storage.delete(key: _kPrimaryUnlockMethod);
 
     _pinLockedUntilCache = null;
+    // Signed out on purpose: the next sign-in is a fresh session, not a
+    // "session expired" re-login.
+    _privySessionExpired = false;
     _state = null;
     _evmAddress = null;
     _evmCardAddresses = [];

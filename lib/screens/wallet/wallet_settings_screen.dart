@@ -43,9 +43,14 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
       appBar: AppBar(
         backgroundColor: GuardianColors.background,
         elevation: 0,
-        title: Text(
-          t.t('walletSettingsScreenTitle', {'default': 'Wallet Settings'}),
-          style: GuardianTextStyles.headline,
+        // Shrinks to fit a small phone / large font instead of «…».
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            t.t('walletSettingsScreenTitle', {'default': 'Wallet Settings'}),
+            style: GuardianTextStyles.headline,
+          ),
         ),
       ),
       body: ListenableBuilder(
@@ -59,7 +64,10 @@ class _WalletSettingsScreenState extends State<WalletSettingsScreen> {
           final customCount = TokenManagerService.instance.customTokens.length;
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            // Edge-to-edge: the last card scrolls clear of the system
+            // navigation bar.
+            padding: EdgeInsets.fromLTRB(
+                16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
             children: [
               _SectionHeader(
                   title:

@@ -21,7 +21,7 @@ fun kp(name: String): String? = keystoreProperties.getProperty(name)
 
 android {
     namespace = "com.ibiti.guardian"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     compileOptions {
@@ -43,7 +43,7 @@ android {
     defaultConfig {
         applicationId = "com.ibiti.guardian"
         minSdk = 28
-        targetSdk = 35
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndk {

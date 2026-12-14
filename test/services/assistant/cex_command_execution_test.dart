@@ -32,6 +32,7 @@ import 'package:ibiti_guardian/models/intent_data.dart';
 import 'package:ibiti_guardian/models/autonomy_mandate.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_order_history_store.dart';
 import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -1237,6 +1238,78 @@ void main() {
       );
       expect(no.message, contains('Отменено'));
       await GuardianAssistantService.instance.pendingAiActionForTest();
+      expect(mockMexc.ordersPlaced, isEmpty);
+    });
+
+    test('the card is answered in the app language: «はい», "tak", «是的» '
+        'confirm; «いいえ», "nie", «否» cancel', () async {
+      setLivePrice('mexc', 'SOL', 'USDT', 100.0);
+      mockMexc.balances['USDT'] = 500.0;
+      AiControlService.instance.setSettingsForTest(const AiControlSettings(
+        mode: AiMode.fullAutonomy,
+        activeSources: ['mexc'],
+        dailyLimit: 500000.0,
+      ));
+      gate.confirmUiOverride = (_) => Completer<bool>().future;
+      final l10n = LocalizationService.instance;
+
+      for (final (lang, yes, no) in const [
+        ('ja', 'はい。', 'いいえ、結構です'),
+        ('pl', 'Tak.', 'Nie.'),
+        ('zh', '是的', '否'),
+        ('de', 'Ja, bitte.', 'Nein!'),
+        ('vi', 'Có.', 'Dạ không'),
+      ]) {
+        loadTestStrings(appLang: lang);
+
+        mockMexc.ordersPlaced.clear();
+        await _process('купи SOL на 20', source: AssistantInputSource.voice);
+        await Future<void>.delayed(Duration.zero);
+        expect(gate.hasOpenCard, true, reason: lang);
+        final confirmed =
+            await _process(yes, source: AssistantInputSource.voice);
+        // The reply is in the app language, not English.
+        expect(confirmed.message, l10n.t('asstCardConfirmed'), reason: yes);
+        expect(confirmed.message, isNot(contains('Confirmed')), reason: yes);
+        await GuardianAssistantService.instance.pendingAiActionForTest();
+        expect(mockMexc.ordersPlaced, hasLength(1), reason: yes);
+
+        mockMexc.ordersPlaced.clear();
+        await _process('купи SOL на 20', source: AssistantInputSource.voice);
+        await Future<void>.delayed(Duration.zero);
+        expect(gate.hasOpenCard, true, reason: lang);
+        final cancelled =
+            await _process(no, source: AssistantInputSource.voice);
+        expect(cancelled.message, l10n.t('asstCardCancelled'), reason: no);
+        await GuardianAssistantService.instance.pendingAiActionForTest();
+        expect(mockMexc.ordersPlaced, isEmpty, reason: no);
+        expect(gate.hasOpenCard, false, reason: no);
+      }
+    });
+
+    test('a word that is no answer leaves the card open', () async {
+      setLivePrice('mexc', 'SOL', 'USDT', 100.0);
+      mockMexc.balances['USDT'] = 500.0;
+      AiControlService.instance.setSettingsForTest(const AiControlSettings(
+        mode: AiMode.fullAutonomy,
+        activeSources: ['mexc'],
+        dailyLimit: 500000.0,
+      ));
+      gate.confirmUiOverride = (_) => Completer<bool>().future;
+      loadTestStrings(appLang: 'es');
+
+      await _process('купи SOL на 20', source: AssistantInputSource.voice);
+      await Future<void>.delayed(Duration.zero);
+      // Spanish «ya» is "already", "no problem" is no "no": nothing answered.
+      for (final text in ['ya', 'no problem', 'はいって']) {
+        await _process(text, source: AssistantInputSource.voice);
+        expect(gate.hasOpenCard, true, reason: text);
+      }
+      expect(mockMexc.ordersPlaced, isEmpty);
+      final no = await _process('no', source: AssistantInputSource.voice);
+      expect(no.message, LocalizationService.instance.t('asstCardCancelled'));
+      await GuardianAssistantService.instance.pendingAiActionForTest();
+      expect(gate.hasOpenCard, false);
       expect(mockMexc.ordersPlaced, isEmpty);
     });
 

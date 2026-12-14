@@ -52,9 +52,14 @@ class _TrustedAddressesScreenState extends State<TrustedAddressesScreen> {
       appBar: AppBar(
         backgroundColor: GuardianColors.background,
         elevation: 0,
-        title: Text(
-          t.t('trustedAddressesTitle', {'default': 'Trusted addresses'}),
-          style: GuardianTextStyles.headline,
+        // Shrinks to fit a small phone / large font instead of «…».
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            t.t('trustedAddressesTitle', {'default': 'Trusted addresses'}),
+            style: GuardianTextStyles.headline,
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -139,20 +144,21 @@ class _TrustedAddressesScreenState extends State<TrustedAddressesScreen> {
       ),
       builder: (sheetContext) => ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
+        // The last contact clears the navigation bar.
+        padding: EdgeInsets.fromLTRB(
+            8, 16, 8, 16 + MediaQuery.viewPaddingOf(sheetContext).bottom),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: Text(
-              t.t('trustedAddressesPickTitle',
-                  {'default': 'Choose a contact'}),
+              t.t('trustedAddressesPickTitle', {'default': 'Choose a contact'}),
               style: GuardianTextStyles.titleMedium,
             ),
           ),
           for (final e in candidates)
             ListTile(
-              leading: const Icon(Icons.person_outline_rounded,
-                  color: Colors.white),
+              leading:
+                  const Icon(Icons.person_outline_rounded, color: Colors.white),
               title: Text(e.label, style: GuardianTextStyles.bodyPrimary),
               subtitle: Text(TrustedAddressesScreen._short(e.address),
                   style: GuardianTextStyles.caption),
@@ -228,8 +234,8 @@ class _TrustedCard extends StatelessWidget {
                 await Clipboard.setData(ClipboardData(text: item.address));
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(t.t('walletAddressCopied',
-                        {'default': 'Address copied'})),
+                    content: Text(t.t(
+                        'walletAddressCopied', {'default': 'Address copied'})),
                   ));
                 }
               } else if (value == 'untrust') {

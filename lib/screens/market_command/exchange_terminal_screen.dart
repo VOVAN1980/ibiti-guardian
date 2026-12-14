@@ -7,6 +7,7 @@ import 'package:ibiti_guardian/services/market/watchlist_service.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/assistant/screen_context_service.dart';
 import 'package:ibiti_guardian/screens/market_command/market_token_detail_screen.dart';
+import 'package:ibiti_guardian/screens/market_command/widgets/exchange_region_warning.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 import 'package:ibiti_guardian/utils/price_formatter.dart';
 
@@ -170,9 +171,8 @@ class _ExchangeTerminalScreenState extends State<ExchangeTerminalScreen> {
             centerTitle: true,
           ),
           body: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            child: LayoutBuilder(builder: (context, box) {
+              final header = <Widget>[
                 // ── Exchange selector tabs ──────────────────────────────
                 _ExchangeTabBar(
                   selected: widget.exchangeId,
@@ -189,6 +189,13 @@ class _ExchangeTerminalScreenState extends State<ExchangeTerminalScreen> {
                       ),
                     );
                   },
+                ),
+
+                // ── Exchange does not serve the user's country (warning
+                //    only: the terminal works as before) ────────────────
+                ExchangeRegionWarning.single(
+                  widget.exchangeId.name,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                 ),
 
                 // ── Status bar + search toggle ─────────────────────────
@@ -220,17 +227,8 @@ class _ExchangeTerminalScreenState extends State<ExchangeTerminalScreen> {
                     },
                   ),
 
-                // ── Search results overlay ─────────────────────────────
-                if (showSearch && hasSearchResults)
-                  Expanded(
-                    child: _SearchResultsList(
-                      results: _searchResults,
-                      exchangeId: widget.exchangeId,
-                      onTap: _openDetail,
-                    ),
-                  )
-                else ...[
-                  // ── New listing banner ────────────────────────────────
+                if (!(showSearch && hasSearchResults)) ...[
+                  // ── New listing banner ──────────────────────────────
                   if (_registry.recentNewListings.isNotEmpty)
                     _NewListingBanner(
                       events: _registry.recentNewListings
@@ -240,7 +238,7 @@ class _ExchangeTerminalScreenState extends State<ExchangeTerminalScreen> {
                           .toList(),
                     ),
 
-                  // ── View toggle ──────────────────────────────────────
+                  // ── View toggle ────────────────────────────────────
                   _ViewToggle(
                     selected: _view,
                     onChanged: (v) {
@@ -249,21 +247,48 @@ class _ExchangeTerminalScreenState extends State<ExchangeTerminalScreen> {
                       _rebuildList();
                     },
                   ),
+                ],
+              ];
 
-                  // ── Live ticker list ─────────────────────────────────
-                  Expanded(
-                    child: _LiveTickerList(
+              // ── Search results overlay / live ticker list ──────────
+              final list = showSearch && hasSearchResults
+                  ? _SearchResultsList(
+                      results: _searchResults,
+                      exchangeId: widget.exchangeId,
+                      onTap: _openDetail,
+                    )
+                  : _LiveTickerList(
                       tickers: _displayed,
                       exchangeId: widget.exchangeId,
                       isConnected: _svc.isConnected,
                       isConnecting: _connecting,
                       activeView: _view,
                       onTap: _openDetail,
+                    );
+
+              // A short screen (small phone, large system font, a long
+              // country warning): scrolling the list first scrolls the
+              // header away, then the list gets the whole screen — instead
+              // of the header pushing the list (and the view toggle) off the
+              // bottom. Normal phones keep the fixed header.
+              if (box.maxHeight < 600) {
+                return NestedScrollView(
+                  headerSliverBuilder: (context, _) => [
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: header,
+                      ),
                     ),
-                  ),
-                ],
-              ],
-            ),
+                  ],
+                  body: list,
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [...header, Expanded(child: list)],
+              );
+            }),
           ),
         );
       },

@@ -41,7 +41,12 @@ class TxDetailScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: GuardianColors.background,
         elevation: 0,
-        title: Text(_t('txDetailTitle'), style: GuardianTextStyles.headline),
+        // Shrinks to fit a small phone / large font instead of «…».
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(_t('txDetailTitle'), style: GuardianTextStyles.headline),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_rounded, color: Colors.white),
           onPressed: () => Navigator.pop(context),

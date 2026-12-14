@@ -153,9 +153,11 @@ class _SiteTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
+                    // Two lines on a small phone / with a large font
+                    // instead of «Лучшая цена обмена среди…».
                     Text(
                       description,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.white.withOpacity(0.6),

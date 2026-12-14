@@ -162,6 +162,23 @@ void main() {
       expect(r.message, 'Хорошо, ничего не делаю.');
     });
 
+    test('a no in any app language answers the question too', () async {
+      for (final no in [
+        'Нет.', 'no', 'Nein!', 'いいえ', 'không', 'Hayır', 'لا', 'नहीं', '取消',
+        '아니요', 'tidak', 'nie', 'non', 'não', 'ні',
+      ]) {
+        await say('отправь Васе 20 USDT');
+        final r = await say(no);
+        expect(r.message, 'Хорошо, ничего не делаю.', reason: no);
+      }
+    });
+
+    test('"no problem" is not a no: the question is not dropped', () async {
+      await say('отправь Васе 20 USDT');
+      final r = await say('no problem');
+      expect(r.message, isNot('Хорошо, ничего не делаю.'));
+    });
+
     test('two contacts share the name: asks who, then goes on', () async {
       await AddressBookService.instance.add('Вася Работа', vasyaWork);
       // "Васе" alone matches «Вася» only: the longer label needs both words.

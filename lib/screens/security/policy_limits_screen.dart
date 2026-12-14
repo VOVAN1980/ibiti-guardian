@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 import 'package:ibiti_guardian/theme/guardian_text_styles.dart';
@@ -1311,7 +1312,10 @@ class _WalletLimitSheetState extends State<_WalletLimitSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.of(context).viewInsets.bottom;
+    // The keyboard when it is open, else the system navigation bar
+    // (edge-to-edge): the buttons never sit under either.
+    final mq = MediaQuery.of(context);
+    final inset = math.max(mq.viewInsets.bottom, mq.padding.bottom);
     return Container(
       decoration: BoxDecoration(
         color: GuardianColors.surface,

@@ -95,8 +95,13 @@ class _GuardianControlScreenState extends State<GuardianControlScreen> {
     return Scaffold(
       backgroundColor: GuardianColors.background,
       appBar: AppBar(
-        title: Text(t.t('guardianCommandCenter', {'default': 'Safe/Panik'}),
-            style: GuardianTextStyles.headline.copyWith(fontSize: 24)),
+        // Shrinks to fit on a small phone or with a large system font
+        // instead of being cut to «Безопасность / Па…».
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(t.t('guardianCommandCenter', {'default': 'Safe/Panik'}),
+              style: GuardianTextStyles.headline.copyWith(fontSize: 24)),
+        ),
         backgroundColor: GuardianColors.background,
         elevation: 0,
         centerTitle: true,
@@ -205,13 +210,19 @@ class _CommandWideItem extends StatelessWidget {
                   child: Icon(icon, size: 48, color: effectiveColor),
                 ),
                 const SizedBox(width: 24),
-                Text(
-                  title,
-                  style: GuardianTextStyles.headline.copyWith(
-                    color: effectiveColor,
-                    fontSize: 22,
+                // Shrinks to fit on a narrow phone with a large font.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      title,
+                      style: GuardianTextStyles.headline.copyWith(
+                        color: effectiveColor,
+                        fontSize: 22,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                  textAlign: TextAlign.center,
                 ),
               ],
             ),
@@ -449,13 +460,13 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
     }
     return AiActionSummary(
       kind: AiActionKind.revoke,
-      title: t.t('aiRevokeTitle',
-          {'count': '$n', 'default': 'Revoke approvals ($n)'}),
+      title: t.t(
+          'aiRevokeTitle', {'count': '$n', 'default': 'Revoke approvals ($n)'}),
       amountLabel:
           t.t('aiRevokeAmount', {'count': '$n', 'default': '$n approvals'}),
       valueUsd: 0,
-      feeLabel: t.t('aiRevokeFee',
-          {'default': 'A small network fee for each revoke'}),
+      feeLabel: t
+          .t('aiRevokeFee', {'default': 'A small network fee for each revoke'}),
       network: network,
       source: 'ui',
     );
@@ -648,40 +659,7 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _modeLabel(context),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            GuardianTextStyles.headline.copyWith(fontSize: 24),
-                      ),
-                    ),
-                    if (widget.triggeredByAi) ...[
-                      const SizedBox(width: 10),
-                      // Flexible: «AI · Автономный» must not push the row off
-                      // a narrow phone screen.
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: GuardianColors.accent.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text('AI · ${_aiModeLabel(context)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GuardianTextStyles.titleMedium.copyWith(
-                                  color: GuardianColors.accent,
-                                  fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                _buildTitleRow(context),
                 const SizedBox(height: 4),
                 Text(
                     widget.mode == GuardianMode.safe
@@ -711,54 +689,161 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
     );
   }
 
+  /// «Безопасность» / «Паника» and, in a window the AI opened, the
+  /// «AI · <mode>» badge: on one line, both shrunk a little if needed (never
+  /// cut to «Безопа…»); when they would have to shrink below 3/4 of their
+  /// size (a small phone, a large font) the badge goes under the title.
+  Widget _buildTitleRow(BuildContext context) {
+    final titleStyle = GuardianTextStyles.headline.copyWith(fontSize: 24);
+    final badgeStyle = GuardianTextStyles.titleMedium
+        .copyWith(color: GuardianColors.accent, fontWeight: FontWeight.bold);
+    final title = Text(_modeLabel(context), maxLines: 1, style: titleStyle);
+    if (!widget.triggeredByAi) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: title,
+      );
+    }
+    final badgeText = 'AI · ${_aiModeLabel(context)}';
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: GuardianColors.accent.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(badgeText, maxLines: 1, style: badgeStyle),
+    );
+    return LayoutBuilder(builder: (context, box) {
+      final base = DefaultTextStyle.of(context).style;
+      double width(String text, TextStyle style) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: base.merge(style)),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final w = painter.width;
+        painter.dispose();
+        return w;
+      }
+
+      final need = width(_modeLabel(context), titleStyle) +
+          10 +
+          16 +
+          width(badgeText, badgeStyle);
+      if (need * 0.75 <= box.maxWidth) {
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [title, const SizedBox(width: 10), badge],
+          ),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: title),
+          const SizedBox(height: 4),
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: badge),
+        ],
+      );
+    });
+  }
+
   Widget _buildPhaseBar() {
     final phases = _stepLabels(context);
     final idx = _visualStep;
     final failed = _controller.model.state == GuardianFlowState.failed;
     final phaseColor = failed ? GuardianColors.danger : _modeColor;
+    final labelStyle = GuardianTextStyles.caption.copyWith(fontSize: 10);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      child: Row(
-        children: List.generate(phases.length, (i) {
-          final isDone = !failed && i <= idx;
-          final isActive = failed ? i == phases.length - 1 : i == idx;
-          return Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      Container(
-                        height: 4,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
-                          color: GuardianColors.glassBorder,
-                        ),
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(
-                              begin: 0.0,
-                              end: isDone || (failed && isActive) ? 1.0 : 0.0),
-                          duration: const Duration(milliseconds: 800),
-                          curve: Curves.easeOutQuad,
-                          builder: (_, value, __) => FractionallySizedBox(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: value,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(4),
-                                color: phaseColor,
-                              ),
+      child: LayoutBuilder(builder: (context, box) {
+        // Each step name sits under its bar, in a fifth of the row. When even
+        // the smallest readable size cannot fit a step's longest word there
+        // (a small phone with a large system font), the bars go without
+        // names and the current step is named once, in full, below them.
+        final column = (box.maxWidth - 6 * (phases.length - 1)) / phases.length;
+        final namesFit = phases.every((p) =>
+            _PhaseLabel.fontSizeFor(context, p, labelStyle, column) != null);
+        final activeIdx =
+            failed ? phases.length - 1 : idx.clamp(0, phases.length - 1);
+        final bars =
+            _phaseRow(phases, idx, failed, phaseColor, showNames: namesFit);
+        if (namesFit) return bars;
+        return Column(
+          children: [
+            bars,
+            const SizedBox(height: 8),
+            Text(
+              phases[activeIdx],
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: labelStyle.copyWith(
+                  color: phaseColor, fontWeight: FontWeight.bold, fontSize: 12),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _phaseRow(List<String> phases, int idx, bool failed, Color phaseColor,
+      {required bool showNames}) {
+    // Top-aligned: a one-line step name must not push its bar lower than the
+    // bars above two-line names.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(phases.length, (i) {
+        final isDone = !failed && i <= idx;
+        final isActive = failed ? i == phases.length - 1 : i == idx;
+        return Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    Container(
+                      height: 4,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        color: GuardianColors.glassBorder,
+                      ),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(
+                            begin: 0.0,
+                            end: isDone || (failed && isActive) ? 1.0 : 0.0),
+                        duration: const Duration(milliseconds: 800),
+                        curve: Curves.easeOutQuad,
+                        builder: (_, value, __) => FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: value,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(4),
+                              color: phaseColor,
                             ),
                           ),
                         ),
                       ),
+                    ),
+                    if (showNames) ...[
                       const SizedBox(height: 6),
-                      Text(
+                      _PhaseLabel(
                         phases[i],
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: GuardianTextStyles.caption.copyWith(
                           color: isDone || (failed && isActive)
                               ? phaseColor
@@ -767,17 +852,16 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
                               isActive ? FontWeight.bold : FontWeight.w500,
                           fontSize: 10,
                         ),
-                        textAlign: TextAlign.center,
                       ),
                     ],
-                  ),
+                  ],
                 ),
-                if (i < phases.length - 1) const SizedBox(width: 6),
-              ],
-            ),
-          );
-        }),
-      ),
+              ),
+              if (i < phases.length - 1) const SizedBox(width: 6),
+            ],
+          ),
+        );
+      }),
     );
   }
 
@@ -841,7 +925,9 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: GuardianColors.success,
-              padding: const EdgeInsets.symmetric(vertical: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              // Full width, like every other main button in the app.
+              minimumSize: const Size.fromHeight(0),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
             ),
@@ -863,7 +949,9 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: GuardianColors.danger,
-              padding: const EdgeInsets.symmetric(vertical: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              // Full width, like every other main button in the app.
+              minimumSize: const Size.fromHeight(0),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
             ),
@@ -887,8 +975,7 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
           ? GuardianColors.glassBorder
           : (m.hasActionableItems ? _modeColor : GuardianColors.glassBorder);
       final btnText = manualReviewOnly
-          ? t.t('guardianBtnAdvisorReview',
-              {'default': 'Advisor: review only'})
+          ? t.t('guardianBtnAdvisorReview', {'default': 'Advisor: review only'})
           : asksPin
               ? (widget.mode == GuardianMode.safe
                   ? t.t('guardianBtnPinRevokeSafe', {
@@ -920,7 +1007,10 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: btnColor,
-                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                  // Full width, like every other main button in the app.
+                  minimumSize: const Size.fromHeight(0),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                 ),
@@ -1191,93 +1281,110 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
         m.selected.map((s) => '${s.spenderAddress}-${s.token}').toSet();
 
     final t = LocalizationProvider.of(context);
-    return Column(
+    final stats = Row(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          child: Row(
-            children: [
-              _BigStatChip(
-                  label: t.t('guardianStatScanned'),
-                  value: m.scannedCount,
-                  color: GuardianColors.info),
-              const SizedBox(width: 12),
-              _BigStatChip(
-                  label: t.t('guardianStatCritical'),
-                  value: m.criticalCount,
-                  color: GuardianColors.danger),
-              const SizedBox(width: 12),
-              _BigStatChip(
-                  label: t.t('guardianStatWarnings'),
-                  value: m.warningCount,
-                  color: GuardianColors.warning),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            children: [
-              if (m.critical.isNotEmpty) ...[
-                Text(
-                    LocalizationService.instance.t('guardianCriticalRisks',
-                        {'count': m.critical.length.toString()}),
-                    style: GuardianTextStyles.titleMedium
-                        .copyWith(color: GuardianColors.danger, fontSize: 16)),
-                const SizedBox(height: 12),
-                ...m.critical
-                    .map((a) => _buildResultCard(a, true, selectedKeys)),
-                const SizedBox(height: 24),
-              ],
-              if (widget.mode == GuardianMode.safe) ...[
-                if (m.warnings.isNotEmpty) ...[
-                  Text(
-                      LocalizationService.instance.t('guardianWarnings',
-                          {'count': '${m.warnings.length}'}),
-                      style: GuardianTextStyles.titleMedium.copyWith(
-                          color: GuardianColors.warning, fontSize: 16)),
-                  const SizedBox(height: 12),
-                  ...m.warnings
-                      .map((a) => _buildResultCard(a, true, selectedKeys)),
-                  const SizedBox(height: 24),
-                ],
-                if (m.safe.isNotEmpty) ...[
-                  GestureDetector(
-                    onTap: () => setState(() => _showSafeList = !_showSafeList),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                          color: GuardianColors.surfaceElevated,
-                          borderRadius: BorderRadius.circular(16)),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                              LocalizationService.instance.t(
-                                  'guardianSafeContracts',
-                                  {'count': m.safe.length.toString()}),
-                              style: GuardianTextStyles.titleMedium.copyWith(
-                                  color: GuardianColors.success, fontSize: 16)),
-                          Icon(
-                              _showSafeList
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down,
-                              color: GuardianColors.textSecondary),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (_showSafeList) ...[
+        _BigStatChip(
+            label: t.t('guardianStatScanned'),
+            value: m.scannedCount,
+            color: GuardianColors.info),
+        const SizedBox(width: 12),
+        _BigStatChip(
+            label: t.t('guardianStatCritical'),
+            value: m.criticalCount,
+            color: GuardianColors.danger),
+        const SizedBox(width: 12),
+        _BigStatChip(
+            label: t.t('guardianStatWarnings'),
+            value: m.warningCount,
+            color: GuardianColors.warning),
+      ],
+    );
+    // A short screen (small phone, large system font): the counters scroll
+    // with the list, so the approvals to revoke always get the room left.
+    // Otherwise they stay pinned above the list, as before.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pinnedStats = constraints.maxHeight >= 320;
+        return Column(
+          children: [
+            if (pinnedStats)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                child: stats,
+              ),
+            Expanded(
+              child: ListView(
+                padding: pinnedStats
+                    ? const EdgeInsets.symmetric(horizontal: 24, vertical: 16)
+                    : const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                children: [
+                  if (!pinnedStats) ...[stats, const SizedBox(height: 24)],
+                  if (m.critical.isNotEmpty) ...[
+                    Text(
+                        LocalizationService.instance.t('guardianCriticalRisks',
+                            {'count': m.critical.length.toString()}),
+                        style: GuardianTextStyles.titleMedium.copyWith(
+                            color: GuardianColors.danger, fontSize: 16)),
                     const SizedBox(height: 12),
-                    ...m.safe
-                        .map((a) => _buildResultCard(a, false, selectedKeys)),
+                    ...m.critical
+                        .map((a) => _buildResultCard(a, true, selectedKeys)),
+                    const SizedBox(height: 24),
+                  ],
+                  if (widget.mode == GuardianMode.safe) ...[
+                    if (m.warnings.isNotEmpty) ...[
+                      Text(
+                          LocalizationService.instance.t('guardianWarnings',
+                              {'count': '${m.warnings.length}'}),
+                          style: GuardianTextStyles.titleMedium.copyWith(
+                              color: GuardianColors.warning, fontSize: 16)),
+                      const SizedBox(height: 12),
+                      ...m.warnings
+                          .map((a) => _buildResultCard(a, true, selectedKeys)),
+                      const SizedBox(height: 24),
+                    ],
+                    if (m.safe.isNotEmpty) ...[
+                      GestureDetector(
+                        onTap: () =>
+                            setState(() => _showSafeList = !_showSafeList),
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                              color: GuardianColors.surfaceElevated,
+                              borderRadius: BorderRadius.circular(16)),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                  LocalizationService.instance.t(
+                                      'guardianSafeContracts',
+                                      {'count': m.safe.length.toString()}),
+                                  style: GuardianTextStyles.titleMedium
+                                      .copyWith(
+                                          color: GuardianColors.success,
+                                          fontSize: 16)),
+                              Icon(
+                                  _showSafeList
+                                      ? Icons.keyboard_arrow_up
+                                      : Icons.keyboard_arrow_down,
+                                  color: GuardianColors.textSecondary),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_showSafeList) ...[
+                        const SizedBox(height: 12),
+                        ...m.safe.map(
+                            (a) => _buildResultCard(a, false, selectedKeys)),
+                      ],
+                    ],
                   ],
                 ],
-              ],
-            ],
-          ),
-        ),
-      ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1416,12 +1523,15 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
       context: context,
       backgroundColor: GuardianColors.surfaceElevated,
       isScrollControlled: true,
+      // Below the status bar; taller than a small phone (or with a large
+      // system font) it scrolls instead of cutting off «Понятно».
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
         final t = LocalizationProvider.of(ctx);
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24.0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1430,9 +1540,11 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(t.t('guardianInsightsTitle'),
-                        style:
-                            GuardianTextStyles.headline.copyWith(fontSize: 22)),
+                    Flexible(
+                      child: Text(t.t('guardianInsightsTitle'),
+                          style: GuardianTextStyles.headline
+                              .copyWith(fontSize: 22)),
+                    ),
                     IconButton(
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.pop(ctx)),
@@ -1732,6 +1844,67 @@ class _LiveSecurityModalState extends State<_LiveSecurityModal>
 // ═══════════════════════════════════════════════════════════════════════════════
 // WIDGETS
 // ═══════════════════════════════════════════════════════════════════════════════
+
+/// A step name under the Safe / Panic progress bar, in its narrow column
+/// (a fifth of the screen). Breaks only between words, in up to 2 lines;
+/// when its longest word («Сканирование», «безопасности») is wider than the
+/// column — a small phone, a large system font — the font gets just small
+/// enough for it to fit, instead of the word being cut or ellipsized.
+class _PhaseLabel extends StatelessWidget {
+  const _PhaseLabel(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  static const double _minFontSize = 8;
+
+  /// The font size (at most [style]'s) at which every word of [text] fits
+  /// in [maxWidth], or null when even the smallest readable size does not.
+  static double? fontSizeFor(
+      BuildContext context, String text, TextStyle style, double maxWidth) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.of(context);
+    final base = style.fontSize ?? 10;
+    final full = DefaultTextStyle.of(context).style.merge(style);
+    double widthAt(double size) {
+      var widest = 0.0;
+      for (final word in text.split(RegExp(r'\s+'))) {
+        final painter = TextPainter(
+          text: TextSpan(text: word, style: full.copyWith(fontSize: size)),
+          textDirection: dir,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        if (painter.width > widest) widest = painter.width;
+        painter.dispose();
+      }
+      return widest;
+    }
+
+    if (!maxWidth.isFinite) return base;
+    var size = base;
+    while (widthAt(size) > maxWidth) {
+      if (size <= _minFontSize) return null;
+      size -= 0.5;
+    }
+    return size;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final size = fontSizeFor(context, text, style, constraints.maxWidth) ??
+          _minFontSize;
+      return Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: style.copyWith(fontSize: size),
+      );
+    });
+  }
+}
 
 class _BigStatChip extends StatelessWidget {
   final String label;

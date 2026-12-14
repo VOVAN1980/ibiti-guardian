@@ -995,7 +995,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                             border:
                                 Border.all(color: GuardianColors.glassBorder),
                           ),
-                          child: Text('${_slippage}%',
+                          child: Text('$_slippage%',
                               style: GuardianTextStyles.caption.copyWith(
                                 color: GuardianColors.textSecondary,
                                 fontSize: 11,
@@ -1173,7 +1173,7 @@ class _WalletSwapModalState extends State<WalletSwapModal> {
                             child: Text(
                               LocalizationService.instance.t(
                                   'swapBestRoute', {'default': 'Best route'}),
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: GuardianColors.success,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
@@ -1690,16 +1690,19 @@ class _TokenAmountBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // One line when it fits; on a narrow phone or with a large font
+          // the balance goes under the label, whole (never cut or
+          // overflowing the card).
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Flexible(
-                child: Text(label,
-                    style: GuardianTextStyles.caption
-                        .copyWith(color: Colors.white70),
-                    overflow: TextOverflow.ellipsis),
-              ),
-              if (balance != null) ...[
-                const SizedBox(width: 8),
+              Text(label,
+                  style: GuardianTextStyles.caption
+                      .copyWith(color: Colors.white70),
+                  overflow: TextOverflow.ellipsis),
+              if (balance != null)
                 Text(
                   LocalizationService.instance.t('swapBalance', {
                     'b': _WalletSwapModalState._amountDown(balance!, 8),
@@ -1708,16 +1711,13 @@ class _TokenAmountBox extends StatelessWidget {
                   style: GuardianTextStyles.caption
                       .copyWith(color: GuardianColors.textSecondary),
                 ),
-              ],
-              if (trailingValue != null) ...[
-                const SizedBox(width: 8),
+              if (trailingValue != null)
                 Text(
                   trailingValue!,
                   style: GuardianTextStyles.caption.copyWith(
                     color: Colors.white.withOpacity(0.70),
                   ),
                 ),
-              ],
             ],
           ),
           const SizedBox(height: 12),
@@ -1821,21 +1821,41 @@ class _FeeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Long values (e.g. a fee in coin + USD) wrap under their own column
-    // instead of running past the card edge.
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: GuardianTextStyles.caption.copyWith(color: Colors.white70)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(value,
-              textAlign: TextAlign.right,
-              style: GuardianTextStyles.caption
-                  .copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
-        ),
-      ],
-    );
+    // instead of running past the card edge. A label too long to leave the
+    // value 48 px (narrow phone, large system font) wraps within 55 % of
+    // the row instead of overflowing it; otherwise it is laid out as before.
+    final labelStyle =
+        GuardianTextStyles.caption.copyWith(color: Colors.white70);
+    return LayoutBuilder(builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(
+            text: label,
+            style: DefaultTextStyle.of(context).style.merge(labelStyle)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final labelWidth = painter.width;
+      painter.dispose();
+      final cramped = labelWidth + 12 + 48 > box.maxWidth;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(
+                maxWidth: cramped ? box.maxWidth * 0.55 : double.infinity),
+            child: Text(label, style: labelStyle),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                style: GuardianTextStyles.caption.copyWith(
+                    color: Colors.white, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      );
+    });
   }
 }
 
@@ -2143,6 +2163,8 @@ class _SwapTokenPickerSheetState extends State<_SwapTokenPickerSheet> {
                 style: const TextStyle(color: Colors.white, fontSize: 14),
                 decoration: InputDecoration(
                   hintText: _searchHintForChain(),
+                  // Wraps on a narrow phone / large font instead of «…».
+                  hintMaxLines: 2,
                   hintStyle: const TextStyle(
                       color: GuardianColors.textSecondary, fontSize: 13),
                   prefixIcon: const Icon(Icons.search_rounded,
@@ -2170,7 +2192,7 @@ class _SwapTokenPickerSheetState extends State<_SwapTokenPickerSheet> {
 
   /// Horizontal scrollable network chips.
   Widget _buildNetworkChips() {
-    final chains = PrivyChainRegistry.supportedChains;
+    const chains = PrivyChainRegistry.supportedChains;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       child: SingleChildScrollView(

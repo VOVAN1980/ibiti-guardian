@@ -73,6 +73,10 @@ class WalletReceiveModal extends StatelessWidget {
           );
         }
 
+        // A short screen (small phone, large system font): a smaller QR
+        // and tighter gaps, and the sheet scrolls, so the address and its
+        // copy button are never pushed under the navigation bar.
+        final short = MediaQuery.sizeOf(context).height < 700;
         return SafeArea(
           bottom: true,
           top: false,
@@ -84,116 +88,119 @@ class WalletReceiveModal extends StatelessWidget {
                   Border(top: BorderSide(color: GuardianColors.glassBorder)),
             ),
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: GuardianColors.glassBorder,
-                    borderRadius: BorderRadius.circular(2),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: GuardianColors.glassBorder,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  t.t('walletReceiveMenu', {'default': 'Receive Assets'}),
-                  style: GuardianTextStyles.headline.copyWith(fontSize: 24),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _receiveHelpText(vault.chainKey, chain.displayName),
-                  textAlign: TextAlign.center,
-                  style: GuardianTextStyles.bodySecondary,
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: GuardianColors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(999),
+                  const SizedBox(height: 24),
+                  Text(
+                    t.t('walletReceiveMenu', {'default': 'Receive Assets'}),
+                    style: GuardianTextStyles.headline.copyWith(fontSize: 24),
                   ),
-                  child: Text(
-                    LocalizationService.instance.t(
-                        'receiveNetworkLabel', {'network': chain.displayName}),
+                  const SizedBox(height: 8),
+                  Text(
+                    _receiveHelpText(vault.chainKey, chain.displayName),
+                    textAlign: TextAlign.center,
+                    style: GuardianTextStyles.bodySecondary,
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: GuardianColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      LocalizationService.instance.t('receiveNetworkLabel',
+                          {'network': chain.displayName}),
+                      style: GuardianTextStyles.caption.copyWith(
+                        color: GuardianColors.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    LocalizationService.instance
+                        .t('receiveOnlySend', {'network': chain.displayName}),
+                    textAlign: TextAlign.center,
                     style: GuardianTextStyles.caption.copyWith(
-                      color: GuardianColors.accent,
-                      fontWeight: FontWeight.w700,
+                      color: GuardianColors.warning,
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  LocalizationService.instance
-                      .t('receiveOnlySend', {'network': chain.displayName}),
-                  textAlign: TextAlign.center,
-                  style: GuardianTextStyles.caption.copyWith(
-                    color: GuardianColors.warning,
-                  ),
-                ),
-                const SizedBox(height: 32),
-                Container(
-                  width: 200,
-                  height: 200,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Center(
-                    child: QrImageView(
-                      data: address,
-                      version: QrVersions.auto,
-                      size: 168.0,
-                      backgroundColor: Colors.white,
+                  SizedBox(height: short ? 20 : 32),
+                  Container(
+                    width: short ? 160 : 200,
+                    height: short ? 160 : 200,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Center(
+                      child: QrImageView(
+                        data: address,
+                        version: QrVersions.auto,
+                        size: short ? 128.0 : 168.0,
+                        backgroundColor: Colors.white,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: GuardianColors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: GuardianColors.glassBorder),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        // Full address, so the user can check every
-                        // character before sharing it (as other wallets do).
-                        child: SelectableText(
-                          address,
-                          style: GuardianTextStyles.caption
-                              .copyWith(fontFamily: 'monospace'),
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: GuardianColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: GuardianColors.glassBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          // Full address, so the user can check every
+                          // character before sharing it (as other wallets do).
+                          child: SelectableText(
+                            address,
+                            style: GuardianTextStyles.caption
+                                .copyWith(fontFamily: 'monospace'),
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.copy,
-                            color: GuardianColors.accent, size: 20),
-                        onPressed: () {
-                          final live = IBITIVaultService.instance.activeAddress;
-                          Clipboard.setData(ClipboardData(text: live));
-                          AuditLogService.instance.recordAddressCopy(
-                            address: live,
-                            networkLabel: chain.displayName,
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(t.t('walletCopySuccess',
-                                  {'default': 'Address copied'})),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
+                        IconButton(
+                          icon: const Icon(Icons.copy,
+                              color: GuardianColors.accent, size: 20),
+                          onPressed: () {
+                            final live =
+                                IBITIVaultService.instance.activeAddress;
+                            Clipboard.setData(ClipboardData(text: live));
+                            AuditLogService.instance.recordAddressCopy(
+                              address: live,
+                              networkLabel: chain.displayName,
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(t.t('walletCopySuccess',
+                                    {'default': 'Address copied'})),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 32),
-              ],
+                  SizedBox(height: short ? 16 : 32),
+                ],
+              ),
             ),
           ),
         );

@@ -212,7 +212,14 @@ class AiControlService extends ChangeNotifier {
   static final AiControlService instance = AiControlService._internal();
   AiControlService._internal();
 
-  final _storage = const FlutterSecureStorage();
+  // Same Android mode as Vault/CEX/dApp/EPK. The default mode was mixed with
+  // theirs: every encrypted-mode access moved these entries into the
+  // encrypted store, where this default-mode reader could not see them, so
+  // settings always came from the plaintext mirror. One mode for all also
+  // keeps the later flutter_secure_storage 10/11 migration lossless.
+  final _storage = const FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
   static const _key = 'ai_control_settings';
   static const _modeBackupKey = 'ai_control_mode_backup';
   static const _permModelVersionKey = 'ai_control_perm_model_v';

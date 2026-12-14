@@ -44,7 +44,10 @@ class _AuditHistoryScreenState extends State<AuditHistoryScreen> {
               ),
             )
           : ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              // Edge-to-edge: the last entry scrolls clear of the system
+              // navigation bar.
+              padding: EdgeInsets.fromLTRB(
+                  16, 24, 16, 24 + MediaQuery.paddingOf(context).bottom),
               itemCount: entries.length,
               separatorBuilder: (_, __) => const SizedBox(height: 16),
               itemBuilder: (context, index) {
@@ -69,30 +72,38 @@ class _AuditHistoryScreenState extends State<AuditHistoryScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              Icon(
-                                isBlock
-                                    ? Icons.block
-                                    : Icons.check_circle_outline,
-                                color: isBlock
-                                    ? GuardianColors.danger
-                                    : GuardianColors.success,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _auditLabel(e.actionLabel),
-                                style: GuardianTextStyles.titleMedium.copyWith(
+                          // A long label («ОТЗЫВ РАЗРЕШЕНИЯ») wraps beside
+                          // the date instead of pushing it off the card.
+                          Flexible(
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isBlock
+                                      ? Icons.block
+                                      : Icons.check_circle_outline,
                                   color: isBlock
                                       ? GuardianColors.danger
-                                      : GuardianColors.textPrimary,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1.1,
+                                      : GuardianColors.success,
+                                  size: 18,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    _auditLabel(e.actionLabel),
+                                    style:
+                                        GuardianTextStyles.titleMedium.copyWith(
+                                      color: isBlock
+                                          ? GuardianColors.danger
+                                          : GuardianColors.textPrimary,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 1.1,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             _formatDate(e.initiatedAt),
                             style: GuardianTextStyles.caption

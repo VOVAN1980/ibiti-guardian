@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/exchanges/exchange_account_store.dart';
+import 'package:ibiti_guardian/screens/market_command/widgets/exchange_region_warning.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 import 'package:ibiti_guardian/theme/guardian_text_styles.dart';
 
@@ -167,19 +168,31 @@ class _ConnectExchangeModalState extends State<ConnectExchangeModal> {
             // ── Header ───────────────────────────────────────────────────
             Row(
               children: [
+                // Shrinks to fit a narrow phone / large font instead of
+                // «Подключение MEXC…».
                 Expanded(
-                  child: Text(
-                    t.t('mktConnectTitle', {
-                      'exchange': _exchangeName,
-                      'default': 'Connect {exchange} Spot',
-                    }),
-                    style: GuardianTextStyles.headline.copyWith(fontSize: 20),
-                    overflow: TextOverflow.ellipsis,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      t.t('mktConnectTitle', {
+                        'exchange': _exchangeName,
+                        'default': 'Connect {exchange} Spot',
+                      }),
+                      maxLines: 1,
+                      style: GuardianTextStyles.headline.copyWith(fontSize: 20),
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
+
+            // ── Exchange does not serve the user's country (warning only)
+            ExchangeRegionWarning.single(
+              widget.exchangeId,
+              padding: const EdgeInsets.only(bottom: 12),
+            ),
 
             // ── Security Warning Card ─────────────────────────────────────
             Container(

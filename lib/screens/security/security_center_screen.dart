@@ -215,15 +215,19 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> {
         MaterialPageRoute(builder: (_) => const GuardianControlScreen()),
       ),
       children: [
-        Text(
-          riskyCount == 0
-              ? 'Safe/Panic'
-              : t.t('securityRisksCount', {'count': riskyCount.toString()}),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GuardianTextStyles.headline.copyWith(
-            fontSize: 18,
-            color: color,
+        // Shrinks to fit a narrow tile instead of «Safe/Pa…».
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            riskyCount == 0
+                ? 'Safe/Panic'
+                : t.t('securityRisksCount', {'count': riskyCount.toString()}),
+            maxLines: 1,
+            style: GuardianTextStyles.headline.copyWith(
+              fontSize: 18,
+              color: color,
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -262,13 +266,16 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> {
         MaterialPageRoute(builder: (_) => const AIControlScreen()),
       ),
       children: [
-        Text(
-          t.t('securityAiCenter'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GuardianTextStyles.headline.copyWith(
-            fontSize: 18,
-            color: color,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            t.t('securityAiCenter'),
+            maxLines: 1,
+            style: GuardianTextStyles.headline.copyWith(
+              fontSize: 18,
+              color: color,
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -481,10 +488,10 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
+      // Wraps in full on a narrow tile («Срочных действий не требуется.»
+      // was cut with «…» on small phones).
       child: Text(
         text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
         style: GuardianTextStyles.caption.copyWith(
           color: color,
           fontWeight: bold ? FontWeight.bold : null,

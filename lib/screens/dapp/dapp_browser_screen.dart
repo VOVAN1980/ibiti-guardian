@@ -630,7 +630,11 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
               }),
             ),
         ])),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        // Edge-to-edge (Android 15+): the toolbar sits above the system
+        // navigation bar, not under it.
+        SafeArea(
+          top: false,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           IconButton(
               onPressed: () {
                 _address.clear();
@@ -660,7 +664,8 @@ class _DappBrowserScreenState extends State<DappBrowserScreen>
                 }
               },
               icon: const Icon(Icons.arrow_forward)),
-        ]),
+          ]),
+        ),
       ]),
     );
   }

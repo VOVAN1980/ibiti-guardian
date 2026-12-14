@@ -27,7 +27,7 @@ subprojects {
     afterEvaluate {
         val androidExt = project.extensions.findByName("android") as? BaseExtension
         androidExt?.apply {
-            compileSdkVersion(35)
+            compileSdkVersion(36)
 
             defaultConfig {
                 minSdk = 28
@@ -52,9 +52,9 @@ subprojects {
 
     project.configurations.all {
         resolutionStrategy.eachDependency {
-            if (requested.group == "androidx.core") {
-                useVersion("1.15.0")
-            }
+            // androidx.core is no longer pinned to 1.15.0: it was held back
+            // for compileSdk 35; with compileSdk 36 the plugins' own versions
+            // resolve (CameraX in mobile_scanner 7 needs core-backported-fixes).
             if (requested.group == "androidx.browser") {
                 useVersion("1.8.0")
             }

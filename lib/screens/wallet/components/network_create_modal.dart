@@ -114,139 +114,149 @@ class _NetworkCreateModalState extends State<NetworkCreateModal>
         color: Color(0xFF0D1117),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // в”Ђв”Ђ Handle в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.white12,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 28),
-
-          // в”Ђв”Ђ Network orb в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, child) => Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _networkColor.withOpacity(0.12 + _pulse.value * 0.06),
-                border: Border.all(
-                  color: _networkColor.withOpacity(0.4 + _pulse.value * 0.3),
-                  width: 1.5,
+      // «Later» clears the navigation bar; on a small phone or with a large
+      // system font the sheet scrolls.
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // в”Ђв”Ђ Handle в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white12,
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                boxShadow: [
-                  BoxShadow(
+              ),
+              const SizedBox(height: 28),
+
+              // в”Ђв”Ђ Network orb в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+              AnimatedBuilder(
+                animation: _pulse,
+                builder: (_, child) => Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
                     color:
-                        _networkColor.withOpacity(0.25 + _pulse.value * 0.15),
-                    blurRadius: 24,
-                    spreadRadius: 2,
+                        _networkColor.withOpacity(0.12 + _pulse.value * 0.06),
+                    border: Border.all(
+                      color:
+                          _networkColor.withOpacity(0.4 + _pulse.value * 0.3),
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _networkColor
+                            .withOpacity(0.25 + _pulse.value * 0.15),
+                        blurRadius: 24,
+                        spreadRadius: 2,
+                      ),
+                    ],
                   ),
-                ],
+                  child: child,
+                ),
+                child: Icon(_networkIcon, color: _networkColor, size: 36),
               ),
-              child: child,
-            ),
-            child: Icon(_networkIcon, color: _networkColor, size: 36),
-          ),
-          const SizedBox(height: 20),
+              const SizedBox(height: 20),
 
-          // в”Ђв”Ђ Title в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-          Text(
-            LocalizationService.instance.t('scrNetCreateTitle',
-                {'network': _networkName, 'default': 'Activate {network}'}),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            LocalizationService.instance.t('scrNetCreateSubtitle', {
-              'network': _networkName,
-              'default':
-                  'Create your dedicated {network} address\ninside this IBITI vault.'
-            }),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.55),
-              fontSize: 14,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // в”Ђв”Ђ Feature bullets в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-          _FeatureBullet(
-            icon: Icons.credit_card_rounded,
-            text: LocalizationService.instance.t('scrNetCreateSameUi', {
-              'network': _networkName,
-              'default':
-                  'Same banking UI - just your {network} address on the card'
-            }),
-            color: _networkColor,
-          ),
-          _FeatureBullet(
-            icon: Icons.shield_rounded,
-            text: LocalizationService.instance.t('networkCreateProtected'),
-            color: _networkColor,
-          ),
-          _FeatureBullet(
-            icon: Icons.autorenew_rounded,
-            text: LocalizationService.instance.t('networkCreateOnce'),
-            color: _networkColor,
-          ),
-
-          const SizedBox(height: 24),
-
-          // ------------------------------------------------------------------------------------------------------------------------------------
-          if (_error != null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                _error!,
+              // в”Ђв”Ђ Title в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+              Text(
+                LocalizationService.instance.t('scrNetCreateTitle',
+                    {'network': _networkName, 'default': 'Activate {network}'}),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                LocalizationService.instance.t('scrNetCreateSubtitle', {
+                  'network': _networkName,
+                  'default':
+                      'Create your dedicated {network} address\ninside this IBITI vault.'
+                }),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFEF4444), fontSize: 13),
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.55),
+                  fontSize: 14,
+                  height: 1.5,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-          ],
+              const SizedBox(height: 24),
 
-          // в”Ђв”Ђ CTA в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: _loading
-                ? _LoadingButton(color: _networkColor)
-                : _CreateButton(
-                    networkName: _networkName,
-                    color: _networkColor,
-                    onTap: _create,
+              // в”Ђв”Ђ Feature bullets в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+              _FeatureBullet(
+                icon: Icons.credit_card_rounded,
+                text: LocalizationService.instance.t('scrNetCreateSameUi', {
+                  'network': _networkName,
+                  'default':
+                      'Same banking UI - just your {network} address on the card'
+                }),
+                color: _networkColor,
+              ),
+              _FeatureBullet(
+                icon: Icons.shield_rounded,
+                text: LocalizationService.instance.t('networkCreateProtected'),
+                color: _networkColor,
+              ),
+              _FeatureBullet(
+                icon: Icons.autorenew_rounded,
+                text: LocalizationService.instance.t('networkCreateOnce'),
+                color: _networkColor,
+              ),
+
+              const SizedBox(height: 24),
+
+              // ------------------------------------------------------------------------------------------------------------------------------------
+              if (_error != null) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style:
+                        const TextStyle(color: Color(0xFFEF4444), fontSize: 13),
                   ),
-          ),
-          const SizedBox(height: 12),
+                ),
+                const SizedBox(height: 16),
+              ],
 
-          // в”Ђв”Ђ Dismiss в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(
-              LocalizationService.instance
-                  .t('scrNetCreateLater', {'default': 'Later'}),
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.35),
-                fontSize: 14,
+              // в”Ђв”Ђ CTA в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: _loading
+                    ? _LoadingButton(color: _networkColor)
+                    : _CreateButton(
+                        networkName: _networkName,
+                        color: _networkColor,
+                        onTap: _create,
+                      ),
               ),
-            ),
+              const SizedBox(height: 12),
+
+              // в”Ђв”Ђ Dismiss в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(
+                  LocalizationService.instance
+                      .t('scrNetCreateLater', {'default': 'Later'}),
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.35),
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
           ),
-          const SizedBox(height: 16),
-        ],
+        ),
       ),
     );
   }

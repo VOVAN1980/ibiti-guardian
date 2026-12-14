@@ -446,12 +446,16 @@ class _FundingSourceSelectorState extends State<FundingSourceSelector> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          src.label,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: GuardianColors.textPrimary,
+                        // Wraps on a narrow phone / with a large font
+                        // instead of overflowing the row.
+                        Flexible(
+                          child: Text(
+                            src.label,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: GuardianColors.textPrimary,
+                            ),
                           ),
                         ),
                         if (isConnected && hasError && !keyRejected) ...[

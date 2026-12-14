@@ -1092,8 +1092,8 @@ class _MarketTokenDetailScreenState extends State<MarketTokenDetailScreen> {
           if (bestPair == null) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(LocalizationService.instance.t(
-                    'mktOkxPairUnavailable', {
+                content: Text(
+                    LocalizationService.instance.t('mktOkxPairUnavailable', {
                   'symbol': asset.symbol.toUpperCase(),
                   'default': 'The {symbol} pair is not available for trading '
                       'on your OKX account (region restriction).',
@@ -1281,16 +1281,21 @@ class _LivePriceHeader extends StatelessWidget {
                         padding: const EdgeInsets.only(right: 6, bottom: 8),
                         child: _LiveDot(color: changeColor),
                       ),
-                    // Price — always white
+                    // Price — always white; shrinks to fit (a long price on a
+                    // narrow phone / large font) instead of «$231.…».
                     Flexible(
-                      child: Text(
-                        '\$${PriceFormatter.price(price)}',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 36,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '\$${PriceFormatter.price(price)}',
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 36,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -1,
+                          ),
                         ),
                       ),
                     ),
@@ -1582,20 +1587,27 @@ class _MetricRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The value (a short number) keeps its full width; a long label wraps.
+    // (A Spacer + Flexible value got only half the free space: «$110.0…»
+    // on a small phone with a large system font.)
     return Row(
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.45),
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.45),
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
-        const Spacer(),
-        Flexible(
+        const SizedBox(width: 12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 200),
           child: Text(
             value,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.right,
             style: TextStyle(
@@ -1796,12 +1808,14 @@ class _TpSlSheetState extends State<_TpSlSheet> {
                 const Icon(Icons.shield_outlined,
                     size: 20, color: Color(0xFFFF9100)),
                 const SizedBox(width: 8),
-                Text(
-                  l.t('tpSlTitle'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                Flexible(
+                  child: Text(
+                    l.t('tpSlTitle'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -1810,8 +1824,7 @@ class _TpSlSheetState extends State<_TpSlSheet> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                l.t('tpSlEntry',
-                    {'price': '\$${PriceFormatter.price(asset.price)}'}),
+                l.t('tpSlEntry', {'price': PriceFormatter.price(asset.price)}),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.5),
                   fontSize: 13,
@@ -1970,12 +1983,16 @@ class _TpSlSheetState extends State<_TpSlSheet> {
               ),
             ),
             const SizedBox(height: 14),
+            // 48 high at least, taller for a large system font: the theme's
+            // 16 px vertical padding left the label 16 px of a fixed 48.
             SizedBox(
               width: double.infinity,
-              height: 48,
               child: ElevatedButton(
                 onPressed: (_pct != null && _pct! > 0) ? _addTrigger : null,
                 style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   backgroundColor: _isTakeProfit
                       ? const Color(0xFF00C853)
                       : const Color(0xFFFF1744),
@@ -2081,13 +2098,15 @@ class _PriceAlertSheetState extends State<_PriceAlertSheet> {
                     const Icon(Icons.notifications_active_rounded,
                         size: 20, color: Color(0xFFFFD700)),
                     const SizedBox(width: 8),
-                    Text(
-                      // Which coin the alert is for, not just «Ценовой алерт».
-                      '${l.t('priceAlertTitle')} ${asset.symbol}', // «Ценовой алерт — POWER»
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        // Which coin the alert is for, not just «Ценовой алерт».
+                        '${l.t('priceAlertTitle')} ${asset.symbol}', // «Ценовой алерт — POWER»
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -2204,12 +2223,16 @@ class _PriceAlertSheetState extends State<_PriceAlertSheet> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                // 48 high at least, taller for a large system font (see the
+                // TP / SL button).
                 SizedBox(
                   width: double.infinity,
-                  height: 48,
                   child: ElevatedButton(
                     onPressed: _setAlert,
                     style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 12),
                       backgroundColor: const Color(0xFFFF9100),
                       foregroundColor: Colors.black,
                       shape: RoundedRectangleBorder(
@@ -2265,13 +2288,17 @@ class _PriceAlertSheetState extends State<_PriceAlertSheet> {
                                   size: 18),
                               const SizedBox(width: 10),
                               Text(
-                                  '${alert.isAbove ? l.t('priceAlertAbovePrice', {
+                                  alert.isAbove
+                                      // The translations already put "$"
+                                      // before {price}.
+                                      ? l.t('priceAlertAbovePrice', {
                                           'price':
-                                              '\$${_formatPrice(alert.targetPrice)}'
-                                        }) : l.t('priceAlertBelowPrice', {
+                                              _formatPrice(alert.targetPrice)
+                                        })
+                                      : l.t('priceAlertBelowPrice', {
                                           'price':
-                                              '\$${_formatPrice(alert.targetPrice)}'
-                                        })}',
+                                              _formatPrice(alert.targetPrice)
+                                        }),
                                   style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 14,

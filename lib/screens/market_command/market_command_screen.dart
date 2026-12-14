@@ -5,6 +5,7 @@ import 'package:ibiti_guardian/models/trading_plan.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/active_plan_card.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/ai_status_header.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/automation_overview.dart';
+import 'package:ibiti_guardian/screens/market_command/widgets/exchange_region_warning.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/rocket_alert_settings_card.dart';
 import 'package:ibiti_guardian/screens/market_command/widgets/secondary_market_list.dart';
 import 'package:ibiti_guardian/screens/market_command/exchange_terminal_screen.dart';
@@ -236,6 +237,19 @@ class MarketCommandScreenState extends State<MarketCommandScreen> {
                       ),
                     )
                   else ...[
+                    // Exchanges that do not serve the user's country: a
+                    // warning only, nothing below is hidden or disabled.
+                    SliverToBoxAdapter(
+                      child: ExchangeRegionWarning(
+                        exchangeIds: [
+                          for (final id
+                              in ExchangeRegistry.instance.availableExchanges)
+                            id.name,
+                        ],
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      ),
+                    ),
+
                     // в”Ђв”Ђ Block 1: What the AI sees / can do в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
                     SliverToBoxAdapter(
                       child: AiStatusHeader(

@@ -453,11 +453,11 @@ class _EPKControlScreenState extends State<EPKControlScreen> {
                   style:
                       GuardianTextStyles.bodyPrimary.copyWith(fontSize: 14))),
           const SizedBox(width: 8),
+          // Wraps in full («Нет — проверки идут в приложении» was cut to
+          // two lines with «…» on every phone).
           Flexible(
             child: Text(value,
                 textAlign: TextAlign.right,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: GuardianTextStyles.bodySecondary.copyWith(
                     color: valueColor ?? GuardianColors.textSecondary,
                     fontSize: 14)),

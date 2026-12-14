@@ -51,10 +51,13 @@ String? swapQuoteFeeText(
   }
   if (fee <= 0) return null;
   final shown = amountDownText(fee, 8);
-  final coin = '≈ ${shown == '0' ? '<0.00000001' : shown} $nativeSymbol';
+  // Non-breaking spaces keep "≈ 0.0000112 BNB" and "(< $0.01)" whole when
+  // a narrow row wraps the text: it may break only before the bracket.
+  const nb = ' ';
+  final coin = '≈$nb${shown == '0' ? '<0.00000001' : shown}$nb$nativeSymbol';
   if (nativePriceUsd <= 0) return coin;
   final usd = fee * nativePriceUsd;
   return usd < 0.01
-      ? '$coin (< \$0.01)'
-      : '$coin (≈ \$${usd.toStringAsFixed(2)})';
+      ? '$coin (<$nb\$0.01)'
+      : '$coin (≈$nb\$${usd.toStringAsFixed(2)})';
 }

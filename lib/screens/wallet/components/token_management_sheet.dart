@@ -16,6 +16,9 @@ class TokenManagementSheet extends StatelessWidget {
       context: context,
       backgroundColor: Colors.transparent,
       useSafeArea: true,
+      // As tall as its rows (more than 9/16 of a small phone); scrolls if
+      // even the whole screen is short.
+      isScrollControlled: true,
       builder: (_) => TokenManagementSheet(asset: asset),
     );
   }
@@ -39,7 +42,7 @@ class TokenManagementSheet extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

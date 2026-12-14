@@ -112,66 +112,90 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
         ),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 20),
-            Icon(
-              _isConfirming ? Icons.check_circle_outline : Icons.lock_outline,
-              size: 48,
-              color: _isError ? Colors.redAccent : GuardianColors.accent,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _isError
-                  ? t.t('scrPinMismatch', {'default': 'PINs do not match'})
-                  : title,
-              style: GuardianTextStyles.headline.copyWith(
-                  color:
-                      _isError ? Colors.redAccent : GuardianColors.textPrimary),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subtitle,
-              style: GuardianTextStyles.bodySecondary
-                  .copyWith(color: GuardianColors.textTertiary),
-            ),
-            const SizedBox(height: 48),
+        child: LayoutBuilder(builder: (context, constraints) {
+          // Small phones (320×568 with 3-button navigation, or a large
+          // system font): tighter gaps and a smaller keypad, so every key
+          // stays on screen. Normal phones keep the full layout.
+          final compact = constraints.maxHeight < 600;
+          return Column(
+            children: [
+              SizedBox(height: compact ? 8 : 20),
+              Icon(
+                _isConfirming ? Icons.check_circle_outline : Icons.lock_outline,
+                size: compact ? 36 : 48,
+                color: _isError ? Colors.redAccent : GuardianColors.accent,
+              ),
+              SizedBox(height: compact ? 8 : 16),
+              Text(
+                _isError
+                    ? t.t('scrPinMismatch', {'default': 'PINs do not match'})
+                    : title,
+                textAlign: TextAlign.center,
+                style: GuardianTextStyles.headline.copyWith(
+                    color: _isError
+                        ? Colors.redAccent
+                        : GuardianColors.textPrimary),
+              ),
+              SizedBox(height: compact ? 4 : 8),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: GuardianTextStyles.bodySecondary
+                    .copyWith(color: GuardianColors.textTertiary),
+              ),
+              SizedBox(height: compact ? 20 : 48),
 
-            // PIN Dots
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(6, (index) {
-                final isFilled = index < _currentPin.length;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isFilled
-                        ? (_isError ? Colors.redAccent : GuardianColors.accent)
-                        : GuardianColors.background,
-                    border: Border.all(
+              // PIN Dots
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(6, (index) {
+                  final isFilled = index < _currentPin.length;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
                       color: isFilled
                           ? (_isError
                               ? Colors.redAccent
                               : GuardianColors.accent)
-                          : GuardianColors.glassBorder,
-                      width: 2,
+                          : GuardianColors.background,
+                      border: Border.all(
+                        color: isFilled
+                            ? (_isError
+                                ? Colors.redAccent
+                                : GuardianColors.accent)
+                            : GuardianColors.glassBorder,
+                        width: 2,
+                      ),
+                    ),
+                  );
+                }),
+              ),
+
+              // Numpad: at the bottom of the free space; scaled down (never
+              // up) when the free space is shorter than the keypad.
+              Expanded(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: compact ? 12 : 0),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: constraints.maxWidth,
+                        child: _buildNumpad(),
+                      ),
                     ),
                   ),
-                );
-              }),
-            ),
-
-            const Spacer(),
-
-            // Numpad
-            _buildNumpad(),
-            const SizedBox(height: 40),
-          ],
-        ),
+                ),
+              ),
+              SizedBox(height: compact ? 12 : 40),
+            ],
+          );
+        }),
       ),
     );
   }

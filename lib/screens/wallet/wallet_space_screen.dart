@@ -327,24 +327,34 @@ class _WalletSpaceScreenState extends State<WalletSpaceScreen>
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      _TotalBalanceBlock(
-                                        totalUsd: totalUsd,
-                                        isLoading: isLoading,
-                                        isStale: isStale,
-                                        lastUpdatedAt: lastUpdatedAt,
-                                        isVisible:
-                                            walletSettings.balanceVisible,
-                                        totalChangeUsd:
-                                            summary?.totalChangeUsd ?? 0,
-                                        totalChangePct:
-                                            summary?.totalChangePct ?? 0,
-                                        hasPerformanceData:
-                                            summary?.hasPerformanceData ??
-                                                false,
-                                        hasUnpricedAssets:
-                                            summary?.hasUnpricedAssets ?? false,
+                                      // A large balance on a narrow phone
+                                      // or with a large system font: the
+                                      // block shrinks to fit beside the two
+                                      // buttons instead of overflowing.
+                                      Expanded(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.topLeft,
+                                          child: _TotalBalanceBlock(
+                                            totalUsd: totalUsd,
+                                            isLoading: isLoading,
+                                            isStale: isStale,
+                                            lastUpdatedAt: lastUpdatedAt,
+                                            isVisible:
+                                                walletSettings.balanceVisible,
+                                            totalChangeUsd:
+                                                summary?.totalChangeUsd ?? 0,
+                                            totalChangePct:
+                                                summary?.totalChangePct ?? 0,
+                                            hasPerformanceData:
+                                                summary?.hasPerformanceData ??
+                                                    false,
+                                            hasUnpricedAssets:
+                                                summary?.hasUnpricedAssets ??
+                                                    false,
+                                          ),
+                                        ),
                                       ),
-                                      const Spacer(),
                                       _GlassBtn(
                                         icon: Icons.qr_code_scanner_rounded,
                                         onTap: () =>
@@ -1531,7 +1541,9 @@ class _NetworkSelectorCarouselState extends State<_NetworkSelectorCarousel> {
                 fontWeight: FontWeight.w900)),
         const SizedBox(height: 12),
         SizedBox(
-          height: 40,
+          // Taller only with a large system font, so the chip labels are
+          // not cut at the bottom (40 at 100 %).
+          height: 40 + (MediaQuery.textScalerOf(context).scale(13) - 13) * 1.6,
           child: Row(
             children: [
               // `[ All ]` Trigger Button — now toggles unified portfolio view

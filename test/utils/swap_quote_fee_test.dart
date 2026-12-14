@@ -45,7 +45,8 @@ void main() {
         nativeSymbol: 'BNB',
         nativePriceUsd: 600,
       );
-      expect(text, '≈ 0.0000112 BNB (< \$0.01)');
+      // Non-breaking spaces: a narrow row may wrap only before "(".
+      expect(text, '≈ 0.0000112 BNB (< \$0.01)');
     });
 
     test('EVM without a gas price shows nothing, not a guess', () {
@@ -63,14 +64,14 @@ void main() {
               chainKey: 'ethereum',
               nativeSymbol: 'ETH',
               nativePriceUsd: 3000),
-          '≈ 0.0004 ETH (≈ \$1.20)');
+          '≈ 0.0004 ETH (≈ \$1.20)');
     });
 
     test('Solana: lamports', () {
       expect(
           swapQuoteFeeText(_quote(BigInt.from(5000)),
               chainKey: 'solana', nativeSymbol: 'SOL', nativePriceUsd: 0),
-          '≈ 0.000005 SOL');
+          '≈ 0.000005 SOL');
     });
 
     test('Tron: the fee cap, labelled as a cap', () {

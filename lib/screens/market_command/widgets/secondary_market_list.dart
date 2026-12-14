@@ -122,7 +122,16 @@ class _SecondaryMarketListState extends State<SecondaryMarketList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // Title left, «Import token» right; on a narrow phone or with a
+          // large system font the button goes under the title instead of
+          // running off the screen.
+          SizedBox(
+           width: double.infinity,
+           child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               Text(
                 LocalizationService.instance.t('marketCmdAllMarkets'),
@@ -131,7 +140,6 @@ class _SecondaryMarketListState extends State<SecondaryMarketList> {
                   letterSpacing: 0.3,
                 ),
               ),
-              const Spacer(),
               ElevatedButton.icon(
                 onPressed: () {
                   Navigator.push(
@@ -158,6 +166,7 @@ class _SecondaryMarketListState extends State<SecondaryMarketList> {
                 ),
               ),
             ],
+           ),
           ),
           const SizedBox(height: 10),
           Container(

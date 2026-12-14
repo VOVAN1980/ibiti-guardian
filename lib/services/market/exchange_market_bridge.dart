@@ -50,12 +50,14 @@ class ExchangeMarketBridge {
     ExchangeTradeFlowTape.instance.start();
   }
 
-  /// Stop all subscriptions.
+  /// Stop all subscriptions, and the trade flow tape [start] started (its
+  /// periodic log / cleanup timers kept running after a stop).
   void stop() {
     for (final sub in _subs) {
       sub.cancel();
     }
     _subs.clear();
+    ExchangeTradeFlowTape.instance.stop();
     _running = false;
     _log.i('Stopped');
   }
