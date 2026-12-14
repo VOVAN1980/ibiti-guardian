@@ -1890,6 +1890,8 @@
   "asstPlanBlocked": "⛔ **Bloqueado:** {reason}",
   "asstPlanSeeMandate": "ver mandato",
   "asstCardConfirmed": "Confirmado. Introduce tu PIN en la pantalla.",
+  "asstReviewConfirm": "Revisa y confirma esta operación.",
+  "asstReviewConfirmSpeech": "Revisa la operación en la pantalla y confírmala.",
   "asstCardCancelled": "Cancelado. No se hizo nada.",
   "asstGreeting": "Hola. ¿En qué te ayudo?",
   "asstAskAmount": "Indica el importe, por favor.",

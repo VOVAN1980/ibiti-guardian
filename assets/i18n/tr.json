@@ -1890,6 +1890,8 @@
   "asstPlanBlocked": "⛔ **Engellendi:** {reason}",
   "asstPlanSeeMandate": "yetkiye bakın",
   "asstCardConfirmed": "Onaylandı. PIN'inizi ekranda girin.",
+  "asstReviewConfirm": "Bu işlemi kontrol edip onaylayın.",
+  "asstReviewConfirmSpeech": "İşlemi ekranda kontrol edip onaylayın.",
   "asstCardCancelled": "İptal edildi. Hiçbir şey yapılmadı.",
   "asstGreeting": "Merhaba. Nasıl yardımcı olabilirim?",
   "asstAskAmount": "Lütfen tutarı belirtin.",

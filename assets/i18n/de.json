@@ -1890,6 +1890,8 @@
   "asstPlanBlocked": "⛔ **Blockiert:** {reason}",
   "asstPlanSeeMandate": "siehe Mandat",
   "asstCardConfirmed": "Bestätigt. Geben Sie Ihre PIN auf dem Bildschirm ein.",
+  "asstReviewConfirm": "Bitte prüfen und bestätigen Sie diese Transaktion.",
+  "asstReviewConfirmSpeech": "Bitte prüfen und bestätigen Sie die Transaktion auf dem Bildschirm.",
   "asstCardCancelled": "Abgebrochen. Es wurde nichts ausgeführt.",
   "asstGreeting": "Hallo. Wie kann ich helfen?",
   "asstAskAmount": "Bitte geben Sie den Betrag an.",

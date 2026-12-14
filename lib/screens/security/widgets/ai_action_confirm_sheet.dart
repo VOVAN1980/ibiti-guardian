@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
+import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
 import 'package:ibiti_guardian/theme/guardian_colors.dart';
 import 'package:ibiti_guardian/theme/guardian_text_styles.dart';
+import 'package:ibiti_guardian/utils/address_key.dart';
 
 /// Common other spellings of the registry's chain keys.
 const _chainAliases = {
@@ -127,6 +129,17 @@ class _AiActionConfirmSheetState extends State<AiActionConfirmSheet> {
     return '${a.substring(0, 6)}…${a.substring(a.length - 4)}';
   }
 
+  /// «Мой LVS · 0x3471…28d7» for a saved contact: the bare address alone
+  /// left the owner guessing whose it was.
+  static String _recipient(String address) {
+    final short = _shortAddress(address);
+    final name = AddressBookService.instance.entries
+        .where((e) => AddressKey.same(e.address, address))
+        .map((e) => e.displayLabel)
+        .firstOrNull;
+    return name == null ? short : '$name · $short';
+  }
+
   static String _venueLabel(String venue) {
     switch (venue.trim().toLowerCase()) {
       case 'mexc':
@@ -158,7 +171,7 @@ class _AiActionConfirmSheetState extends State<AiActionConfirmSheet> {
             : '≈ \$${value.toStringAsFixed(2)}',
       ),
       if (s.toAddress?.trim().isNotEmpty ?? false)
-        (t.t('aiActionCardTo', {'default': 'To'}), _shortAddress(s.toAddress!)),
+        (t.t('aiActionCardTo', {'default': 'To'}), _recipient(s.toAddress!)),
       if (s.network?.trim().isNotEmpty ?? false)
         (
           t.t('aiActionCardNetwork', {'default': 'Network'}),
@@ -258,8 +271,8 @@ class _AiActionConfirmSheetState extends State<AiActionConfirmSheet> {
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                       ),
-                      child: Text(
-                          t.t('policyEditCancel', {'default': 'Cancel'})),
+                      child:
+                          Text(t.t('policyEditCancel', {'default': 'Cancel'})),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -273,8 +286,8 @@ class _AiActionConfirmSheetState extends State<AiActionConfirmSheet> {
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                       ),
-                      child: Text(
-                          t.t('aiControlConfirm', {'default': 'Confirm'})),
+                      child:
+                          Text(t.t('aiControlConfirm', {'default': 'Confirm'})),
                     ),
                   ),
                 ]),
@@ -303,8 +316,8 @@ class _AiActionConfirmSheetState extends State<AiActionConfirmSheet> {
             Expanded(
               child: Text(
                 value,
-                style: GuardianTextStyles.bodyPrimary.copyWith(
-                    fontSize: 14, fontWeight: FontWeight.w600),
+                style: GuardianTextStyles.bodyPrimary
+                    .copyWith(fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
           ],

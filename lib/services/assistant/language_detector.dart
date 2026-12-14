@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
+
 class LanguageDetector {
   LanguageDetector._();
 
@@ -6,27 +9,43 @@ class LanguageDetector {
   ///
   /// This is used to tell the AI "respond in this language",
   /// NOT to restrict which languages the AI can mention or translate.
-  static String detect(String input) {
-    if (input.isEmpty) return 'en';
+  /// The language of the last phrase that had words in it.
+  static String? _lastWithWords;
 
-    // Remove known crypto/tech symbols that are always in Latin
-    final cleaned = input.replaceAll(
-      RegExp(
-          r'\b(BTC|ETH|USDT|SOL|BNB|XRP|MATIC|DOGE|ADA|AVAX|LINK|UNI|DAI|TRX|DOT|SHIB|USDC)\b',
-          caseSensitive: false),
-      '',
-    );
+  @visibleForTesting
+  static void resetForTest() => _lastWithWords = null;
+
+  static String detect(String input) {
+    // Remove known crypto/tech symbols that are always in Latin, and any
+    // all-caps ticker («1 USDT», «LVS»).
+    final cleaned = input
+        .replaceAll(
+          RegExp(
+              r'\b(BTC|ETH|USDT|SOL|BNB|XRP|MATIC|DOGE|ADA|AVAX|LINK|UNI|DAI|TRX|DOT|SHIB|USDC)\b',
+              caseSensitive: false),
+          '',
+        )
+        .replaceAll(RegExp(r'\b[A-Z]{2,6}\b'), '');
 
     // Count character types
     final cyrillicCount = RegExp(r'[а-яА-ЯёЁ]').allMatches(cleaned).length;
     final latinCount = RegExp(r'[a-zA-Z]').allMatches(cleaned).length;
 
-    // Cyrillic majority → Russian
-    if (cyrillicCount > 0 && cyrillicCount >= latinCount) return 'ru';
+    // Only numbers and tickers («1 USDT», «$5»): no language of its own.
+    // The conversation goes on in its language — a short answer to
+    // «Какой токен?» was answered in English before.
+    // («はい», «是的» are words: they keep the old answer below.)
+    if (!RegExp(r'\p{L}', unicode: true).hasMatch(cleaned)) {
+      return _lastWithWords ??
+          (LocalizationService.instance.currentLang == 'ru' ? 'ru' : 'en');
+    }
 
+    // Cyrillic majority → Russian
     // Latin majority → English by default
     // (We don't restrict to only ru/en — the AI handles other languages from context)
-    return 'en';
+    final lang = cyrillicCount > 0 && cyrillicCount >= latinCount ? 'ru' : 'en';
+    _lastWithWords = lang;
+    return lang;
   }
 
   /// DISABLED: The strict language check was blocking legitimate multilingual responses.

@@ -1890,6 +1890,8 @@
   "asstPlanBlocked": "⛔ **ブロック：** {reason}",
   "asstPlanSeeMandate": "委任を確認",
   "asstCardConfirmed": "確定しました。画面で PIN を入力してください。",
+  "asstReviewConfirm": "この取引を確認して承認してください。",
+  "asstReviewConfirmSpeech": "画面で取引を確認して承認してください。",
   "asstCardCancelled": "キャンセルしました。何も実行していません。",
   "asstGreeting": "こんにちは。何をお手伝いしましょうか？",
   "asstAskAmount": "金額を指定してください。",

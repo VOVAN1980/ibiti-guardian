@@ -69,7 +69,6 @@ import 'package:ibiti_guardian/utils/address_key.dart';
 import 'package:ibiti_guardian/utils/insufficient_funds.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 
-
 enum AssistantInputSource { voice, marketChat, generalChat, automated }
 
 enum AssistantToneMode { companion, analyst, operator }
@@ -208,17 +207,19 @@ class GuardianAssistantService {
           lang,
           _vk('asstTrustedNone', 'asstTrustedNoneF'),
           'No trusted addresses yet. These are the addresses I may send to '
-              'myself; your own transfers are not limited. To add one: '
-              'Address book → ⋯ → Trust for AI.');
+          'myself; your own transfers are not limited. To add one: '
+          'Address book → ⋯ → Trust for AI.');
       speech = text;
     } else {
       text = _tr(
           lang,
           _vk('asstTrustedList', 'asstTrustedListF'),
           'Trusted addresses ({count}): {names}. I may send only to these; '
-              'your own transfers are not limited.',
+          'your own transfers are not limited.',
           {'count': items.length, 'names': names});
-      speech = _tr(lang, 'asstTrustedListSpeech',
+      speech = _tr(
+          lang,
+          'asstTrustedListSpeech',
           'Trusted addresses: {count}. {names}.',
           {'count': items.length, 'names': spokenNames});
     }
@@ -228,8 +229,8 @@ class GuardianAssistantService {
           lang,
           _vk('asstTrustedChangeNote', 'asstTrustedChangeNoteF'),
           'Only you add or remove trusted addresses, with your PIN: Address '
-              'book → ⋯ → Trust for AI, or Command Center → Trusted '
-              "addresses. I don't change this list myself.");
+          'book → ⋯ → Trust for AI, or Command Center → Trusted '
+          "addresses. I don't change this list myself.");
       text = '$note $text';
       speech = '$note $speech';
     }
@@ -269,12 +270,12 @@ class GuardianAssistantService {
           languageCode,
           _vk('asstModeAdvisorInfo', 'asstModeAdvisorInfoF'),
           'The "Advisor" mode is active. I only advise and explain: '
-              'balances, assets, market, history, limits and risks. I open, '
-              'prepare and carry out nothing myself: no transfers or swaps, no '
-              'exchange orders, no alerts, stop-losses or watchlist changes. '
-              'Your own actions work as usual. Choose "Manual" for me to '
-              'prepare operations or "Autonomous" for me to carry them out (in '
-              'AI Center, with your PIN).',
+          'balances, assets, market, history, limits and risks. I open, '
+          'prepare and carry out nothing myself: no transfers or swaps, no '
+          'exchange orders, no alerts, stop-losses or watchlist changes. '
+          'Your own actions work as usual. Choose "Manual" for me to '
+          'prepare operations or "Autonomous" for me to carry them out (in '
+          'AI Center, with your PIN).',
         ));
       case AiMode.guarded:
         return AssistantResponse.info(_tr(
@@ -290,23 +291,23 @@ class GuardianAssistantService {
             languageCode,
             _vk('asstModeAutoCommon', 'asstModeAutoCommonF'),
             'Selling all or a share of a coin balance still '
-                'opens a window for you to confirm. An operation with an unknown '
-                'price I do not carry out myself: you confirm it in the wallet '
-                'window. The daily limit, the "AI '
-                'Mandate", policy and EPK always apply and I cannot exceed them: '
-                'to allow more, raise the threshold in Policy (PIN needed). I '
-                'never trade on my own without your request.');
+            'opens a window for you to confirm. An operation with an unknown '
+            'price I do not carry out myself: you confirm it in the wallet '
+            'window. The daily limit, the "AI '
+            'Mandate", policy and EPK always apply and I cannot exceed them: '
+            'to allow more, raise the threshold in Policy (PIN needed). I '
+            'never trade on my own without your request.');
         if (pinOn) {
           return AssistantResponse.info(_tr(
             languageCode,
             _vk('asstModeAutoPinOn', 'asstModeAutoPinOnF'),
             'The "Autonomous" mode is active, AI action PIN confirmation is '
-                'ON. The operations you ask for by voice or in chat I fill in '
-                'and carry out myself: exchange orders (MEXC, Binance, Gate.io, '
-                'OKX), transfers, swaps and "Delegate to AI" trades. Before each '
-                'one I show a card (what, how much, where, fee); you confirm it '
-                'with the button or by saying "yes" and enter your PIN. '
-                'Afterwards an "AI did" notification arrives. {common}',
+            'ON. The operations you ask for by voice or in chat I fill in '
+            'and carry out myself: exchange orders (MEXC, Binance, Gate.io, '
+            'OKX), transfers, swaps and "Delegate to AI" trades. Before each '
+            'one I show a card (what, how much, where, fee); you confirm it '
+            'with the button or by saying "yes" and enter your PIN. '
+            'Afterwards an "AI did" notification arrives. {common}',
             {'common': common},
           ));
         }
@@ -314,11 +315,11 @@ class GuardianAssistantService {
           languageCode,
           _vk('asstModeAutoPinOff', 'asstModeAutoPinOffF'),
           'The "Autonomous" mode is active, AI action PIN confirmation is '
-              'OFF. The operations you ask for by voice or in chat I carry out '
-              'myself without a card or PIN, but only within the daily limit, '
-              'the "AI Mandate" and EPK, and only to trusted addresses; an "AI '
-              'did" notification follows each one. A transfer to a new address '
-              'still gets a card and the PIN. {common}',
+          'OFF. The operations you ask for by voice or in chat I carry out '
+          'myself without a card or PIN, but only within the daily limit, '
+          'the "AI Mandate" and EPK, and only to trusted addresses; an "AI '
+          'did" notification follows each one. A transfer to a new address '
+          'still gets a card and the PIN. {common}',
           {'common': common},
         ));
     }
@@ -393,8 +394,7 @@ class GuardianAssistantService {
     return switch (mode) {
       AiMode.manual => _tr(lang, 'asstModeLabelAdvisor', 'Advisor'),
       AiMode.guarded => _tr(lang, 'asstModeLabelManual', 'Manual'),
-      AiMode.fullAutonomy =>
-        _tr(lang, 'asstModeLabelAutonomous', 'Autonomous'),
+      AiMode.fullAutonomy => _tr(lang, 'asstModeLabelAutonomous', 'Autonomous'),
     };
   }
 
@@ -408,8 +408,7 @@ class GuardianAssistantService {
 
   String _aiActionLabel(AiAction action, String lang) {
     return switch (action) {
-      AiAction.revoke =>
-        _tr(lang, 'asstActionRevoke', 'revoke permissions'),
+      AiAction.revoke => _tr(lang, 'asstActionRevoke', 'revoke permissions'),
       AiAction.send => _tr(lang, 'asstActionSend', 'send transfers'),
       AiAction.swap => _tr(lang, 'asstActionSwap', 'swap assets'),
       AiAction.approve => _tr(lang, 'asstActionApprove', 'approve tokens'),
@@ -434,9 +433,9 @@ class GuardianAssistantService {
           languageCode,
           _vk('asstAdvisorBlocked', 'asstAdvisorBlockedF'),
           'The "Advisor" mode is active: I only advise. I can explain what '
-              'this action needs, and you can do it yourself. Choose "Manual" '
-              'for me to prepare operations or "Autonomous" for me to carry '
-              'them out.'),
+          'this action needs, and you can do it yourself. Choose "Manual" '
+          'for me to prepare operations or "Autonomous" for me to carry '
+          'them out.'),
       speechText: _tr(languageCode, 'asstAdvisorBlockedSpeech',
           'Advisor mode: I only advise. Choose Manual or Autonomous for actions.'),
       type: ResponseType.info,
@@ -461,8 +460,8 @@ class GuardianAssistantService {
           languageCode,
           _vk('asstUntrustedBlocked', 'asstUntrustedBlockedF'),
           'I read external data (a web page, search, history or market data) '
-              'for this answer, so I will not create a send or swap from it. '
-              'If you need the operation, ask for it in a separate message.'),
+          'for this answer, so I will not create a send or swap from it. '
+          'If you need the operation, ask for it in a separate message.'),
       speechText: _tr(languageCode, 'asstUntrustedBlockedSpeech',
           'I will not create an operation from this answer. Ask separately.'),
       type: ResponseType.info,
@@ -479,7 +478,9 @@ class GuardianAssistantService {
           'I do not know the {symbol} token address on {chain}, so I will not '
               'prepare the swap. Pick the token in the swap window.',
           {'symbol': symbol, 'chain': chain}),
-      speechText: _tr(languageCode, 'asstSwapTokenUnknownSpeech',
+      speechText: _tr(
+          languageCode,
+          'asstSwapTokenUnknownSpeech',
           'I do not know the {symbol} token on this network.',
           {'symbol': symbol}),
       type: ResponseType.info,
@@ -495,16 +496,19 @@ class GuardianAssistantService {
     required Iterable<String> knownAddresses,
   }) {
     if (untrustedContext) return const <UICommand>[];
-    return commands.where((c) {
-      if (c.type != UICommandType.fillField || c.target != 'send_address') {
-        return true;
-      }
-      return LlmIntentGuard.isVerifiedRecipient(
-        c.payload?['value']?.toString(),
-        userText: userText,
-        knownAddresses: knownAddresses,
-      );
-    }).map(_withoutResultPayload).toList();
+    return commands
+        .where((c) {
+          if (c.type != UICommandType.fillField || c.target != 'send_address') {
+            return true;
+          }
+          return LlmIntentGuard.isVerifiedRecipient(
+            c.payload?['value']?.toString(),
+            userText: userText,
+            knownAddresses: knownAddresses,
+          );
+        })
+        .map(_withoutResultPayload)
+        .toList();
   }
 
   /// Order results (isSuccess, orderId, executed qty/price) are set only by
@@ -562,8 +566,8 @@ class GuardianAssistantService {
           languageCode,
           _vk('asstSurfaceCannotOpen', 'asstSurfaceCannotOpenF'),
           'I cannot open the {surface} myself: "Open windows & screens" '
-              'is off in AI Center (always off in the Advisor mode). '
-              'Please open it yourself.',
+          'is off in AI Center (always off in the Advisor mode). '
+          'Please open it yourself.',
           {'surface': surface});
     }
     return _tr(languageCode, _vk('asstSurfaceOpened', 'asstSurfaceOpenedF'),
@@ -588,8 +592,8 @@ class GuardianAssistantService {
         languageCode,
         _vk('asstWindowsBlocked', 'asstWindowsBlockedF'),
         'I cannot open windows right now: "Open windows & screens" is off '
-            'in AI Center (always off in the Advisor mode). Please open the '
-            'screen yourself.');
+        'in AI Center (always off in the Advisor mode). Please open the '
+        'screen yourself.');
     return AssistantResponse.info(msg, speechText: msg);
   }
 
@@ -1040,7 +1044,15 @@ class GuardianAssistantService {
   /// Stablecoins a trade is priced in (as AiOnchainExecutor): a swap from
   /// one of them is a buy, into one of them a sell.
   static const Set<String> _stableSymbols = {
-    'USDT', 'USDC', 'DAI', 'BUSD', 'FDUSD', 'TUSD', 'USDD', 'USDE', 'PYUSD',
+    'USDT',
+    'USDC',
+    'DAI',
+    'BUSD',
+    'FDUSD',
+    'TUSD',
+    'USDD',
+    'USDE',
+    'PYUSD',
   };
 
   static String? _tradeSymbol(String? symbol) {
@@ -1099,7 +1111,8 @@ class GuardianAssistantService {
     ));
     if (pre.outcome != AiGateOutcome.blocked) return null;
     final reason = pre.reason ??
-        _tr(lang, 'asstCannotDoOperation', 'I cannot carry out this operation.');
+        _tr(lang, 'asstCannotDoOperation',
+            'I cannot carry out this operation.');
     final msg = _gateRefusalRaisable(pre, kind)
         ? reason
         : _selfServiceRefusal(reason, kind);
@@ -1325,8 +1338,7 @@ class GuardianAssistantService {
   /// Without the wallet's assets of this network both the named coin and
   /// the window's own count. [symbol] null: an open Swap window on another
   /// network — neither its coin nor its value is known here.
-  List<({String window, String? symbol, double? amount})>
-      _swapWindowPayments({
+  List<({String window, String? symbol, double? amount})> _swapWindowPayments({
     required String window,
     required bool opensWindow,
     required String? namedFrom,
@@ -1671,8 +1683,8 @@ class GuardianAssistantService {
     // of a balance share, is checked against «AI Мандат» only — the user's
     // own exchange sell is never stopped by the trading budget.
     if (openedWindow((t) => t == 'cex_trade') != null) {
-      final cmd = commands.lastWhere((c) =>
-          c.type == UICommandType.openModal && c.target == 'cex_trade');
+      final cmd = commands.lastWhere(
+          (c) => c.type == UICommandType.openModal && c.target == 'cex_trade');
       final payload =
           cmd.payload ?? UICommandBus.instance.latestPayload('cex_trade');
       if (payload != null) {
@@ -1792,7 +1804,7 @@ class GuardianAssistantService {
           lang,
           _vk('asstSendWindowBlocked', 'asstSendWindowBlockedF'),
           'I cannot open the send window myself: "Open windows" is off in '
-              'AI Center. Please open Send yourself.');
+          'AI Center. Please open Send yourself.');
       return AssistantResponse.info(_withPreface(preface, msg),
           speechText: msg);
     }
@@ -1828,8 +1840,8 @@ class GuardianAssistantService {
           lang,
           _vk('asstAdvisorScanRefusal', 'asstAdvisorScanRefusalF'),
           'The "Advisor" mode is active: I can explain risks but do not '
-              'run the scan myself. Start Safe Scan in the Security tab, or '
-              'choose "Manual".'),
+          'run the scan myself. Start Safe Scan in the Security tab, or '
+          'choose "Manual".'),
       speechText: _tr(lang, 'asstAdvisorScanRefusalSpeech',
           'Advisor mode: start the scan yourself.'),
     );
@@ -1862,9 +1874,7 @@ class GuardianAssistantService {
   }
 
   AssistantResponse _tooLateResponse(String lang, {String? preface}) {
-    final msg = _tr(
-        lang,
-        _vk('asstTooLate', 'asstTooLateF'),
+    final msg = _tr(lang, _vk('asstTooLate', 'asstTooLateF'),
         'Preparing it took too long, so I did nothing. Please say it again.');
     return AssistantResponse.info(_withPreface(preface, msg), speechText: msg);
   }
@@ -1966,8 +1976,8 @@ class GuardianAssistantService {
             lang,
             _vk('asstCanTradeAdvisor', 'asstCanTradeAdvisorF'),
             'In the "Advisor" mode I only advise: you can buy yourself in '
-                'the exchange or wallet window. Choose "Manual" for me to '
-                'prepare purchases.');
+            'the exchange or wallet window. Choose "Manual" for me to '
+            'prepare purchases.');
       case AiMode.guarded:
         return _tr(
             lang,
@@ -1980,15 +1990,15 @@ class GuardianAssistantService {
               lang,
               _vk('asstCanTradeAutoPin', 'asstCanTradeAutoPinF'),
               'Yes. In the "Autonomous" mode I buy myself within your '
-                  'limits and mandate: I show a card and you confirm it with '
-                  'your PIN. Tell me the coin and amount.');
+              'limits and mandate: I show a card and you confirm it with '
+              'your PIN. Tell me the coin and amount.');
         }
         return _tr(
             lang,
             _vk('asstCanTradeAutoNoPin', 'asstCanTradeAutoNoPinF'),
             'Yes. In the "Autonomous" mode I buy myself within your limits '
-                'and mandate, without the PIN, and send a notification. Tell '
-                'me the coin and amount.');
+            'and mandate, without the PIN, and send a notification. Tell '
+            'me the coin and amount.');
     }
   }
 
@@ -2017,6 +2027,42 @@ class GuardianAssistantService {
       return intent.copyWith(toAddress: found.single.address);
     }
     return intent;
+  }
+
+  static bool _isTransferCommand(String text) =>
+      IntentParser.parse(text).type == IntentType.sendAsset;
+
+  /// True when [text] is a transfer, which never goes to the trade resolver.
+  @visibleForTesting
+  static bool isTransferCommandForTest(String text) => _isTransferCommand(text);
+
+  /// The transfer the assistant acts on for [text]: parsed, the contact
+  /// found in the address book, dollars as the dollar coin held.
+  @visibleForTesting
+  Future<IntentData> sendIntentForTest(String text) =>
+      _dollarCoin(_resolveAddressBookRecipient(IntentParser.parse(text)));
+
+  static final _saysDollars = RegExp(
+      r'\$|долл|бакс|usd(?!t|c)|пятерк|пятёрк|десятк|двадцатк|полтинник|сотк|сотн|косар',
+      unicode: true);
+
+  /// «$1», «1 доллар» are read as USDT. A wallet with no USDT but exactly
+  /// one other dollar coin means that coin.
+  Future<IntentData> _dollarCoin(IntentData intent) async {
+    if (intent.type != IntentType.sendAsset || intent.tokenSymbol != 'USDT') {
+      return intent;
+    }
+    if (!_saysDollars.hasMatch(intent.rawInput.toLowerCase())) return intent;
+    final holdings = await HoldingsSource.load();
+    if (holdings == null || Holdings.find(holdings, 'USDT') != null) {
+      return intent;
+    }
+    final held = const ['USDC', 'FDUSD', 'BUSD', 'DAI', 'USD1']
+        .where((s) => Holdings.find(holdings, s) != null)
+        .toList();
+    return held.length == 1
+        ? intent.copyWith(tokenSymbol: held.single)
+        : intent;
   }
 
   // ── One precise question, one short answer ─────────────────────────────────
@@ -2072,8 +2118,8 @@ class GuardianAssistantService {
       case _FollowUpKind.balance:
         final holdings = await HoldingsSource.load();
         if (holdings == null) return null;
-        final symbol = Holdings.mentionedSymbol(
-            lower, holdings.map((h) => h.symbol));
+        final symbol =
+            Holdings.mentionedSymbol(lower, holdings.map((h) => h.symbol));
         final wantsTotal =
             RegExp(r'общ|всего|весь|все монет|total|all|everything')
                 .hasMatch(lower);
@@ -2101,8 +2147,8 @@ class GuardianAssistantService {
             ['первый', 'первому', 'первая', 'первой', 'first', '1'],
             ['второй', 'второму', 'вторая', 'second', '2'],
             ['третий', 'третьему', 'третья', 'third', '3'],
-          ].indexWhere((words) => words.any(
-              (w) => RegExp('(^|\\s)$w(\\s|\$|[.!,])').hasMatch(lower)));
+          ].indexWhere((words) => words
+              .any((w) => RegExp('(^|\\s)$w(\\s|\$|[.!,])').hasMatch(lower)));
           if (i >= 0 && i < pending.contacts.length) {
             entry = pending.contacts[i];
           }
@@ -2119,8 +2165,8 @@ class GuardianAssistantService {
             ['первой', 'первая', 'первую', 'first', '1'],
             ['второй', 'вторая', 'вторую', 'second', '2'],
             ['третьей', 'третья', 'третью', 'third', '3'],
-          ].indexWhere((words) => words.any(
-              (w) => RegExp('(^|\\s)$w(\\s|\$|[.!,])').hasMatch(lower)));
+          ].indexWhere((words) => words
+              .any((w) => RegExp('(^|\\s)$w(\\s|\$|[.!,])').hasMatch(lower)));
           if (i >= 0 && i < pending.exchanges.length) {
             exchange = pending.exchanges[i];
           }
@@ -2158,8 +2204,8 @@ class GuardianAssistantService {
     final holdings = await HoldingsSource.load();
     if (holdings == null) return null;
     final ru = _cannedReplyLang(input) == 'ru';
-    final named =
-        symbol ?? Holdings.mentionedSymbol(input, holdings.map((h) => h.symbol));
+    final named = symbol ??
+        Holdings.mentionedSymbol(input, holdings.map((h) => h.symbol));
     final text = Holdings.balanceAnswer(holdings,
         symbol: named, ru: ru, missingNetworks: HoldingsSource.missingNetworks);
     _pendingFollowUp = (named == null && holdings.length > 1)
@@ -2182,15 +2228,17 @@ class GuardianAssistantService {
       final contacts = ContactMatcher.match(
           intent.rawInput, AddressBookService.instance.entries);
       if (contacts.length > 1) {
-        _pendingFollowUp =
-            _PendingFollowUp.recipient(input: input, contacts: contacts, ru: ru);
+        _pendingFollowUp = _PendingFollowUp.recipient(
+            input: input, contacts: contacts, ru: ru);
         final names = contacts
             .map((c) => '${c.displayLabel} (${_shortAddress(c.address)})')
             .toList();
         final list = names.length == 2
             ? '${names[0]} ${_tr(lang, 'asstOr', 'or')} ${names[1]}'
             : names.join(', ');
-        final msg = _tr(lang, 'asstSeveralContacts',
+        final msg = _tr(
+            lang,
+            'asstSeveralContacts',
             'Several contacts match: {list}. Who should I send to?',
             {'list': list});
         return AssistantResponse.info(msg, speechText: msg);
@@ -2233,9 +2281,8 @@ class GuardianAssistantService {
     return AssistantResponse.info(msg, speechText: msg);
   }
 
-  static String _shortAddress(String a) => a.length > 12
-      ? '${a.substring(0, 6)}…${a.substring(a.length - 4)}'
-      : a;
+  static String _shortAddress(String a) =>
+      a.length > 12 ? '${a.substring(0, 6)}…${a.substring(a.length - 4)}' : a;
 
   // ── Known slang / alias map for asset matching ────────────────────────────
   static const _assetAliases = <String, String>{
@@ -2465,8 +2512,10 @@ class GuardianAssistantService {
     IntentType.receiveAsset: ('asstSurfaceReceive', 'receive address'),
     IntentType.showHistory: ('asstSurfaceHistory', 'transaction history'),
     IntentType.openAddressBook: ('asstSurfaceAddressBook', 'address book'),
-    IntentType.openWalletSettings:
-        ('asstSurfaceWalletSettings', 'wallet settings'),
+    IntentType.openWalletSettings: (
+      'asstSurfaceWalletSettings',
+      'wallet settings'
+    ),
     IntentType.openMarket: ('asstSurfaceMarket', 'market'),
     IntentType.openSecurityCenter: ('asstSurfaceSecurity', 'security center'),
   };
@@ -2480,62 +2529,120 @@ class GuardianAssistantService {
   /// Each one: the text key of its name in replies, its English name and
   /// the commands that open it.
   static const _screenTargets = <String, (String, String, List<UICommand>)>{
-    'market': ('asstSurfaceMarket', 'market',
-        [UICommand(type: UICommandType.navigate, target: 'market')]),
+    'market': (
+      'asstSurfaceMarket',
+      'market',
+      [UICommand(type: UICommandType.navigate, target: 'market')]
+    ),
     'wallet': ('asstSurfaceAccount', 'wallet', [_toWallet]),
-    'security': ('asstSurfaceProtection', 'security center',
-        [UICommand(type: UICommandType.navigate, target: 'security_center')]),
-    'chat': ('asstSurfaceChat', 'chat',
-        [UICommand(type: UICommandType.navigate, target: 'chat')]),
-    'settings': ('asstSurfaceMenu', 'menu',
-        [UICommand(type: UICommandType.navigate, target: 'settings')]),
-    'home': ('asstSurfaceHome', 'home screen',
-        [UICommand(type: UICommandType.navigate, target: 'ai')]),
-    'history': ('asstSurfaceHistory', 'transaction history', [
-      _toWallet,
-      UICommand(type: UICommandType.openModal, target: 'wallet_history'),
-    ]),
-    'addressBook': ('asstSurfaceAddressBook', 'address book', [
-      _toWallet,
-      UICommand(type: UICommandType.openModal, target: 'wallet_address_book'),
-    ]),
-    'aiCenter': ('asstSurfaceAiCenter', 'AI Center',
-        [UICommand(type: UICommandType.openModal, target: 'ai_control')]),
-    'policy': ('asstSurfacePolicy', 'policy',
-        [UICommand(type: UICommandType.openModal, target: 'policy_limits')]),
+    'security': (
+      'asstSurfaceProtection',
+      'security center',
+      [UICommand(type: UICommandType.navigate, target: 'security_center')]
+    ),
+    'chat': (
+      'asstSurfaceChat',
+      'chat',
+      [UICommand(type: UICommandType.navigate, target: 'chat')]
+    ),
+    'settings': (
+      'asstSurfaceMenu',
+      'menu',
+      [UICommand(type: UICommandType.navigate, target: 'settings')]
+    ),
+    'home': (
+      'asstSurfaceHome',
+      'home screen',
+      [UICommand(type: UICommandType.navigate, target: 'ai')]
+    ),
+    'history': (
+      'asstSurfaceHistory',
+      'transaction history',
+      [
+        _toWallet,
+        UICommand(type: UICommandType.openModal, target: 'wallet_history'),
+      ]
+    ),
+    'addressBook': (
+      'asstSurfaceAddressBook',
+      'address book',
+      [
+        _toWallet,
+        UICommand(type: UICommandType.openModal, target: 'wallet_address_book'),
+      ]
+    ),
+    'aiCenter': (
+      'asstSurfaceAiCenter',
+      'AI Center',
+      [UICommand(type: UICommandType.openModal, target: 'ai_control')]
+    ),
+    'policy': (
+      'asstSurfacePolicy',
+      'policy',
+      [UICommand(type: UICommandType.openModal, target: 'policy_limits')]
+    ),
   };
 
   static const _screenNamesRu = <String, String>{
-    'рынок': 'market', 'рынку': 'market', 'биржу': 'market',
-    'счёт': 'wallet', 'счет': 'wallet', 'кошелёк': 'wallet',
+    'рынок': 'market',
+    'рынку': 'market',
+    'биржу': 'market',
+    'счёт': 'wallet',
+    'счет': 'wallet',
+    'кошелёк': 'wallet',
     'кошелек': 'wallet',
-    'защиту': 'security', 'защита': 'security', 'безопасность': 'security',
+    'защиту': 'security',
+    'защита': 'security',
+    'безопасность': 'security',
     'центр безопасности': 'security',
     'чат': 'chat',
-    'меню': 'settings', 'главное меню': 'settings', 'настройки': 'settings',
-    'ии': 'home', 'главную': 'home', 'главная': 'home',
-    'главный экран': 'home', 'главную страницу': 'home',
-    'историю': 'history', 'история': 'history',
-    'историю операций': 'history', 'историю транзакций': 'history',
+    'меню': 'settings',
+    'главное меню': 'settings',
+    'настройки': 'settings',
+    'ии': 'home',
+    'главную': 'home',
+    'главная': 'home',
+    'главный экран': 'home',
+    'главную страницу': 'home',
+    'историю': 'history',
+    'история': 'history',
+    'историю операций': 'history',
+    'историю транзакций': 'history',
     'историю переводов': 'history',
-    'адресную книгу': 'addressBook', 'адресная книга': 'addressBook',
-    'книгу адресов': 'addressBook', 'контакты': 'addressBook',
-    'ии центр': 'aiCenter', 'ии-центр': 'aiCenter', 'ai центр': 'aiCenter',
-    'ai-центр': 'aiCenter', 'аи центр': 'aiCenter', 'центр ии': 'aiCenter',
+    'адресную книгу': 'addressBook',
+    'адресная книга': 'addressBook',
+    'книгу адресов': 'addressBook',
+    'контакты': 'addressBook',
+    'ии центр': 'aiCenter',
+    'ии-центр': 'aiCenter',
+    'ai центр': 'aiCenter',
+    'ai-центр': 'aiCenter',
+    'аи центр': 'aiCenter',
+    'центр ии': 'aiCenter',
     'центр ai': 'aiCenter',
-    'политику': 'policy', 'политика': 'policy',
+    'политику': 'policy',
+    'политика': 'policy',
   };
 
   static const _screenNamesEn = <String, String>{
-    'market': 'market', 'exchange': 'market',
-    'wallet': 'wallet', 'account': 'wallet',
-    'security': 'security', 'protection': 'security',
+    'market': 'market',
+    'exchange': 'market',
+    'wallet': 'wallet',
+    'account': 'wallet',
+    'security': 'security',
+    'protection': 'security',
     'security center': 'security',
     'chat': 'chat',
-    'menu': 'settings', 'main menu': 'settings', 'settings': 'settings',
-    'home': 'home', 'home screen': 'home', 'ai tab': 'home',
-    'history': 'history', 'transaction history': 'history',
-    'address book': 'addressBook', 'contacts': 'addressBook',
+    'menu': 'settings',
+    'main menu': 'settings',
+    'settings': 'settings',
+    'home': 'home',
+    'home screen': 'home',
+    'ai tab': 'home',
+    'history': 'history',
+    'transaction history': 'history',
+    'address book': 'addressBook',
+    'contacts': 'addressBook',
     'ai center': 'aiCenter',
     'policy': 'policy',
   };
@@ -2654,7 +2761,7 @@ class GuardianAssistantService {
           lang,
           _vk('asstOpenWindowsOff', 'asstOpenWindowsOffF'),
           'Opening windows is currently off in AI Center. Enable the '
-              '"Open windows" permission to allow this.');
+          '"Open windows" permission to allow this.');
       return AssistantResponse.info(msg, speechText: msg);
     }
 
@@ -2793,7 +2900,7 @@ class GuardianAssistantService {
             effectiveLang,
             _vk('asstCloseWindowsOff', 'asstCloseWindowsOffF'),
             'I cannot close windows right now: "Close windows" is off in '
-                'AI Center (always off in the Advisor mode).');
+            'AI Center (always off in the Advisor mode).');
         return info(
           msg,
           const [],
@@ -2830,10 +2937,10 @@ class GuardianAssistantService {
               effectiveLang,
               _vk('asstCapAdvisor', 'asstCapAdvisorF'),
               'I am in the Advisor mode: I only advise. I can tell '
-                  'you your balance, assets, address, history, market data and '
-                  'limits and explain what to do. I open no windows and '
-                  'prepare or run no operations, alerts or stop-losses. Choose '
-                  'Manual or Autonomous for me to act.');
+              'you your balance, assets, address, history, market data and '
+              'limits and explain what to do. I open no windows and '
+              'prepare or run no operations, alerts or stop-losses. Choose '
+              'Manual or Autonomous for me to act.');
           break;
         case AiMode.guarded:
           capText = _tr(
@@ -2934,8 +3041,7 @@ class GuardianAssistantService {
               {
                 'symbol': asset.symbol,
                 'price': '\$$priceStr',
-                'change24h':
-                    '$sign${asset.change24h.toStringAsFixed(2)}%',
+                'change24h': '$sign${asset.change24h.toStringAsFixed(2)}%',
                 'change7d':
                     '${asset.change7d >= 0 ? '+' : ''}${asset.change7d.toStringAsFixed(2)}%',
                 'status': _marketStatusLabel(effectiveLang, asset.status),
@@ -2994,8 +3100,7 @@ class GuardianAssistantService {
         (lower.contains('how much') && lower.contains('do i have')) ||
         asksAmountOfAsset;
     if (isBalanceQuery && !lower.contains('истор')) {
-      final answer =
-          await _holdingsBalanceAnswer(input, symbol: specificSym);
+      final answer = await _holdingsBalanceAnswer(input, symbol: specificSym);
       if (answer != null) return answer;
     }
     if (isBalanceQuery && specificSym != null && !lower.contains('истор')) {
@@ -3106,7 +3211,8 @@ class GuardianAssistantService {
       if (lower.contains('истори') || lower.contains('history')) {
         return info(
           _surfaceOpenMessage(effectiveLang,
-              surface: _tr(effectiveLang, 'asstSurfaceHistory', 'transaction history')),
+              surface: _tr(
+                  effectiveLang, 'asstSurfaceHistory', 'transaction history')),
           const [
             UICommand(type: UICommandType.navigate, target: 'wallet'),
             UICommand(type: UICommandType.openModal, target: 'wallet_history'),
@@ -3120,7 +3226,8 @@ class GuardianAssistantService {
           lower.contains('контакт')) {
         return info(
           _surfaceOpenMessage(effectiveLang,
-              surface: _tr(effectiveLang, 'asstSurfaceAddressBook', 'address book')),
+              surface:
+                  _tr(effectiveLang, 'asstSurfaceAddressBook', 'address book')),
           const [
             UICommand(type: UICommandType.navigate, target: 'wallet'),
             UICommand(
@@ -3132,7 +3239,8 @@ class GuardianAssistantService {
       if (lower.contains('настройк') || lower.contains('settings')) {
         return info(
           _surfaceOpenMessage(effectiveLang,
-              surface: _tr(effectiveLang, 'asstSurfaceWalletSettings', 'wallet settings')),
+              surface: _tr(effectiveLang, 'asstSurfaceWalletSettings',
+                  'wallet settings')),
           const [
             UICommand(type: UICommandType.navigate, target: 'wallet'),
             UICommand(type: UICommandType.openModal, target: 'wallet_settings'),
@@ -3174,7 +3282,8 @@ class GuardianAssistantService {
           lower.contains('address')) {
         return info(
           _surfaceOpenMessage(effectiveLang,
-              surface: _tr(effectiveLang, 'asstSurfaceReceive', 'receive address')),
+              surface:
+                  _tr(effectiveLang, 'asstSurfaceReceive', 'receive address')),
           const [
             UICommand(type: UICommandType.navigate, target: 'wallet'),
             UICommand(type: UICommandType.openModal, target: 'wallet_receive'),
@@ -3194,7 +3303,8 @@ class GuardianAssistantService {
         (lower.contains('истори') || lower.contains('history'))) {
       return info(
         _surfaceOpenMessage(effectiveLang,
-            surface: _tr(effectiveLang, 'asstSurfaceHistory', 'transaction history')),
+            surface: _tr(
+                effectiveLang, 'asstSurfaceHistory', 'transaction history')),
         const [
           UICommand(type: UICommandType.navigate, target: 'wallet'),
           UICommand(type: UICommandType.openModal, target: 'wallet_history'),
@@ -3207,7 +3317,8 @@ class GuardianAssistantService {
         (lower.contains('адресн') || lower.contains('address book'))) {
       return info(
         _surfaceOpenMessage(effectiveLang,
-            surface: _tr(effectiveLang, 'asstSurfaceAddressBook', 'address book')),
+            surface:
+                _tr(effectiveLang, 'asstSurfaceAddressBook', 'address book')),
         const [
           UICommand(type: UICommandType.navigate, target: 'wallet'),
           UICommand(
@@ -3252,7 +3363,8 @@ class GuardianAssistantService {
             lower.contains('принят'))) {
       return info(
         _surfaceOpenMessage(effectiveLang,
-            surface: _tr(effectiveLang, 'asstSurfaceReceive', 'receive address')),
+            surface:
+                _tr(effectiveLang, 'asstSurfaceReceive', 'receive address')),
         const [
           UICommand(type: UICommandType.navigate, target: 'wallet'),
           UICommand(type: UICommandType.openModal, target: 'wallet_receive'),
@@ -3276,7 +3388,8 @@ class GuardianAssistantService {
             lower.contains('центр безопасн'))) {
       return info(
         _surfaceOpenMessage(effectiveLang,
-            surface: _tr(effectiveLang, 'asstSurfaceSecurity', 'security center')),
+            surface:
+                _tr(effectiveLang, 'asstSurfaceSecurity', 'security center')),
         const [
           UICommand(type: UICommandType.navigate, target: 'security_center')
         ],
@@ -3400,7 +3513,10 @@ class GuardianAssistantService {
             );
         if (asset != null) {
           final sourceId = asset.sourceId.toLowerCase();
-          if (sourceId == 'mexc' || sourceId == 'binance' || sourceId == 'gateio' || sourceId == 'okx') {
+          if (sourceId == 'mexc' ||
+              sourceId == 'binance' ||
+              sourceId == 'gateio' ||
+              sourceId == 'okx') {
             final parsedIntent = IntentParser.parse(input);
             final finalSymbol = parsedIntent.tokenSymbol ?? symbol;
             final finalAmount = parsedIntent.amount ?? _extractAmount(lower);
@@ -3500,9 +3616,11 @@ class GuardianAssistantService {
             ),
             UICommand(
               type: UICommandType.openModal,
-              target: direction == TradingDirection.swap 
-                  ? 'wallet_swap' 
-                  : (direction == TradingDirection.sell ? 'wallet_sell' : 'wallet_buy'),
+              target: direction == TradingDirection.swap
+                  ? 'wallet_swap'
+                  : (direction == TradingDirection.sell
+                      ? 'wallet_sell'
+                      : 'wallet_buy'),
             ),
           ];
 
@@ -3542,18 +3660,21 @@ class GuardianAssistantService {
             ));
           }
 
-          final amountNote = amount != null
-              ? ' \$${amount.toStringAsFixed(0)}'
-              : '';
+          final amountNote =
+              amount != null ? ' \$${amount.toStringAsFixed(0)}' : '';
           final modeEmoji = currentMode == AiMode.guarded ? '🛡️' : '⚡';
           final openingForm = _tr(effectiveLang, 'asstOpeningFormConfirm',
               'Opening form. Confirm before execution.');
           final modeNote = '\n\n$modeEmoji $openingForm';
           final voiceSpeech = direction == TradingDirection.sell
-              ? _tr(effectiveLang, 'asstPreparingSellForm',
+              ? _tr(
+                  effectiveLang,
+                  'asstPreparingSellForm',
                   'Preparing sell {symbol}{amount}. Opening form.',
                   {'symbol': symbol, 'amount': amountNote})
-              : _tr(effectiveLang, 'asstPreparingBuyForm',
+              : _tr(
+                  effectiveLang,
+                  'asstPreparingBuyForm',
                   'Preparing buy {symbol}{amount}. Opening form.',
                   {'symbol': symbol, 'amount': amountNote});
 
@@ -3614,7 +3735,7 @@ class GuardianAssistantService {
               effectiveLang,
               _vk('asstAdvisorPanicRefusal', 'asstAdvisorPanicRefusalF'),
               'The "Advisor" mode is active: I do not start Panic '
-                  'myself. Open it in the Security tab, or choose "Manual".'),
+              'myself. Open it in the Security tab, or choose "Manual".'),
           const [],
           speech: _tr(effectiveLang, 'asstAdvisorPanicRefusalSpeech',
               'Advisor mode: open Panic yourself.'),
@@ -3644,18 +3765,18 @@ class GuardianAssistantService {
         (lower.contains('safe') &&
             !lower.contains('panic') &&
             !lower.contains('паник'));
-    final isSafeIntent = (mentionsSafeScan &&
-            _safeScanRunRequest.hasMatch(lower)) ||
-        (lower.contains('провер') &&
-            (lower.contains('разрешен') ||
-                lower.contains('риск') ||
-                lower.contains('контракт') ||
-                lower.contains('апрув') ||
-                lower.contains('безопас'))) ||
-        (lower.contains('аудит') &&
-            (lower.contains('безопас') ||
-                lower.contains('разрешен') ||
-                lower.contains('апрув')));
+    final isSafeIntent =
+        (mentionsSafeScan && _safeScanRunRequest.hasMatch(lower)) ||
+            (lower.contains('провер') &&
+                (lower.contains('разрешен') ||
+                    lower.contains('риск') ||
+                    lower.contains('контракт') ||
+                    lower.contains('апрув') ||
+                    lower.contains('безопас'))) ||
+            (lower.contains('аудит') &&
+                (lower.contains('безопас') ||
+                    lower.contains('разрешен') ||
+                    lower.contains('апрув')));
 
     if (isSafeIntent) {
       // «Советник» starts no scan and opens no window (D2). The refusal
@@ -3688,7 +3809,8 @@ class GuardianAssistantService {
       if (currentMode == AiMode.manual) {
         return _advisorMarketRefusal(effectiveLang);
       }
-      final symbol = _extractAssetSymbol(lower) ?? ctx.focusedSymbol?.toUpperCase();
+      final symbol =
+          _extractAssetSymbol(lower) ?? ctx.focusedSymbol?.toUpperCase();
       if (symbol == null) {
         final msg = _tr(effectiveLang, 'asstWhichCoin',
             'Which coin? Open a token detail or say the symbol.');
@@ -3759,15 +3881,13 @@ class GuardianAssistantService {
             AutomationEngine.instance.removeTriggersForSymbol(
                 symbol, TriggerAction.notifyOnly,
                 onlyType: TriggerType.takeProfit);
-            results.add(
-                _tr(effectiveLang, 'asstMultiTpRemoved', 'TP removed'));
+            results.add(_tr(effectiveLang, 'asstMultiTpRemoved', 'TP removed'));
             break;
           case MarketActionType.removeSl:
             AutomationEngine.instance.removeTriggersForSymbol(
                 symbol, TriggerAction.notifyOnly,
                 onlyType: TriggerType.stopLoss);
-            results.add(
-                _tr(effectiveLang, 'asstMultiSlRemoved', 'SL removed'));
+            results.add(_tr(effectiveLang, 'asstMultiSlRemoved', 'SL removed'));
             break;
           case MarketActionType.removeAlert:
             MarketPriceAlertService.instance.removeAllForSymbol(symbol);
@@ -3864,12 +3984,12 @@ class GuardianAssistantService {
         requestedAction: TriggerAction.notifyOnly,
         thresholdPct: pct,
         entryPriceUsd: price,
-        label: '${isTp ? "TP" : "SL"} $symbol ${pct.toStringAsFixed(0)}% (voice)',
+        label:
+            '${isTp ? "TP" : "SL"} $symbol ${pct.toStringAsFixed(0)}% (voice)',
       );
 
-      final targetPrice = isTp
-          ? price * (1 + pct / 100)
-          : price * (1 - pct / 100);
+      final targetPrice =
+          isTp ? price * (1 + pct / 100) : price * (1 - pct / 100);
       final fmtTarget = targetPrice < 1
           ? targetPrice.toStringAsFixed(6)
           : targetPrice.toStringAsFixed(2);
@@ -3968,8 +4088,8 @@ class GuardianAssistantService {
       if (currentMode == AiMode.manual) {
         return _advisorMarketRefusal(effectiveLang);
       }
-      final symbol = _extractAssetSymbol(lower) ??
-          ctx.focusedSymbol?.toUpperCase();
+      final symbol =
+          _extractAssetSymbol(lower) ?? ctx.focusedSymbol?.toUpperCase();
       if (symbol != null) {
         AutomationEngine.instance.removeTriggersForSymbol(
             symbol, TriggerAction.notifyOnly,
@@ -3987,8 +4107,8 @@ class GuardianAssistantService {
       if (currentMode == AiMode.manual) {
         return _advisorMarketRefusal(effectiveLang);
       }
-      final symbol = _extractAssetSymbol(lower) ??
-          ctx.focusedSymbol?.toUpperCase();
+      final symbol =
+          _extractAssetSymbol(lower) ?? ctx.focusedSymbol?.toUpperCase();
       if (symbol != null) {
         AutomationEngine.instance.removeTriggersForSymbol(
             symbol, TriggerAction.notifyOnly,
@@ -4010,8 +4130,8 @@ class GuardianAssistantService {
       if (currentMode == AiMode.manual) {
         return _advisorMarketRefusal(effectiveLang);
       }
-      final symbol = _extractAssetSymbol(lower) ??
-          ctx.focusedSymbol?.toUpperCase();
+      final symbol =
+          _extractAssetSymbol(lower) ?? ctx.focusedSymbol?.toUpperCase();
       if (symbol != null) {
         MarketPriceAlertService.instance.removeAllForSymbol(symbol);
         final msg = _tr(effectiveLang, 'asstAlertRemoved',
@@ -4053,7 +4173,9 @@ class GuardianAssistantService {
             label: 'Alert $symbol +${pct.toStringAsFixed(0)}% (voice)',
           );
           final target = price * (1 + pct / 100);
-          final fmtTarget = target < 1 ? target.toStringAsFixed(6) : target.toStringAsFixed(2);
+          final fmtTarget = target < 1
+              ? target.toStringAsFixed(6)
+              : target.toStringAsFixed(2);
           final msg = _tr(effectiveLang, 'asstAlertPctSet',
               '🔔 Alert: {symbol} +{pct}% → {price}. Will notify.', {
             'symbol': symbol,
@@ -4074,10 +4196,11 @@ class GuardianAssistantService {
       }
 
       // Try absolute price: "алерт BTC 70000"
-      final priceMatch = RegExp(r'(\d+(?:[.,]\d+)?)').firstMatch(
-          lower.replaceAll(RegExp(r'[a-zA-Z]+'), ' ').trim());
+      final priceMatch = RegExp(r'(\d+(?:[.,]\d+)?)')
+          .firstMatch(lower.replaceAll(RegExp(r'[a-zA-Z]+'), ' ').trim());
       if (priceMatch != null) {
-        final targetPrice = double.tryParse(priceMatch.group(1)!.replaceAll(',', '.')) ?? 0;
+        final targetPrice =
+            double.tryParse(priceMatch.group(1)!.replaceAll(',', '.')) ?? 0;
         if (targetPrice > 0) {
           final currentPrice = ctx.focusedSymbol?.toUpperCase() == symbol
               ? ctx.focusedPrice
@@ -4088,7 +4211,8 @@ class GuardianAssistantService {
             type: isAbove ? TriggerType.priceAbove : TriggerType.priceBelow,
             requestedAction: TriggerAction.notifyOnly,
             thresholdUsd: targetPrice,
-            label: 'Alert $symbol ${isAbove ? "≥" : "≤"}\$${targetPrice.toStringAsFixed(2)} (voice)',
+            label:
+                'Alert $symbol ${isAbove ? "≥" : "≤"}\$${targetPrice.toStringAsFixed(2)} (voice)',
           );
           final msg = _tr(effectiveLang, 'asstAlertPriceSet',
               '🔔 Alert: {symbol} {cmp} {price}. Will notify.', {
@@ -4288,7 +4412,9 @@ class GuardianAssistantService {
       }));
     } else {
       // Chat: full detail
-      final header = _tr(lang, 'asstBriefingHeader',
+      final header = _tr(
+          lang,
+          'asstBriefingHeader',
           '📊 **Market Overview — Top {count} Signals:**',
           {'count': signals.length});
       buf.writeln('$header\n');
@@ -4324,8 +4450,7 @@ class GuardianAssistantService {
         final confBar = _confidenceBar(s.confidence);
         final liqLabel = switch (s.liquidityTier) {
           LiquidityTier.high => _tr(lang, 'asstLiquidityHigh', '🟢 High'),
-          LiquidityTier.medium =>
-            _tr(lang, 'asstLiquidityMedium', '🟡 Medium'),
+          LiquidityTier.medium => _tr(lang, 'asstLiquidityMedium', '🟡 Medium'),
           LiquidityTier.low => _tr(lang, 'asstLiquidityLow', '🔴 Low'),
         };
         final confidence = _tr(lang, 'asstConfidenceLiquidity',
@@ -4354,14 +4479,18 @@ class GuardianAssistantService {
       final reg = ExchangeRegistry.instance;
       final connectedExchanges = reg.availableExchanges
           .where((id) => reg.serviceFor(id).isConnected)
-          .map((id) => _tr(lang, 'asstExchangePairs', '{exchange} ({count} pairs)', {
+          .map((id) =>
+              _tr(lang, 'asstExchangePairs', '{exchange} ({count} pairs)', {
                 'exchange': id.displayName,
                 'count': reg.serviceFor(id).totalPairs,
               }))
           .join(', ');
       if (connectedExchanges.isNotEmpty) {
         buf.writeln();
-        buf.writeln(_tr(lang, 'asstBriefingData', '📡 Data: {exchanges} — real-time',
+        buf.writeln(_tr(
+            lang,
+            'asstBriefingData',
+            '📡 Data: {exchanges} — real-time',
             {'exchanges': connectedExchanges}));
       }
 
@@ -4560,11 +4689,14 @@ class GuardianAssistantService {
     }
 
     final buf = StringBuffer();
-    buf.writeln('${_tr(lang, 'asstPlanTitle', '📋 **Trading Plan: {direction} {symbol}**', {
+    buf.writeln(
+        '${_tr(lang, 'asstPlanTitle', '📋 **Trading Plan: {direction} {symbol}**', {
           'direction': dirLabel,
           'symbol': plan.asset.symbol,
         })}\n');
-    buf.writeln(_tr(lang, 'asstPlanPriceZone',
+    buf.writeln(_tr(
+        lang,
+        'asstPlanPriceZone',
         '**Price:** {price} | **Zone:** {zone}',
         {'price': priceStr, 'zone': plan.zone}));
     if (plan.targetPrice != null && plan.stopLossPrice != null) {
@@ -4574,7 +4706,9 @@ class GuardianAssistantService {
       final stopStr = plan.stopLossPrice! >= 1
           ? '\$${plan.stopLossPrice!.toStringAsFixed(2)}'
           : '\$${plan.stopLossPrice!.toStringAsFixed(4)}';
-      buf.writeln(_tr(lang, 'asstPlanTargetStop',
+      buf.writeln(_tr(
+          lang,
+          'asstPlanTargetStop',
           '**Target:** {target} | **Stop:** {stop}',
           {'target': targetStr, 'stop': stopStr}));
     }
@@ -4592,12 +4726,12 @@ class GuardianAssistantService {
     buf.writeln('💡 ${plan.thesis}');
     buf.writeln();
     if (plan.executableByAi) {
-      buf.writeln(_tr(lang, 'asstPlanReady',
-          '✅ **Ready to execute** in current mode.'));
+      buf.writeln(_tr(
+          lang, 'asstPlanReady', '✅ **Ready to execute** in current mode.'));
     } else {
       buf.writeln(_tr(lang, 'asstPlanBlocked', '⛔ **Blocked:** {reason}', {
-        'reason': plan.blockReason ??
-            _tr(lang, 'asstPlanSeeMandate', 'see mandate'),
+        'reason':
+            plan.blockReason ?? _tr(lang, 'asstPlanSeeMandate', 'see mandate'),
       }));
     }
 
@@ -4893,15 +5027,20 @@ class GuardianAssistantService {
             source == AssistantInputSource.marketChat) &&
         !conversationOnly &&
         !IntentParser.isConversational(expanded);
-    if (isVoiceOrChat && !isVoiceBalanceRead) {
+    // A transfer («переведи на мой адрес, мой LVS, $1») is no exchange
+    // trade: the trade resolver read the contact's name as a coin and asked
+    // which token to buy. It goes on to the send path below.
+    if (isVoiceOrChat && !isVoiceBalanceRead && !_isTransferCommand(expanded)) {
       IntentData? resolvedTradeIntent;
       bool hasTradeIntent = false;
 
       // 1. Primary OpenAI Resolver
-      final openaiResult = await _openai.solveTradeIntent(expanded, languageCode: detectedLang);
+      final openaiResult =
+          await _openai.solveTradeIntent(expanded, languageCode: detectedLang);
       if (openaiResult != null) {
         final typeStr = openaiResult['type'];
-        final double confidence = (openaiResult['confidence'] ?? 0.0).toDouble();
+        final double confidence =
+            (openaiResult['confidence'] ?? 0.0).toDouble();
         // "А можешь купить BTC на 10$?" names the coin and the amount: a
         // polite request, not a question about what the assistant can do.
         final politeTrade = typeStr == 'capabilityQuestion' &&
@@ -4918,16 +5057,26 @@ class GuardianAssistantService {
           return AssistantResponse.info(msg, speechText: msg);
         }
 
-        if (typeStr != 'unknown' && typeStr != 'capabilityQuestion' && confidence >= 0.6) {
+        if (typeStr != 'unknown' &&
+            typeStr != 'capabilityQuestion' &&
+            confidence >= 0.6) {
           hasTradeIntent = true;
-          final type = typeStr == 'sellAsset' ? IntentType.sellAsset : IntentType.buyAsset;
+          final type = typeStr == 'sellAsset'
+              ? IntentType.sellAsset
+              : IntentType.buyAsset;
           final String? rawSymbol = openaiResult['tokenSymbol'];
-          final double? amount = openaiResult['amount'] != null ? (openaiResult['amount'] as num).toDouble() : null;
+          final double? amount = openaiResult['amount'] != null
+              ? (openaiResult['amount'] as num).toDouble()
+              : null;
           final bool isQuantity = openaiResult['isQuantity'] ?? false;
 
           // Resolve symbol. If it's null/implicit, fallback to screen context focusedSymbol
           String? symbol = rawSymbol;
-          if (symbol == null || symbol.isEmpty || symbol.toLowerCase() == 'монету' || symbol.toLowerCase() == 'this coin' || symbol.toLowerCase() == 'it') {
+          if (symbol == null ||
+              symbol.isEmpty ||
+              symbol.toLowerCase() == 'монету' ||
+              symbol.toLowerCase() == 'this coin' ||
+              symbol.toLowerCase() == 'it') {
             symbol = ScreenContextService.instance.focusedSymbol;
           }
 
@@ -4971,7 +5120,8 @@ class GuardianAssistantService {
         }
 
         // Missing token symbol prompt
-        if (resolvedTradeIntent.tokenSymbol == null || resolvedTradeIntent.tokenSymbol!.isEmpty) {
+        if (resolvedTradeIntent.tokenSymbol == null ||
+            resolvedTradeIntent.tokenSymbol!.isEmpty) {
           return AssistantResponse.info(
             _tr(detectedLang, 'asstAskToken', 'Please specify the token.'),
             speechText: _tr(detectedLang, 'asstAskTokenSpeech', 'Token?'),
@@ -4989,7 +5139,8 @@ class GuardianAssistantService {
                 .contains(asset.sourceId.toLowerCase());
 
         if (isCexAsset) {
-          return await _handleCexTradeIntent(resolvedTradeIntent, source, detectedLang);
+          return await _handleCexTradeIntent(
+              resolvedTradeIntent, source, detectedLang);
         } else {
           return await _handleOnChainTradeIntent(
             resolvedTradeIntent,
@@ -5000,8 +5151,8 @@ class GuardianAssistantService {
       }
     }
 
-    final parsedIntent =
-        _resolveAddressBookRecipient(IntentParser.parse(expanded));
+    final parsedIntent = await _dollarCoin(
+        _resolveAddressBookRecipient(IntentParser.parse(expanded)));
 
     if (parsedIntent.type != IntentType.unknown && !conversationOnly) {
       if (parsedIntent.isExecutionIntent &&
@@ -5033,7 +5184,8 @@ class GuardianAssistantService {
 
       if (parsedIntent.type == IntentType.buyAsset ||
           parsedIntent.type == IntentType.sellAsset) {
-        final symbol = parsedIntent.tokenSymbol ?? _extractAssetSymbol(expanded);
+        final symbol =
+            parsedIntent.tokenSymbol ?? _extractAssetSymbol(expanded);
         final markets = MarketDataService.instance.cachedMarkets;
         final asset = markets.cast<MarketAsset?>().firstWhere(
               (a) => a!.symbol.toUpperCase() == symbol?.toUpperCase(),
@@ -5044,7 +5196,8 @@ class GuardianAssistantService {
                 .contains(asset.sourceId.toLowerCase());
 
         if (isCexAsset) {
-          return await _handleCexTradeIntent(parsedIntent, source, detectedLang);
+          return await _handleCexTradeIntent(
+              parsedIntent, source, detectedLang);
         }
       }
 
@@ -5172,7 +5325,8 @@ class GuardianAssistantService {
               source: source, lang: detectedLang, intent: parsedIntent);
         }
         if (sendInWindow) {
-          return _sendWindowResponse(parsedResponse, parsedIntent, detectedLang);
+          return _sendWindowResponse(
+              parsedResponse, parsedIntent, detectedLang);
         }
         if (aiRunsSend && parsedResponse.type != ResponseType.preview) {
           // General chat, «Автономный»: refused (outside «AI Мандат», over a
@@ -5328,9 +5482,8 @@ class GuardianAssistantService {
       UICommandBus.instance.dispatchAll(permFilteredCmds);
     }
 
-    final String actionName = effectiveIntent != null
-        ? effectiveIntent.type.name
-        : 'CHAT';
+    final String actionName =
+        effectiveIntent != null ? effectiveIntent.type.name : 'CHAT';
 
     AssistantSessionContext.instance.update(
       symbol: effectiveIntent?.tokenSymbol,
@@ -5461,8 +5614,8 @@ class GuardianAssistantService {
     }
     if (aiRunsIntent) {
       // No USD value: the user confirms it in the prefilled window (D17).
-      final window = _chatUnknownValueWindow(systemResponse, intent,
-          detectedLang,
+      final window = _chatUnknownValueWindow(
+          systemResponse, intent, detectedLang,
           preface: directive.displayMessage);
       if (window != null) return window;
     }
@@ -5488,8 +5641,8 @@ class GuardianAssistantService {
     }
 
     if (response.policy?.blocked == true) {
-      spokenOutputs.add(_tr(languageCode, 'asstSpokenOperationBlocked',
-          'Operation blocked.'));
+      spokenOutputs.add(_tr(
+          languageCode, 'asstSpokenOperationBlocked', 'Operation blocked.'));
     } else if (response.explanation != null) {
       if (response.policy?.requiresConfirmation == true) {
         spokenOutputs.add(
@@ -5619,8 +5772,8 @@ class GuardianAssistantService {
             lang,
             _vk('asstVocabParseFailed', 'asstVocabParseFailedF'),
             'Could not parse the rule. Try:\n'
-                '"Remember: котлета = buy max USDT"\n'
-                'or: "When I say котлета, it means buy max USDT"'),
+            '"Remember: котлета = buy max USDT"\n'
+            'or: "When I say котлета, it means buy max USDT"'),
       );
     }
 
@@ -5635,7 +5788,7 @@ class GuardianAssistantService {
           lang,
           _vk('asstVocabSaved', 'asstVocabSavedF'),
           '✓ Got it! When you say "{phrase}", I will understand it as '
-              '"{meaning}".',
+          '"{meaning}".',
           {'phrase': phrase, 'meaning': meaning}),
     );
   }
@@ -5715,7 +5868,9 @@ class GuardianAssistantService {
     if (!macro.allowedModes.contains(currentMode)) {
       final label = _aiModeLabel(currentMode, lang);
       return AssistantResponse.info(
-        _tr(lang, 'asstMacroNotInMode',
+        _tr(
+            lang,
+            'asstMacroNotInMode',
             'Macro "{name}" is not available in the {mode} mode.',
             {'name': macro.triggerPhrase, 'mode': label}),
       );
@@ -5801,11 +5956,10 @@ class GuardianAssistantService {
         lang,
         _vk('asstMacroWindowNotOpened', 'asstMacroWindowNotOpenedF'),
         'I did not open the window: "Open windows" is off (always in the '
-            'Advisor mode). Please open it yourself.');
+        'Advisor mode). Please open it yourself.');
     final windowNote = !windowsDropped ? '' : '\n$noWindow';
     // Built-in macros were saved with Russian descriptions: translate them.
-    final description =
-        UserMemoryService.displayDescription(macro, lang: lang);
+    final description = UserMemoryService.displayDescription(macro, lang: lang);
     return AssistantResponse(
       message: '${_tr(lang, 'asstMacroRun', '⚡ Macro "{name}": {description}', {
             'name': macro.triggerPhrase,
@@ -6052,7 +6206,8 @@ class GuardianAssistantService {
           final shortfall =
               insufficientFundsText(balanceSymbol!, balance, requestedAmount);
           requestedAmount = balance;
-          messageParts.add('$shortfall ${LocalizationService.instance.t('assistantSetMax', {
+          messageParts.add(
+              '$shortfall ${LocalizationService.instance.t('assistantSetMax', {
                 'amount': normalizedAmount,
                 'symbol': balanceSymbol,
                 'default': 'Setting the maximum: {amount} {symbol}.',
@@ -6068,8 +6223,12 @@ class GuardianAssistantService {
       ));
 
       if (messageParts.isEmpty) {
-        messageParts.add(_tr(lang, 'asstSettingAmount', 'Setting {amount} {symbol}.',
-            {'amount': normalizedAmount, 'symbol': balanceSymbol ?? ''}).trim());
+        messageParts.add(_tr(
+                lang,
+                'asstSettingAmount',
+                'Setting {amount} {symbol}.',
+                {'amount': normalizedAmount, 'symbol': balanceSymbol ?? ''})
+            .trim());
       }
       // ignore: avoid_print
     } else if (selectedSymbol != null && commands.isNotEmpty) {
@@ -6363,7 +6522,10 @@ class GuardianAssistantService {
     String? symbol;
     if (rawSymbol != null) {
       final lowerSym = rawSymbol.toLowerCase();
-      if (lowerSym == 'this coin' || lowerSym == 'эту монету' || lowerSym == 'эту' || lowerSym == 'this') {
+      if (lowerSym == 'this coin' ||
+          lowerSym == 'эту монету' ||
+          lowerSym == 'эту' ||
+          lowerSym == 'this') {
         symbol = ScreenContextService.instance.focusedSymbol?.toUpperCase();
       } else {
         symbol = rawSymbol.toUpperCase();
@@ -6454,7 +6616,8 @@ class GuardianAssistantService {
       final shortfall = await _manualShortfall(
           exchangeId, quoteAsset, symbol, isBuy, orderAmount);
       if (shortfall != null) {
-        final msg = '$shortfall ${LocalizationService.instance.t('assistantWindowNotOpened', {
+        final msg =
+            '$shortfall ${LocalizationService.instance.t('assistantWindowNotOpened', {
               'default': "I'm not opening the window."
             })}';
         MarketMemoryService.instance.record(
@@ -6512,13 +6675,13 @@ class GuardianAssistantService {
               lang,
               _vk('asstCexBuyPrepared', 'asstCexBuyPreparedF'),
               'Prepared trade modal to buy {symbol} on {exchange}. Please '
-                  'confirm manually, with the button and your PIN.',
+              'confirm manually, with the button and your PIN.',
               preparedArgs)
           : _tr(
               lang,
               _vk('asstCexSellPrepared', 'asstCexSellPreparedF'),
               'Prepared trade modal to sell {symbol} on {exchange}. Please '
-                  'confirm manually, with the button and your PIN.',
+              'confirm manually, with the button and your PIN.',
               preparedArgs);
       return AssistantResponse.info(
         msg,
@@ -6587,8 +6750,7 @@ class GuardianAssistantService {
       final quoteBalance = await adapter.fetchAssetBalance(quoteAsset);
       final minTradeBal = settings.minTradeBalance;
       if (quoteBalance < minTradeBal || quoteBalance < orderAmount) {
-        final msg = insufficientFundsText(
-            quoteAsset, quoteBalance, orderAmount,
+        final msg = insufficientFundsText(quoteAsset, quoteBalance, orderAmount,
             exchangeId: exchangeId);
         await MarketMemoryService.instance.record(
           action: 'buy',
@@ -6649,7 +6811,9 @@ class GuardianAssistantService {
 
     if (isBuy) {
       if (!delegation.canSpend(txValueUsdt)) {
-        final overBudget = _tr(lang, 'asstCexOverBudget',
+        final overBudget = _tr(
+            lang,
+            'asstCexOverBudget',
             'Order value ({value}) exceeds remaining daily budget.',
             {'value': '\$${txValueUsdt.toStringAsFixed(2)}'});
         final msg =
@@ -6741,8 +6905,8 @@ class GuardianAssistantService {
           lang,
           _vk('asstCexSellSharePrepared', 'asstCexSellSharePreparedF'),
           'Prepared trade modal to sell {symbol} on {exchange}. Please '
-              'confirm manually: I never sell all or a share of a balance '
-              'without you.',
+          'confirm manually: I never sell all or a share of a balance '
+          'without you.',
           {'symbol': symbol, 'exchange': exchangeId.toUpperCase()});
       return AssistantResponse.info(
         msg,
@@ -6981,17 +7145,14 @@ class GuardianAssistantService {
     }
 
     if (orderResult.isSuccess) {
-      final successMsg = _tr(
-          lang,
-          'asstCexOrderDone',
-          'Order executed successfully on {exchange}! Order ID: {orderId}',
-          {
-            'exchange': exchangeId.toUpperCase(),
-            'orderId': '${orderResult.orderId}',
-          });
+      final successMsg = _tr(lang, 'asstCexOrderDone',
+          'Order executed successfully on {exchange}! Order ID: {orderId}', {
+        'exchange': exchangeId.toUpperCase(),
+        'orderId': '${orderResult.orderId}',
+      });
 
-      final speechMsg = _tr(
-          lang, 'asstCexOrderDoneSpeech', 'Order executed, happy trading.');
+      final speechMsg =
+          _tr(lang, 'asstCexOrderDoneSpeech', 'Order executed, happy trading.');
 
       final modalCmd = UICommand(
         type: UICommandType.openModal,
@@ -7007,8 +7168,7 @@ class GuardianAssistantService {
           'orderId': orderResult.orderId,
           'executedQty': orderResult.executedQty,
           'executedPrice': orderResult.executedPrice,
-          if (orderResult.historyId != null)
-            'historyId': orderResult.historyId,
+          if (orderResult.historyId != null) 'historyId': orderResult.historyId,
         },
       );
       // The result window obeys «Открытие окон»; the notification and the
@@ -7060,8 +7220,8 @@ class GuardianAssistantService {
       final minVal = minOrderUsd != null
           ? minOrderUsd.toStringAsFixed(minOrderUsd % 1 == 0 ? 0 : 2)
           : (minMatch.length >= 2 ? minMatch[1].group(1) : '5');
-      displayMsg = _tr(lang, 'asstCexMinOrder', 'Minimum order amount is {min}.',
-          {'min': '\$$minVal'});
+      displayMsg = _tr(lang, 'asstCexMinOrder',
+          'Minimum order amount is {min}.', {'min': '\$$minVal'});
       speechMsg = _tr(
           lang,
           'asstCexMinOrderSpeech',
@@ -7072,8 +7232,8 @@ class GuardianAssistantService {
     else if (code == ExchangeOrderError.insufficient ||
         raw.contains('Insufficient') ||
         raw.contains('баланс меньше')) {
-      displayMsg = _tr(lang, 'asstCexInsufficient',
-          'Insufficient balance for this order.');
+      displayMsg = _tr(
+          lang, 'asstCexInsufficient', 'Insufficient balance for this order.');
       speechMsg = _tr(lang, 'asstCexInsufficientSpeech',
           'Not enough balance for this order.');
     }
@@ -7081,7 +7241,8 @@ class GuardianAssistantService {
     else if (code == ExchangeOrderError.dailyLimit ||
         raw.contains('daily budget') ||
         raw.contains('dailyLimit')) {
-      final why = _tr(lang, 'asstCexDailyExceeded', 'Daily trading limit exceeded.');
+      final why =
+          _tr(lang, 'asstCexDailyExceeded', 'Daily trading limit exceeded.');
       displayMsg = '$why ${_raiseHint(lang)}';
       speechMsg = displayMsg;
     }
@@ -7089,28 +7250,32 @@ class GuardianAssistantService {
     else if (code == ExchangeOrderError.policyBlocked ||
         raw.contains('Blocked by AI Policy') ||
         raw.contains('Kill Switch')) {
-      final why = _tr(lang, 'asstCexPolicyBlocked', 'Order blocked by security policy.');
+      final why = _tr(
+          lang, 'asstCexPolicyBlocked', 'Order blocked by security policy.');
       displayMsg = '$why ${_raiseHint(lang)}';
       speechMsg = displayMsg;
     }
     // Per-tx limit
-    else if (raw.contains('single transaction limit') || raw.contains('perTxLimit')) {
-      final why = _tr(lang, 'asstCexPerTxExceeded', 'Amount exceeds per-transaction limit.');
+    else if (raw.contains('single transaction limit') ||
+        raw.contains('perTxLimit')) {
+      final why = _tr(lang, 'asstCexPerTxExceeded',
+          'Amount exceeds per-transaction limit.');
       displayMsg = '$why ${_raiseHint(lang)}';
       speechMsg = displayMsg;
     }
     // Symbol not found
     else if (code == ExchangeOrderError.pairMissing ||
         raw.contains('does not exist')) {
-      displayMsg = _tr(lang, 'asstCexPairNotFound',
+      displayMsg = _tr(
+          lang,
+          'asstCexPairNotFound',
           'Trading pair not found on {exchange}.',
           {'exchange': exchangeId.toUpperCase()});
       speechMsg = displayMsg;
     }
     // Fallback
     else {
-      displayMsg =
-          _tr(lang, 'asstCexFailed', 'Failed to execute order.');
+      displayMsg = _tr(lang, 'asstCexFailed', 'Failed to execute order.');
       speechMsg = displayMsg;
     }
 
@@ -7171,8 +7336,7 @@ class GuardianAssistantService {
   static String? _namedExchange(String text) {
     final lower = text.toLowerCase();
     for (final e in _exchangeWords.entries) {
-      if (e.value
-          .any((w) => RegExp('(^|[^a-zа-яё])$w').hasMatch(lower))) {
+      if (e.value.any((w) => RegExp('(^|[^a-zа-яё])$w').hasMatch(lower))) {
         return e.key;
       }
     }
@@ -7295,7 +7459,9 @@ class GuardianAssistantService {
       return (
         null,
         say(connected
-            ? _tr(lang, 'asstCexNoPriceOn',
+            ? _tr(
+                lang,
+                'asstCexNoPriceOn',
                 'No {symbol} price on {exchange} right now; no window opened.',
                 {'symbol': symbol, 'exchange': label})
             : _tr(
@@ -7323,10 +7489,14 @@ class GuardianAssistantService {
       return (
         null,
         say(isBuy
-            ? _tr(lang, 'asstCexWhichExchangeBuy',
+            ? _tr(
+                lang,
+                'asstCexWhichExchangeBuy',
                 'Which exchange should I buy {symbol} on: {list}?',
                 {'symbol': symbol, 'list': list})
-            : _tr(lang, 'asstCexWhichExchangeSell',
+            : _tr(
+                lang,
+                'asstCexWhichExchangeSell',
                 'Which exchange should I sell {symbol} on: {list}?',
                 {'symbol': symbol, 'list': list})),
       );
@@ -7354,7 +7524,8 @@ class GuardianAssistantService {
     );
   }
 
-  Future<Map<String, dynamic>?> _resolveBestExchangeAndPrice(String tokenSymbol) async {
+  Future<Map<String, dynamic>?> _resolveBestExchangeAndPrice(
+      String tokenSymbol) async {
     final settings = AiControlService.instance.settings;
     final candidates = ['mexc', 'gateio', 'binance', 'okx'];
     for (final ex in candidates) {
@@ -7366,12 +7537,15 @@ class GuardianAssistantService {
 
       String quoteAsset = 'USDT';
       if (ex == 'okx') {
-        final region = await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
-        final okxPair = await OkxExchangeService.instance.findBestPair(tokenSymbol, region);
+        final region =
+            await ExchangeAccountStore.instance.getOkxRegion() ?? 'global';
+        final okxPair =
+            await OkxExchangeService.instance.findBestPair(tokenSymbol, region);
         if (okxPair == null) continue;
         quoteAsset = okxPair.split('-')[1];
       }
-      final price = _resolveLivePrice(exchangeId: ex, baseSymbol: tokenSymbol, quoteAsset: quoteAsset);
+      final price = _resolveLivePrice(
+          exchangeId: ex, baseSymbol: tokenSymbol, quoteAsset: quoteAsset);
       if (price == null || price <= 0.0) continue;
 
       return {
@@ -7583,7 +7757,7 @@ class GuardianAssistantService {
             lang,
             _vk('asstCannotDoSelfOpening', 'asstCannotDoSelfOpeningF'),
             "I can't carry this out myself ({why}). Opening the filled-in "
-                'window: confirm it with your PIN.',
+            'window: confirm it with your PIN.',
             {'why': why});
         note = '\n\n$cannot';
       } else if (sellsShare) {
@@ -7676,7 +7850,7 @@ class GuardianAssistantService {
           lang,
           _vk('asstTradeWindowBlocked', 'asstTradeWindowBlockedF'),
           'I cannot open the window myself: "Open windows" is off in AI '
-              'Center. Open the buy or sell window in the wallet yourself.');
+          'Center. Open the buy or sell window in the wallet yourself.');
       note = '\n\n$blocked';
     } else if (note.isEmpty) {
       final opening = _tr(lang, 'asstOpeningFilledWindowPin',
@@ -7767,5 +7941,6 @@ class _PendingFollowUp {
   final bool ru;
   final DateTime at = DateTime.now();
 
-  bool get expired => DateTime.now().difference(at) > const Duration(minutes: 3);
+  bool get expired =>
+      DateTime.now().difference(at) > const Duration(minutes: 3);
 }

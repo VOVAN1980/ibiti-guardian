@@ -1890,6 +1890,8 @@
   "asstPlanBlocked": "⛔ **محظور:** {reason}",
   "asstPlanSeeMandate": "راجع التفويض",
   "asstCardConfirmed": "تم التأكيد. أدخل رمز PIN على الشاشة.",
+  "asstReviewConfirm": "راجع هذه العملية وأكّدها.",
+  "asstReviewConfirmSpeech": "راجع العملية على الشاشة وأكّدها.",
   "asstCardCancelled": "تم الإلغاء. لم يُنفَّذ أي شيء.",
   "asstGreeting": "مرحبًا. كيف يمكنني المساعدة؟",
   "asstAskAmount": "يُرجى تحديد المبلغ.",

@@ -1890,6 +1890,8 @@
   "asstPlanBlocked": "⛔ **Diblokir:** {reason}",
   "asstPlanSeeMandate": "lihat mandat",
   "asstCardConfirmed": "Dikonfirmasi. Masukkan PIN Anda di layar.",
+  "asstReviewConfirm": "Periksa dan konfirmasi transaksi ini.",
+  "asstReviewConfirmSpeech": "Periksa transaksi di layar lalu konfirmasi.",
   "asstCardCancelled": "Dibatalkan. Tidak ada yang dilakukan.",
   "asstGreeting": "Hai. Ada yang bisa saya bantu?",
   "asstAskAmount": "Silakan sebutkan jumlahnya.",

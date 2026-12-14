@@ -1890,6 +1890,8 @@
   "asstPlanBlocked": "⛔ **Заблокировано:** {reason}",
   "asstPlanSeeMandate": "см. мандат",
   "asstCardConfirmed": "Подтверждено. Введите ПИН-код на экране.",
+  "asstReviewConfirm": "Проверьте операцию и подтвердите её.",
+  "asstReviewConfirmSpeech": "Проверьте операцию на экране и подтвердите её.",
   "asstCardCancelled": "Отменено. Ничего не выполнено.",
   "asstGreeting": "Привет. Чем помочь?",
   "asstAskAmount": "Укажите сумму.",

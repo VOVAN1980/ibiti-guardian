@@ -1,6 +1,7 @@
 import 'package:ibiti_guardian/models/intent_data.dart';
 import 'package:ibiti_guardian/models/transaction_request.dart';
 import 'package:ibiti_guardian/models/transaction_explanation.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/policy/guardian_policy_engine.dart';
 import 'package:ibiti_guardian/models/rpc_simulation_result.dart';
 import 'package:ibiti_guardian/models/execution_path.dart';
@@ -116,9 +117,14 @@ class AssistantResponse {
     required ExecutionPath executionPath,
   }) =>
       AssistantResponse(
-        message: 'Please review and confirm this transaction.',
-        speechText:
-            'Please review and confirm this transaction on your screen.',
+        // In the app's language: the chat showed this line in English
+        // above a Russian confirmation card.
+        message: LocalizationService.instance.t('asstReviewConfirm',
+            {'default': 'Please review and confirm this transaction.'}),
+        speechText: LocalizationService.instance.t('asstReviewConfirmSpeech', {
+          'default':
+              'Please review and confirm this transaction on your screen.'
+        }),
         type: ResponseType.preview,
         pendingTransaction: transaction,
         policy: policy,

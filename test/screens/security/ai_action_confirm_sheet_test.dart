@@ -7,6 +7,7 @@ import 'package:ibiti_guardian/services/policy/delegation_controller.dart';
 import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
+import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The AI confirmation card: what / amount / venue / fee, Cancel / Confirm,
@@ -49,6 +50,47 @@ void main() {
   }
 
   group('AiActionConfirmSheet', () {
+    testWidgets('«Куда»: a saved contact by name and short address',
+        (tester) async {
+      const lvs = '0x347198c5aaaaaaaaaaaaaaaaaaaaaaaaaaad228d7';
+      // Saved on the real clock: the book loads there.
+      await tester
+          .runAsync(() => AddressBookService.instance.add('Мой LVS', lvs));
+      const send = AiActionSummary(
+        kind: AiActionKind.onChainSend,
+        title: 'Send USDT',
+        amountLabel: '1 USDT',
+        valueUsd: 1,
+        toAddress: lvs,
+        network: 'bsc',
+        source: 'generalChat',
+      );
+      await pumpOpener(tester, (context) async {
+        await AiActionConfirmSheet.show(context, send);
+      });
+      expect(find.text('Мой LVS · 0x3471…28d7'), findsOneWidget);
+      await tester.tap(find.byKey(cancelKey));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('«Куда»: an address not in the book, short only',
+        (tester) async {
+      const stranger = AiActionSummary(
+        kind: AiActionKind.onChainSend,
+        title: 'Send USDT',
+        amountLabel: '1 USDT',
+        valueUsd: 1,
+        toAddress: '0x9999999999999999999999999999999999999999',
+        source: 'generalChat',
+      );
+      await pumpOpener(tester, (context) async {
+        await AiActionConfirmSheet.show(context, stranger);
+      });
+      expect(find.text('0x9999…9999'), findsOneWidget);
+      await tester.tap(find.byKey(cancelKey));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('shows the operation; Confirm → true, Cancel → false',
         (tester) async {
       bool? result;

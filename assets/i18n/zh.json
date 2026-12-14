@@ -1890,6 +1890,8 @@
   "asstPlanBlocked": "⛔ **已阻止：** {reason}",
   "asstPlanSeeMandate": "请查看授权范围",
   "asstCardConfirmed": "已确认。请在屏幕上输入 PIN。",
+  "asstReviewConfirm": "请核对并确认此交易。",
+  "asstReviewConfirmSpeech": "请在屏幕上核对并确认此交易。",
   "asstCardCancelled": "已取消。未执行任何操作。",
   "asstGreeting": "您好，有什么可以帮您？",
   "asstAskAmount": "请指定金额。",

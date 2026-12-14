@@ -42,8 +42,10 @@ class IntentParser {
 
   /// Matches: "отправь USDT" (token only, no amount, no address)
   static final _sendRuTokenOnlyPattern = RegExp(
-    r'отправ\w*\s+([a-zA-Z0-9]{2,10})\b',
-    caseSensitive: false,
+    // \p{L}, not \w: \w is Latin only, so «отправь USDT» never matched.
+    // A ticker in capitals only: «отправь email» is no coin.
+    r'отправ\p{L}*\s+([A-Z][A-Z0-9]{1,9})(?![A-Za-z0-9])',
+    unicode: true,
   );
 
   /// Matches bare "отправь" / "отправить" without any params
@@ -335,7 +337,8 @@ class IntentParser {
     final buyTokenForAmountMatch = _buyTokenForAmountPattern.firstMatch(input);
     if (buyTokenForAmountMatch != null) {
       final token = buyTokenForAmountMatch.group(1);
-      final amount = double.tryParse((buyTokenForAmountMatch.group(2) ?? '').replaceAll(',', '.'));
+      final amount = double.tryParse(
+          (buyTokenForAmountMatch.group(2) ?? '').replaceAll(',', '.'));
       return IntentData(
         type: IntentType.buyAsset,
         rawInput: input,
@@ -347,7 +350,8 @@ class IntentParser {
 
     final buyAmountTokenMatch = _buyAmountTokenPattern.firstMatch(input);
     if (buyAmountTokenMatch != null) {
-      final amount = double.tryParse((buyAmountTokenMatch.group(1) ?? '').replaceAll(',', '.'));
+      final amount = double.tryParse(
+          (buyAmountTokenMatch.group(1) ?? '').replaceAll(',', '.'));
       final token = buyAmountTokenMatch.group(2);
       return IntentData(
         type: IntentType.buyAsset,
@@ -397,10 +401,12 @@ class IntentParser {
       );
     }
 
-    final sellTokenForAmountMatch = _sellTokenForAmountPattern.firstMatch(input);
+    final sellTokenForAmountMatch =
+        _sellTokenForAmountPattern.firstMatch(input);
     if (sellTokenForAmountMatch != null) {
       final token = sellTokenForAmountMatch.group(1);
-      final amount = double.tryParse((sellTokenForAmountMatch.group(2) ?? '').replaceAll(',', '.'));
+      final amount = double.tryParse(
+          (sellTokenForAmountMatch.group(2) ?? '').replaceAll(',', '.'));
       return IntentData(
         type: IntentType.sellAsset,
         rawInput: input,
@@ -412,7 +418,8 @@ class IntentParser {
 
     final sellAmountTokenMatch = _sellAmountTokenPattern.firstMatch(input);
     if (sellAmountTokenMatch != null) {
-      final amount = double.tryParse((sellAmountTokenMatch.group(1) ?? '').replaceAll(',', '.'));
+      final amount = double.tryParse(
+          (sellAmountTokenMatch.group(1) ?? '').replaceAll(',', '.'));
       final token = sellAmountTokenMatch.group(2);
       return IntentData(
         type: IntentType.sellAsset,
@@ -434,6 +441,11 @@ class IntentParser {
         isQuantity: false,
       );
     }
+
+    // 0. Everyday Russian transfers: «переведи на мой адрес, мой LVS, $1»,
+    // «скинь маме 10 USDT», «отправь 1 доллар Саше».
+    final transfer = _parseRuTransfer(input, normalized);
+    if (transfer != null) return transfer;
 
     // 1. Send with full params: amount + token + address
     final sendMatch = _sendPattern.firstMatch(input);
@@ -519,8 +531,8 @@ class IntentParser {
         rawInput: input,
         sourceTokenSymbol: swapAmountAtEndMatch.group(1)?.toUpperCase(),
         targetTokenSymbol: swapAmountAtEndMatch.group(2)?.toUpperCase(),
-        amount:
-            double.tryParse((swapAmountAtEndMatch.group(3) ?? '').replaceAll(',', '.')),
+        amount: double.tryParse(
+            (swapAmountAtEndMatch.group(3) ?? '').replaceAll(',', '.')),
       );
     }
 
@@ -531,8 +543,8 @@ class IntentParser {
         rawInput: input,
         sourceTokenSymbol: swapRuAmountAtEndMatch.group(1)?.toUpperCase(),
         targetTokenSymbol: swapRuAmountAtEndMatch.group(2)?.toUpperCase(),
-        amount:
-            double.tryParse((swapRuAmountAtEndMatch.group(3) ?? '').replaceAll(',', '.')),
+        amount: double.tryParse(
+            (swapRuAmountAtEndMatch.group(3) ?? '').replaceAll(',', '.')),
       );
     }
 
@@ -625,6 +637,213 @@ class IntentParser {
     return _parseNonExecution(input, normalized);
   }
 
+  // ── Everyday Russian transfers ──────────────────────────────────────────
+
+  /// «отправь», «переведи», «перекинь», «скинь», «закинь», «кинь» — the
+  /// command and infinitive forms, not the nouns («история переводов»).
+  static final _ruTransferVerb = RegExp(
+    r'(?<!\p{L})(?:отправ\p{L}*|перевед(?:и|ите)|перевести|перекин(?:ь|ьте|уть)|'
+    r'скин(?:ь|ьте|уть)|закин(?:ь|ьте|уть)|кин(?:ь|ьте|уть))(?!\p{L})',
+    unicode: true,
+    caseSensitive: false,
+  );
+
+  static const _num = r'(\d+(?:[.,]\d+)?)';
+
+  /// «$1», «1$», «1 доллар», «5 баксов», «10 usd».
+  static final _dollarAmount = RegExp(
+    r'\$\s*' +
+        _num +
+        r'|' +
+        _num +
+        r'\s*(?:\$|долл\p{L}*|бакс\p{L}*|usd(?!\p{L}))',
+    unicode: true,
+    caseSensitive: false,
+  );
+
+  /// «5 USDT», «0.1 bnb».
+  static final _tickerAmount = RegExp(
+    _num + r'\s*([a-zA-Z][a-zA-Z0-9]{1,9})(?![a-zA-Z0-9])',
+  );
+
+  /// Coins named in a transfer, in Latin or as speech recognition writes
+  /// them in Russian («юсдс», «ю эс ди си», «бнб», «эфир»).
+  static final _coinNames = <String, RegExp>{
+    'USDT': RegExp(
+        r'(?<![\p{L}\p{N}])(?:usdt|юсдт|юсдити|ю[\s-]*эс[\s-]*ди[\s-]*ти|тезер\p{L}*|тетер\p{L}*)(?![\p{L}\p{N}])',
+        unicode: true,
+        caseSensitive: false),
+    'USDC': RegExp(
+        r'(?<![\p{L}\p{N}])(?:usdc|юсдс|юсдк|юсдиси|юсдси|ю[\s-]*эс[\s-]*ди[\s-]*си)(?![\p{L}\p{N}])',
+        unicode: true,
+        caseSensitive: false),
+    'FDUSD': RegExp(r'(?<![\p{L}\p{N}])fdusd(?![\p{L}\p{N}])',
+        unicode: true, caseSensitive: false),
+    'DAI': RegExp(r'(?<![\p{L}\p{N}])dai(?![\p{L}\p{N}])',
+        unicode: true, caseSensitive: false),
+    'BNB': RegExp(
+        r'(?<![\p{L}\p{N}])(?:bnb|бнб|би[\s-]*эн[\s-]*би)(?![\p{L}\p{N}])',
+        unicode: true,
+        caseSensitive: false),
+    'ETH': RegExp(r'(?<![\p{L}\p{N}])(?:eth|эфир\p{L}*)(?![\p{L}\p{N}])',
+        unicode: true, caseSensitive: false),
+    'TRX': RegExp(r'(?<![\p{L}\p{N}])(?:trx|трх|трон\p{L}*)(?![\p{L}\p{N}])',
+        unicode: true, caseSensitive: false),
+    'SOL': RegExp(r'(?<![\p{L}\p{N}])(?:sol|солан\p{L}*)(?![\p{L}\p{N}])',
+        unicode: true, caseSensitive: false),
+    'BTC': RegExp(
+        r'(?<![\p{L}\p{N}])(?:btc|биткоин\p{L}*|битко\p{L}*|биток\p{L}*)(?![\p{L}\p{N}])',
+        unicode: true,
+        caseSensitive: false),
+  };
+
+  static const _dollarCoins = {'USDT', 'USDC', 'FDUSD', 'DAI'};
+
+  /// The one coin [text] names, or null (none, or two different ones).
+  static String? _coinIn(String text) {
+    final found = <String>{};
+    for (final e in _coinNames.entries) {
+      if (e.value.hasMatch(text)) found.add(e.key);
+    }
+    return found.length == 1 ? found.single : null;
+  }
+
+  /// Small numbers said as words: «переведи пять юсдс».
+  static const _numberWords = {
+    'один': 1.0,
+    'одну': 1.0,
+    'одна': 1.0,
+    'два': 2.0,
+    'две': 2.0,
+    'три': 3.0,
+    'четыре': 4.0,
+    'пять': 5.0,
+    'шесть': 6.0,
+    'семь': 7.0,
+    'восемь': 8.0,
+    'девять': 9.0,
+    'десять': 10.0,
+    'двадцать': 20.0,
+    'тридцать': 30.0,
+    'пятьдесят': 50.0,
+    'сто': 100.0,
+  };
+
+  static double? _numberWordIn(String lower) {
+    for (final w in RegExp(r'\p{L}+', unicode: true)
+        .allMatches(lower)
+        .map((m) => m.group(0)!)) {
+      final n = _numberWords[w];
+      if (n != null) return n;
+    }
+    return null;
+  }
+
+  /// Dollar slang: «закинь маме сотку».
+  static const _slangDollars = {
+    'пятерку': 5.0,
+    'пятёрку': 5.0,
+    'десятку': 10.0,
+    'двадцатку': 20.0,
+    'полтинник': 50.0,
+    'сотку': 100.0,
+    'сотню': 100.0,
+    'косарь': 1000.0,
+  };
+
+  static final _anyAmount = RegExp(r'(?<![\w.,])' + _num + r'(?![\w])');
+
+  static final _evmAddress = RegExp(r'0x[a-fA-F0-9]{40}');
+  static final _tronAddress =
+      RegExp(r'(?<![A-Za-z0-9])T[1-9A-HJ-NP-Za-km-z]{33}');
+
+  /// A transfer said in everyday Russian, with its amount anywhere in the
+  /// phrase. Dollars become USDT (the assistant picks another stablecoin
+  /// when only that one is held). The recipient's name is left in the
+  /// text: the assistant finds it in the address book.
+  ///
+  /// «переведи» also means "translate" and «скинь» "send me a photo": the
+  /// newer verbs count only next to an amount. Plain «отправь …» without
+  /// dollars is left to the older patterns below, unchanged.
+  static IntentData? _parseRuTransfer(String input, String normalized) {
+    final verb = _ruTransferVerb.firstMatch(normalized);
+    if (verb == null) return null;
+    final isOtprav = verb.group(0)!.startsWith('отправ');
+
+    // Amounts and coins are read with the addresses taken out: «0x5ca5…»
+    // is no «5».
+    final text =
+        input.replaceAll(_evmAddress, ' ').replaceAll(_tronAddress, ' ');
+    final lower = text.toLowerCase();
+    // A coin named anywhere wins: «5 долларов в USDC» is USDC.
+    final coin = _coinIn(lower);
+    final saysCoinInRussian = coin != null &&
+        !RegExp(r'(?<![a-z])' + coin.toLowerCase() + r'(?![a-z])')
+            .hasMatch(lower);
+
+    double? amount;
+    String? token;
+    var inDollars = false;
+    final dollars = _dollarAmount.firstMatch(text);
+    if (dollars != null) {
+      amount = _toDouble(dollars.group(1) ?? dollars.group(2));
+      inDollars = true;
+    } else {
+      for (final e in _slangDollars.entries) {
+        if (RegExp('(?<!\\p{L})${e.key}(?!\\p{L})', unicode: true)
+            .hasMatch(lower)) {
+          amount = e.value;
+          inDollars = true;
+          break;
+        }
+      }
+    }
+    // Plain «отправь 5 USDT …» stays with the older patterns below; dollars
+    // and coins said in Russian («отправь 5 юсдс») are read here.
+    if (isOtprav && !inDollars && !saysCoinInRussian) return null;
+
+    if (inDollars) {
+      if (coin == null || _dollarCoins.contains(coin)) {
+        token = coin ?? 'USDT';
+      } else {
+        // «$5 в BNB» is five dollars' worth, not five BNB: the coin, and
+        // the amount left for the owner to set.
+        token = coin;
+        amount = null;
+      }
+    } else {
+      final lat = _tickerAmount.firstMatch(text);
+      final number = _toDouble(_anyAmount.firstMatch(text)?.group(1)) ??
+          _numberWordIn(lower);
+      if (coin != null) {
+        token = coin;
+        amount = number;
+      } else if (lat != null) {
+        amount = _toDouble(lat.group(1));
+        token = lat.group(2)!.toUpperCase();
+      } else {
+        amount = number;
+      }
+    }
+    // An amount is needed: «переведи на английский», «переведи текст про
+    // биткоин» are no transfers. Only «$5 в BNB» comes without one.
+    if (amount == null && !inDollars) return null;
+    if (amount != null && amount <= 0) return null;
+
+    final address = _evmAddress.firstMatch(input)?.group(0) ??
+        _tronAddress.firstMatch(input)?.group(0);
+    return IntentData(
+      type: IntentType.sendAsset,
+      rawInput: input,
+      amount: amount,
+      tokenSymbol: token,
+      toAddress: address,
+    );
+  }
+
+  static double? _toDouble(String? s) =>
+      s == null ? null : double.tryParse(s.replaceAll(',', '.'));
+
   /// Informational and navigation intents (no money moves).
   static IntentData _parseNonExecution(String input, String normalized) {
     // 5. Show risks
@@ -688,12 +907,41 @@ class IntentParser {
   }
 
   static const _questionStarts = [
-    'как ', 'что ', 'чем ', 'зачем', 'почему', 'сколько ', 'когда ', 'где ',
-    'куда ', 'кто ', 'какой ', 'какая ', 'какое ', 'какие ', 'каким ',
-    'стоит ли', 'можно ли', 'нужно ли', 'надо ли', 'правда ли',
-    'how ', 'what ', 'why ', 'when ', 'where ', 'which ', 'who ',
-    'should i', 'is it ', 'is there', 'are there', 'do i ', 'does ',
-    'can i ', 'could i ',
+    'как ',
+    'что ',
+    'чем ',
+    'зачем',
+    'почему',
+    'сколько ',
+    'когда ',
+    'где ',
+    'куда ',
+    'кто ',
+    'какой ',
+    'какая ',
+    'какое ',
+    'какие ',
+    'каким ',
+    'стоит ли',
+    'можно ли',
+    'нужно ли',
+    'надо ли',
+    'правда ли',
+    'how ',
+    'what ',
+    'why ',
+    'when ',
+    'where ',
+    'which ',
+    'who ',
+    'should i',
+    'is it ',
+    'is there',
+    'are there',
+    'do i ',
+    'does ',
+    'can i ',
+    'could i ',
   ];
 
   static final _pastTenseAction = RegExp(
@@ -729,48 +977,157 @@ class IntentParser {
 
   /// Imperatives that start a request ("купи BTC", "откройте отправку").
   static const _imperatives = [
-    'купи', 'купите', 'продай', 'продайте', 'слей', 'обменяй', 'обменяйте',
-    'поменяй', 'поменяйте', 'отправь', 'отправьте', 'переведи',
-    'переведите', 'открой', 'откройте', 'покажи', 'покажите', 'закрой',
-    'закройте', 'запусти', 'запустите', 'включи', 'включите', 'выключи',
-    'выключите', 'установи', 'поставь', 'поставьте', 'измени', 'смени',
-    'переключи', 'создай', 'отмени', 'сделай', 'сканируй', 'просканируй',
-    'проверь', 'проверьте', 'отзови', 'отзовите', 'заблокируй',
+    'купи',
+    'купите',
+    'продай',
+    'продайте',
+    'слей',
+    'обменяй',
+    'обменяйте',
+    'поменяй',
+    'поменяйте',
+    'отправь',
+    'отправьте',
+    'переведи',
+    'переведите',
+    'открой',
+    'откройте',
+    'покажи',
+    'покажите',
+    'закрой',
+    'закройте',
+    'запусти',
+    'запустите',
+    'включи',
+    'включите',
+    'выключи',
+    'выключите',
+    'установи',
+    'поставь',
+    'поставьте',
+    'измени',
+    'смени',
+    'переключи',
+    'создай',
+    'отмени',
+    'сделай',
+    'сканируй',
+    'просканируй',
+    'проверь',
+    'проверьте',
+    'отзови',
+    'отзовите',
+    'заблокируй',
   ];
 
   /// English verbs that start a request ("open send", "buy BTC").
   static const _enVerbs = [
-    'buy', 'sell', 'swap', 'send', 'transfer', 'receive', 'open', 'show',
-    'close', 'start', 'run', 'launch', 'enable', 'disable', 'set', 'change',
-    'switch', 'create', 'cancel', 'scan', 'check', 'revoke', 'block',
+    'buy',
+    'sell',
+    'swap',
+    'send',
+    'transfer',
+    'receive',
+    'open',
+    'show',
+    'close',
+    'start',
+    'run',
+    'launch',
+    'enable',
+    'disable',
+    'set',
+    'change',
+    'switch',
+    'create',
+    'cancel',
+    'scan',
+    'check',
+    'revoke',
+    'block',
   ];
 
   /// Perfective infinitives after a polite modal ("можешь открыть
   /// отправку?"). Imperfective ones ("можешь покупать монеты?") ask what the
   /// assistant is able to do, so they are not here.
   static const _infinitives = [
-    'купить', 'продать', 'обменять', 'поменять', 'отправить', 'перевести',
-    'открыть', 'показать', 'закрыть', 'запустить', 'включить', 'выключить',
-    'установить', 'поставить', 'сменить', 'переключить', 'создать',
-    'отменить', 'сделать', 'провести', 'просканировать', 'проверить',
-    'отозвать', 'заблокировать',
+    'купить',
+    'продать',
+    'обменять',
+    'поменять',
+    'отправить',
+    'перевести',
+    'открыть',
+    'показать',
+    'закрыть',
+    'запустить',
+    'включить',
+    'выключить',
+    'установить',
+    'поставить',
+    'сменить',
+    'переключить',
+    'создать',
+    'отменить',
+    'сделать',
+    'провести',
+    'просканировать',
+    'проверить',
+    'отозвать',
+    'заблокировать',
   ];
 
   /// Second-person future used as a request ("откроешь отправку?").
   static const _future2nd = [
-    'купишь', 'продашь', 'продадите', 'обменяешь', 'обменяете', 'поменяешь',
-    'поменяете', 'отправишь', 'отправите', 'переведёшь', 'переведешь',
-    'переведёте', 'переведете', 'откроешь', 'откроете', 'покажешь',
-    'покажете', 'закроешь', 'закроете', 'запустишь', 'включишь', 'выключишь',
-    'поставишь', 'проверишь', 'проверите', 'просканируешь', 'отзовёшь',
+    'купишь',
+    'продашь',
+    'продадите',
+    'обменяешь',
+    'обменяете',
+    'поменяешь',
+    'поменяете',
+    'отправишь',
+    'отправите',
+    'переведёшь',
+    'переведешь',
+    'переведёте',
+    'переведете',
+    'откроешь',
+    'откроете',
+    'покажешь',
+    'покажете',
+    'закроешь',
+    'закроете',
+    'запустишь',
+    'включишь',
+    'выключишь',
+    'поставишь',
+    'проверишь',
+    'проверите',
+    'просканируешь',
+    'отзовёшь',
     'отзовешь',
   ];
 
   /// First-person plural after "давай" ("давай купим BTC").
   static const _letUs = [
-    'купим', 'продадим', 'обменяем', 'поменяем', 'отправим', 'переведём',
-    'переведем', 'откроем', 'закроем', 'запустим', 'включим', 'выключим',
-    'поставим', 'проверим', 'просканируем', 'отзовём', 'отзовем',
+    'купим',
+    'продадим',
+    'обменяем',
+    'поменяем',
+    'отправим',
+    'переведём',
+    'переведем',
+    'откроем',
+    'закроем',
+    'запустим',
+    'включим',
+    'выключим',
+    'поставим',
+    'проверим',
+    'просканируем',
+    'отзовём',
+    'отзовем',
   ];
 
   static String _alt(List<String> words) => words.join('|');
@@ -918,17 +1275,20 @@ class IntentParser {
     for (final entry in wordNumbersMap.entries) {
       final numWord = entry.key;
       final value = entry.value;
-      final pattern = RegExp('(?:$numWord\\s*(?:доллар|долар|долл|дол|бакс|бак|usd|dollar|buck)|(?:на|за|for)\\s+$numWord)');
+      final pattern = RegExp(
+          '(?:$numWord\\s*(?:доллар|долар|долл|дол|бакс|бак|usd|dollar|buck)|(?:на|за|for)\\s+$numWord)');
       if (pattern.hasMatch(lowerInput)) {
         return value;
       }
     }
 
     // 1. Normalize commas between digits to dots
-    String lower = input.replaceAllMapped(
-      RegExp(r'(\d+),(\d+)'),
-      (match) => '${match.group(1)}.${match.group(2)}',
-    ).toLowerCase();
+    String lower = input
+        .replaceAllMapped(
+          RegExp(r'(\d+),(\d+)'),
+          (match) => '${match.group(1)}.${match.group(2)}',
+        )
+        .toLowerCase();
 
     // 2. Specialized word phrases for "half a dollar/buck" or "one and a half"
     if (lower.contains('полдоллара') ||
@@ -952,7 +1312,9 @@ class IntentParser {
 
     if (hasCents) {
       // Check for numeric digit before cents
-      final centDigitMatch = RegExp(r'(\d+(?:\.\d+)?)\s*(?:цент|копее|копей|cent)').firstMatch(lower);
+      final centDigitMatch =
+          RegExp(r'(\d+(?:\.\d+)?)\s*(?:цент|копее|копей|cent)')
+              .firstMatch(lower);
       if (centDigitMatch != null) {
         final val = double.tryParse(centDigitMatch.group(1) ?? '');
         if (val != null) {
@@ -962,13 +1324,34 @@ class IntentParser {
 
       // Check for word numbers before cents
       final wordMap = {
-        'девяносто': 90, 'восемьдесят': 80, 'семьдесят': 70, 'шестьдесят': 60,
-        'пятьдесят': 50, 'сорок': 40, 'тридцать': 30, 'двадцать': 20,
-        'девятнадцать': 19, 'восемнадцать': 18, 'семнадцать': 17, 'шестнадцать': 16,
-        'пятнадцать': 15, 'четырнадцать': 14, 'тринадцать': 13, 'двенадцать': 12,
-        'одиннадцать': 11, 'десять': 10,
-        'девять': 9, 'восемь': 8, 'семь': 7, 'шесть': 6, 'пять': 5,
-        'четыре': 4, 'три': 3, 'два': 2, 'один': 1, 'одна': 1,
+        'девяносто': 90,
+        'восемьдесят': 80,
+        'семьдесят': 70,
+        'шестьдесят': 60,
+        'пятьдесят': 50,
+        'сорок': 40,
+        'тридцать': 30,
+        'двадцать': 20,
+        'девятнадцать': 19,
+        'восемнадцать': 18,
+        'семнадцать': 17,
+        'шестнадцать': 16,
+        'пятнадцать': 15,
+        'четырнадцать': 14,
+        'тринадцать': 13,
+        'двенадцать': 12,
+        'одиннадцать': 11,
+        'десять': 10,
+        'девять': 9,
+        'восемь': 8,
+        'семь': 7,
+        'шесть': 6,
+        'пять': 5,
+        'четыре': 4,
+        'три': 3,
+        'два': 2,
+        'один': 1,
+        'одна': 1,
       };
 
       final centIndex = lower.indexOf(RegExp(r'(?:цент|копее|копей|cent)'));
@@ -977,13 +1360,13 @@ class IntentParser {
         final words = beforeCents.split(RegExp(r'\s+'));
         double wordSum = 0.0;
         int matchedCount = 0;
-        
+
         if (words.isNotEmpty) {
           final lastWord = words.last;
           if (wordMap.containsKey(lastWord)) {
             wordSum += wordMap[lastWord]!;
             matchedCount++;
-            
+
             if (words.length > 1) {
               final secondLastWord = words[words.length - 2];
               if (wordMap.containsKey(secondLastWord)) {
@@ -1000,20 +1383,24 @@ class IntentParser {
     }
 
     // 5. Standard dollar pattern: "$50" or "50$"
-    final dollarMatch = RegExp(r'\$\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*\$').firstMatch(lower);
+    final dollarMatch =
+        RegExp(r'\$\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*\$').firstMatch(lower);
     if (dollarMatch != null) {
       final val = dollarMatch.group(1) ?? dollarMatch.group(2);
       if (val != null) return double.tryParse(val);
     }
 
     // 6. Pattern: "на/за 50" / "на/за 0.50"
-    final prepMatch = RegExp(r'(?:на|за|for)\s+(\d+(?:\.\d+)?)\s*(?:долл|дол|бак|usd|dollar|buck)?').firstMatch(lower);
+    final prepMatch = RegExp(
+            r'(?:на|за|for)\s+(\d+(?:\.\d+)?)\s*(?:долл|дол|бак|usd|dollar|buck)?')
+        .firstMatch(lower);
     if (prepMatch != null) {
       return double.tryParse(prepMatch.group(1) ?? '');
     }
 
     // 7. Pattern: "50 usdt" / "100 usdc"
-    final stableMatch = RegExp(r'(\d+(?:\.\d+)?)\s*(?:usdt|usdc|busd|dai)').firstMatch(lower);
+    final stableMatch =
+        RegExp(r'(\d+(?:\.\d+)?)\s*(?:usdt|usdc|busd|dai)').firstMatch(lower);
     if (stableMatch != null) {
       return double.tryParse(stableMatch.group(1) ?? '');
     }
