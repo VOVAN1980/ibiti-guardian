@@ -34,6 +34,7 @@ import 'package:ibiti_guardian/services/settings/settings_service.dart';
 import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
 import 'package:ibiti_guardian/services/assistant/answer_words.dart';
 import 'package:ibiti_guardian/services/assistant/contact_matcher.dart';
+import 'package:ibiti_guardian/services/assistant/command_understanding.dart';
 import 'package:ibiti_guardian/services/assistant/holdings.dart';
 import 'package:ibiti_guardian/services/assistant/holdings_source.dart';
 import 'package:ibiti_guardian/services/assistant/user_memory_service.dart';
@@ -2029,6 +2030,340 @@ class GuardianAssistantService {
     return intent;
   }
 
+  // ── The model reads the message first (CommandUnderstanding) ─────────────
+
+  /// The context the model reads the message with: the mode, the network,
+  /// the screen and an open window, the wallet's coins on this network,
+  /// the contacts' names (no addresses) and the last turns.
+  String _understandingContext() {
+    final screen = ScreenContextService.instance;
+    final chainKey = IBITIVaultService.instance.chainKey;
+    final chain = PrivyChainRegistry.getChain(chainKey);
+    final coins = <String>[];
+    for (final a in VaultPortfolioListener.instance.summary?.allAssets ??
+        const <WalletAsset>[]) {
+      final onChain = a.chainKey.isNotEmpty
+          ? a.chainKey == chainKey
+          : a.chainId == chain.evmChainId;
+      if (!onChain || !a.balance.isFinite || a.balance <= 0) continue;
+      final symbol = a.symbol.trim().toUpperCase();
+      if (symbol.isEmpty) continue;
+      coins.add('$symbol ${_fmtAmount(a.balance)}');
+      if (coins.length >= 20) break;
+    }
+    final contacts = AddressBookService.instance.entries
+        .where((e) => !e.isAutoRecent)
+        .map((e) => e.displayLabel.trim())
+        .where((n) => n.isNotEmpty)
+        .take(40)
+        .toList();
+    final sub = screen.activeSubScreen;
+    return UnderstoodCommand.contextBlock(
+      aiMode: AiControlService.instance.settings.mode.name,
+      network: chain.displayName,
+      screen:
+          sub == null ? screen.activeScreen : '${screen.activeScreen} / $sub',
+      openWindow: screen.activeModal,
+      windowPay: screen.selectedFromSymbol,
+      windowReceive: screen.selectedToSymbol,
+      coinOnScreen: screen.focusedSymbol,
+      walletCoins: coins,
+      contacts: contacts,
+      lastTurns: _openai.recentTurnLines(),
+    );
+  }
+
+  static final _addressLike = RegExp(r'^(0x[0-9a-fA-F]{40}'
+      r'|T[1-9A-HJ-NP-Za-km-z]{33}|[1-9A-HJ-NP-Za-km-z]{32,44})$');
+
+  /// The address of the recipient the model named: an address the user
+  /// typed in [text] (never one the model made up), or the one contact
+  /// with that name. Null = not known: the user's own words are matched
+  /// next ([_resolveAddressBookRecipient]).
+  static String? _modelRecipient(String? recipient, String text) {
+    final r = recipient?.trim();
+    if (r == null || r.isEmpty) return null;
+    if (_addressLike.hasMatch(r)) {
+      // As the user typed it: Tron and Solana addresses are case-sensitive.
+      final at = text.toLowerCase().indexOf(r.toLowerCase());
+      return at < 0 ? null : text.substring(at, at + r.length);
+    }
+    final entries = AddressBookService.instance.entries;
+    final lower = r.toLowerCase();
+    final named = entries
+        .where((e) =>
+            e.displayLabel.trim().toLowerCase() == lower ||
+            e.label.trim().toLowerCase() == lower)
+        .toList();
+    if (named.length == 1) return named.single.address;
+    if (named.length > 1) return null;
+    final found = ContactMatcher.match(r, entries);
+    return found.length == 1 ? found.single.address : null;
+  }
+
+  /// The model's reading of [text] (CommandUnderstanding), or null when
+  /// there is no model (no key, no answer in time, no JSON): the rules
+  /// decide then, as before.
+  Future<_Understood?> _understandFirst(
+    String text,
+    String lang,
+    AssistantInputSource source,
+  ) async {
+    if (source == AssistantInputSource.automated) return null;
+    // A story or a question («как купить SOL?», «я вчера отправил маме 5
+    // долларов») never becomes a money action, whoever read it: the rules
+    // and the conversation answer it as before, without an extra request.
+    if (IntentParser.isConversational(text) &&
+        !IntentParser.isActionRequest(text)) {
+      return null;
+    }
+    final raw = await _openai.understandCommand(text,
+        systemPrompt:
+            UnderstoodCommand.systemPrompt(_understandingContext()));
+    if (raw == null) return null;
+    final cmd = UnderstoodCommand.fromJson(raw);
+    if (cmd == null) return null;
+    _log.i('[Understand] action=${cmd.action.name}'
+        '${cmd.fillWindow ? ' fillWindow' : ''}');
+
+    switch (cmd.action) {
+      case UnderstoodAction.question:
+        return const _Understood();
+      case UnderstoodAction.unclear:
+        final ask = cmd.ask;
+        if (ask == null) return const _Understood();
+        return _Understood(
+            response: AssistantResponse.info(ask, speechText: ask));
+      case UnderstoodAction.app:
+        final command = cmd.command;
+        if (command == null) return const _Understood();
+        return _Understood(command: command);
+      case UnderstoodAction.swap:
+      case UnderstoodAction.send:
+      case UnderstoodAction.buy:
+      case UnderstoodAction.sell:
+        break;
+    }
+
+    // «Советник» only advises (D2): no quote, no window, the refusal.
+    if (AiControlService.instance.settings.mode == AiMode.manual) {
+      return _Understood(response: _manualExecutionBlockedResponse(lang));
+    }
+
+    switch (cmd.action) {
+      case UnderstoodAction.buy:
+      case UnderstoodAction.sell:
+        return _Understood(trade: _modelTrade(cmd, text));
+      case UnderstoodAction.send:
+        return _Understood(
+            intent: await _modelSend(cmd, text), fillWindow: cmd.fillWindow);
+      default:
+        return _modelSwap(cmd, text, lang);
+    }
+  }
+
+  /// What the model read from [text] ([_understandFirst]); null = no model.
+  @visibleForTesting
+  Future<
+      ({
+        IntentData? intent,
+        IntentData? trade,
+        String? command,
+        String? answer,
+        bool fillWindow,
+        String? preface,
+      })?> readForTest(String text,
+      {AssistantInputSource source = AssistantInputSource.voice,
+      String lang = 'ru'}) async {
+    final r = await _understandFirst(text, lang, source);
+    if (r == null) return null;
+    return (
+      intent: r.intent,
+      trade: r.trade,
+      command: r.command,
+      answer: r.response?.message,
+      fillWindow: r.fillWindow,
+      preface: r.preface,
+    );
+  }
+
+  /// A buy or a sell the model read, in the trade resolver's shape.
+  IntentData _modelTrade(UnderstoodCommand cmd, String text) {
+    String? symbol = cmd.token;
+    if (symbol == null || symbol.isEmpty) {
+      symbol = ScreenContextService.instance.focusedSymbol;
+    }
+    if (symbol != null && !MarketVoiceBrain.isValidToken(symbol)) {
+      symbol = null;
+    }
+    final (amount, isQuantity) = switch (cmd.amountIs) {
+      UnderstoodAmount.all => (-1.0, true),
+      UnderstoodAmount.half => (-0.5, true),
+      UnderstoodAmount.quantity => (cmd.amount, true),
+      _ => (cmd.amount, false),
+    };
+    return IntentData(
+      type: cmd.action == UnderstoodAction.sell
+          ? IntentType.sellAsset
+          : IntentType.buyAsset,
+      rawInput: text,
+      tokenSymbol: symbol?.toUpperCase(),
+      amount: amount,
+      isQuantity: isQuantity,
+    );
+  }
+
+  /// A transfer the model read. Dollars are the dollar coin held
+  /// ([_dollarCoin]) or, for another coin, its amount at today's price.
+  Future<IntentData> _modelSend(UnderstoodCommand cmd, String text) async {
+    var token = cmd.token == null
+        ? null
+        : TokenSymbolNormalizer.normalize(cmd.token!).toUpperCase();
+    var amount = cmd.amount;
+    if (cmd.amountIs == UnderstoodAmount.usd && amount != null) {
+      if (token == null || _stableSymbols.contains(token)) {
+        token ??= 'USDT';
+      } else {
+        final price = _payingValueUsd(token, 1);
+        amount = price == null || price <= 0 ? null : amount / price;
+      }
+    }
+    final intent = IntentData(
+      type: IntentType.sendAsset,
+      rawInput: text,
+      tokenSymbol: token,
+      amount: amount,
+      toAddress: _modelRecipient(cmd.recipient, text),
+    );
+    return _dollarCoin(_resolveAddressBookRecipient(intent));
+  }
+
+  /// A swap the model read. A coin left out while the swap window is open
+  /// is the one selected there. An amount to RECEIVE becomes the amount to
+  /// pay from a live quote ([GuardianExecutionController.payAmountForReceive]);
+  /// dollars become the paying coin's amount at today's price.
+  Future<_Understood> _modelSwap(
+      UnderstoodCommand cmd, String text, String lang) async {
+    final screen = ScreenContextService.instance;
+    final windowOpen = screen.activeModal == 'wallet_swap';
+    String? norm(String? s) => s == null || s.trim().isEmpty
+        ? null
+        : TokenSymbolNormalizer.normalize(s).trim().toUpperCase();
+    final pay = norm(cmd.pay) ??
+        (windowOpen ? norm(screen.selectedFromSymbol) : null);
+    final receive = norm(cmd.receive) ??
+        (windowOpen ? norm(screen.selectedToSymbol) : null);
+    var amount = cmd.amount;
+    String? preface;
+
+    if (amount != null && pay != null && cmd.amountIs == UnderstoodAmount.usd) {
+      if (!_stableSymbols.contains(pay)) {
+        final price = _payingValueUsd(pay, 1);
+        amount = price == null || price <= 0 ? null : amount / price;
+      }
+    } else if (amount != null && cmd.amountIs == UnderstoodAmount.receive) {
+      if (pay == null || receive == null) {
+        // Which coin pays is not known: the window asks for it.
+        amount = null;
+      } else {
+        final payAmount = await _payForReceive(pay, receive, amount);
+        if (payAmount == null) {
+          final msg = _tr(lang, 'asstExactReceiveNoQuote',
+              'I could not work out how much {pay} buys {amount} {receive}: '
+                  'no quote right now. Say how much {pay} to pay.',
+              {'pay': pay, 'receive': receive, 'amount': _fmtAmount(amount)});
+          return _Understood(
+              response: AssistantResponse.info(msg, speechText: msg));
+        }
+        preface = _tr(
+            lang,
+            'asstExactReceivePlan',
+            'To receive at least {amount} {receive}, {payAmount} {pay} is paid.',
+            {
+              'amount': _fmtAmount(amount),
+              'receive': receive,
+              'payAmount': _fmtAmount(payAmount),
+              'pay': pay,
+            });
+        amount = payAmount;
+      }
+    }
+
+    return _Understood(
+      intent: IntentData(
+        type: IntentType.swapAsset,
+        rawInput: text,
+        sourceTokenSymbol: pay,
+        targetTokenSymbol: receive,
+        amount: amount,
+        amountMode: AmountMode.exactIn,
+      ),
+      fillWindow: cmd.fillWindow,
+      preface: preface,
+    );
+  }
+
+  /// How much [pay] brings at least [receive] [target]: the first guess
+  /// from today's prices (1:1 without them), then live quotes.
+  Future<double?> _payForReceive(String pay, String target, double receive) {
+    final from = _resolveSwapSide(pay, paying: true);
+    final to = _resolveSwapSide(target, paying: false);
+    if (from == null || to == null) return Future.value();
+    final payUsd = _payingValueUsd(pay, 1);
+    final targetUsd = _payingValueUsd(target, 1);
+    final guess = payUsd != null && targetUsd != null && payUsd > 0
+        ? receive * targetUsd / payUsd
+        : receive;
+    return _controller.payAmountForReceive(
+      sourceTokenAddress: from.address,
+      sourceDecimals: from.decimals,
+      targetTokenAddress: to.address,
+      targetDecimals: to.decimals,
+      receive: receive,
+      firstGuess: guess,
+    );
+  }
+
+  /// A buy or a sell from the trade resolver or the model: «Советник»
+  /// refuses it, a missing amount or coin is asked for, then the exchange
+  /// order or the swap in the wallet.
+  Future<AssistantResponse> _runTradeIntent(
+    IntentData trade,
+    AssistantInputSource source,
+    String lang,
+  ) async {
+    // «Советник» only advises: it never asks for the amount or the coin
+    // as if it were going to act (D2).
+    if (trade.isExecutionIntent &&
+        AiControlService.instance.settings.mode == AiMode.manual) {
+      return _manualExecutionBlockedResponse(lang);
+    }
+    if (trade.amount == null) {
+      return AssistantResponse.info(
+        _tr(lang, 'asstAskAmount', 'Please specify the amount.'),
+        speechText: _tr(lang, 'asstAskAmountSpeech', 'Amount?'),
+      );
+    }
+    if (trade.tokenSymbol == null || trade.tokenSymbol!.isEmpty) {
+      return AssistantResponse.info(
+        _tr(lang, 'asstAskToken', 'Please specify the token.'),
+        speechText: _tr(lang, 'asstAskTokenSpeech', 'Token?'),
+      );
+    }
+    final symbol = trade.tokenSymbol!.toUpperCase();
+    final asset = MarketDataService.instance.cachedMarkets
+        .cast<MarketAsset?>()
+        .firstWhere((a) => a!.symbol.toUpperCase() == symbol,
+            orElse: () => null);
+    final isCexAsset = asset != null &&
+        const ['mexc', 'binance', 'gateio', 'okx']
+            .contains(asset.sourceId.toLowerCase());
+    if (isCexAsset) {
+      return _handleCexTradeIntent(trade, source, lang);
+    }
+    return _handleOnChainTradeIntent(trade, lang, source: source);
+  }
+
   static bool _isTransferCommand(String text) =>
       IntentParser.parse(text).type == IntentType.sendAsset;
 
@@ -2111,8 +2446,14 @@ class GuardianAssistantService {
       final msg = _tr(ru ? 'ru' : 'en', 'asstNothingDone', 'OK, nothing done.');
       return AssistantResponse.info(msg, speechText: msg);
     }
-    // A long message is a new request, not an answer.
+    // A long message is a new request, not an answer. So is a command of
+    // its own: «закинь на мой лвс один юсдт» after «По какой монете
+    // показать баланс?» is a transfer, not «USDT» (2026-12-14).
     if (lower.split(RegExp(r'\s+')).length > 6) return null;
+    if (IntentParser.isActionRequest(trimmed) ||
+        IntentParser.parse(trimmed).type != IntentType.unknown) {
+      return null;
+    }
 
     switch (pending.kind) {
       case _FollowUpKind.balance:
@@ -4880,6 +5221,9 @@ class GuardianAssistantService {
     String? languageCode,
     required AssistantInputSource source,
     required _TurnTrace turn,
+    // The model has already read this turn ([_understandFirst]): [input] is
+    // its plain command.
+    bool understood = false,
   }) async {
     final trimmed = input.trim();
     if (trimmed.isEmpty) {
@@ -4982,19 +5326,55 @@ class GuardianAssistantService {
       return _limitsStatusResponse(detectedLang);
     }
 
+    // «открой рынок», «перейди в чат», «зайди в мой счёт»: the whole message
+    // is "open <screen>" and nothing else. It opens at once, in every source,
+    // without waiting for the model.
+    if (!conversationOnly) {
+      final screen = _screenRequestResponse(expanded);
+      if (screen != null) return screen;
+    }
+
+    // ── The model reads the whole message first (CommandUnderstanding) ──────
+    // A transfer, a swap, a buy or a sell is taken as the model read it; any
+    // other request comes back as one plain command and runs through the
+    // rules below. No model (no key, no answer in time): the rules alone.
+    final reading = understood
+        ? null
+        : await _understandFirst(expanded, detectedLang, source);
+    if (reading != null) {
+      final answer = reading.response;
+      if (answer != null) return answer;
+      final command = reading.command;
+      if (command != null) {
+        return _processTurn(command,
+            languageCode: detectedLang,
+            source: source,
+            turn: turn,
+            understood: true);
+      }
+      final trade = reading.trade;
+      if (trade != null) {
+        return _runTradeIntent(trade, source, detectedLang);
+      }
+    }
+    final readIntent = reading?.intent;
+    final modelRead = understood || reading != null;
+
     // ── Amount Fast-Path: intercept "вставь 5" when a modal is open ────────
-    final amountFastResult = _tryAmountFastPath(
-      lower,
-      detectedLang,
-      conversationOnly: conversationOnly,
-    );
+    final amountFastResult = readIntent != null
+        ? null
+        : _tryAmountFastPath(
+            lower,
+            detectedLang,
+            conversationOnly: conversationOnly,
+          );
     if (amountFastResult != null) return amountFastResult;
 
     // ── Modal-open fast-path: intercept "открой отправку" BEFORE IntentParser ──
     // IntentParser would match 'отправ' → sendAsset (empty params) → orchestrate
     // would fail with "не удалось создать транзакцию". This fast-path dispatches
     // the actual UI commands and returns a friendly voice ack.
-    if (!conversationOnly) {
+    if (!conversationOnly && readIntent == null) {
       final modalOpenFastPath = _modalOpenFastPath(expanded, detectedLang);
       if (modalOpenFastPath != null) return modalOpenFastPath;
     }
@@ -5003,6 +5383,7 @@ class GuardianAssistantService {
     // path first refusal and, even if live portfolio data is unavailable,
     // never coerce the question through the buy/sell-only trade resolver.
     final isVoiceBalanceRead = source == AssistantInputSource.voice &&
+        readIntent == null &&
         _isExplicitBalanceReadQuestion(expanded);
     if (isVoiceBalanceRead) {
       final balanceFastPath =
@@ -5010,13 +5391,6 @@ class GuardianAssistantService {
       if (balanceFastPath != null) return balanceFastPath;
     }
 
-    // «открой рынок», «перейди в чат», «зайди в мой счёт»: the whole message
-    // is "open <screen>" and nothing else. It opens at once, in every source,
-    // without waiting for the online trade resolver (up to 2.5 s).
-    if (!conversationOnly) {
-      final screen = _screenRequestResponse(expanded);
-      if (screen != null) return screen;
-    }
 
     // ── Primary OpenAI & Local Fallback voice/chat trade intent pipeline ──────
     // Never for a story or a question ("Я вчера купил BTC на 10$", "Не знаю,
@@ -5030,7 +5404,11 @@ class GuardianAssistantService {
     // A transfer («переведи на мой адрес, мой LVS, $1») is no exchange
     // trade: the trade resolver read the contact's name as a coin and asked
     // which token to buy. It goes on to the send path below.
-    if (isVoiceOrChat && !isVoiceBalanceRead && !_isTransferCommand(expanded)) {
+    // The model that read the whole message said it is no buy or sell.
+    if (isVoiceOrChat &&
+        !modelRead &&
+        !isVoiceBalanceRead &&
+        !_isTransferCommand(expanded)) {
       IntentData? resolvedTradeIntent;
       bool hasTradeIntent = false;
 
@@ -5104,57 +5482,17 @@ class GuardianAssistantService {
       }
 
       if (hasTradeIntent && resolvedTradeIntent != null) {
-        // «Советник» only advises: it never asks for the amount or the coin
-        // as if it were going to act (D2).
-        if (resolvedTradeIntent.isExecutionIntent &&
-            AiControlService.instance.settings.mode == AiMode.manual) {
-          return _manualExecutionBlockedResponse(detectedLang);
-        }
-
-        // Missing amount prompt
-        if (resolvedTradeIntent.amount == null) {
-          return AssistantResponse.info(
-            _tr(detectedLang, 'asstAskAmount', 'Please specify the amount.'),
-            speechText: _tr(detectedLang, 'asstAskAmountSpeech', 'Amount?'),
-          );
-        }
-
-        // Missing token symbol prompt
-        if (resolvedTradeIntent.tokenSymbol == null ||
-            resolvedTradeIntent.tokenSymbol!.isEmpty) {
-          return AssistantResponse.info(
-            _tr(detectedLang, 'asstAskToken', 'Please specify the token.'),
-            speechText: _tr(detectedLang, 'asstAskTokenSpeech', 'Token?'),
-          );
-        }
-
-        final symbol = resolvedTradeIntent.tokenSymbol!.toUpperCase();
-        final markets = MarketDataService.instance.cachedMarkets;
-        final asset = markets.cast<MarketAsset?>().firstWhere(
-              (a) => a!.symbol.toUpperCase() == symbol,
-              orElse: () => null,
-            );
-        final isCexAsset = asset != null &&
-            const ['mexc', 'binance', 'gateio', 'okx']
-                .contains(asset.sourceId.toLowerCase());
-
-        if (isCexAsset) {
-          return await _handleCexTradeIntent(
-              resolvedTradeIntent, source, detectedLang);
-        } else {
-          return await _handleOnChainTradeIntent(
-            resolvedTradeIntent,
-            detectedLang,
-            source: source,
-          );
-        }
+        return _runTradeIntent(resolvedTradeIntent, source, detectedLang);
       }
     }
 
-    final parsedIntent = await _dollarCoin(
-        _resolveAddressBookRecipient(IntentParser.parse(expanded)));
+    // The model's transfer or swap, else the rules' reading.
+    final parsedIntent = readIntent ??
+        await _dollarCoin(
+            _resolveAddressBookRecipient(IntentParser.parse(expanded)));
 
-    if (parsedIntent.type != IntentType.unknown && !conversationOnly) {
+    if (parsedIntent.type != IntentType.unknown &&
+        (!conversationOnly || readIntent != null)) {
       if (parsedIntent.isExecutionIntent &&
           AiControlService.instance.settings.mode == AiMode.manual) {
         return _manualExecutionBlockedResponse(detectedLang);
@@ -5205,36 +5543,49 @@ class GuardianAssistantService {
       // SwapVoiceOrchestrator is async → cannot go through _fallbackUiCommandsForIntent()
       // which is sync. Intercept here, before the generic command pipeline.
       if (parsedIntent.type == IntentType.swapAsset) {
+        // «Чтобы получить не меньше 1 USDC, нужно отдать 1.0063 USDT.»
+        final swapPreface = reading?.preface;
         // «Автономный»: a swap with both tokens and the amount runs through
         // the gate (voice / market chat) or comes back as a preview card
         // the chat carries out (general chat), without opening the window.
         // A token it cannot resolve reliably opens the prefilled window.
-        if (AiControlService.instance.settings.mode == AiMode.fullAutonomy &&
+        // «Поставь…» with the swap window open only fills it.
+        if (reading?.fillWindow != true &&
+            AiControlService.instance.settings.mode == AiMode.fullAutonomy &&
             source != AssistantInputSource.automated &&
             _isHeadlessCandidate(parsedIntent)) {
           final preview = await _buildSwapPreview(parsedIntent);
           if (preview != null) {
             if (_runsHeadless(source)) {
               return _headlessFromPreview(preview,
-                  source: source, lang: detectedLang, intent: parsedIntent);
+                  source: source,
+                  lang: detectedLang,
+                  intent: parsedIntent,
+                  preface: swapPreface);
             }
             if (preview.type != ResponseType.preview) {
               // Refused (limits, policy, no route): the reason, never a
               // window around it.
-              return _refusalFrom(preview, detectedLang);
+              return _refusalFrom(preview, detectedLang,
+                  preface: swapPreface);
             }
             // No USD value: the user confirms it in the prefilled window
             // (D17).
-            final window =
-                _chatUnknownValueWindow(preview, parsedIntent, detectedLang);
+            final window = _chatUnknownValueWindow(
+                preview, parsedIntent, detectedLang,
+                preface: swapPreface);
             if (window != null) return window;
-            return _enhanceForVoice(preview, languageCode: detectedLang);
+            return _enhanceForVoice(preview,
+                languageCode: detectedLang,
+                displayPreface: swapPreface,
+                speechPreface: swapPreface);
           }
         }
         // The prefilled window: «Ручной», or «Автономный» when the AI cannot
         // carry the swap out itself (D17) — never around «AI Мандат» or a
         // limit (D6): the window is the user's own and checks neither.
-        return _swapWindowResponse(parsedIntent, detectedLang, source);
+        return _swapWindowResponse(parsedIntent, detectedLang, source,
+            preface: swapPreface);
       }
 
       // «Автономный»: a transfer with a recipient and an amount is carried
@@ -5242,7 +5593,11 @@ class GuardianAssistantService {
       // chat, as the preview card in the general chat — so the send window
       // is decided against BEFORE anything is dispatched (C11). A revoke
       // never runs this way (C12).
+      // «Поставь…» with the send window open only fills it.
+      final fillSendWindow = reading?.fillWindow == true &&
+          ScreenContextService.instance.activeModal == 'wallet_send';
       final aiRunsSend = parsedIntent.type == IntentType.sendAsset &&
+          !fillSendWindow &&
           AiControlService.instance.settings.mode == AiMode.fullAutonomy &&
           source != AssistantInputSource.automated &&
           _isHeadlessCandidate(parsedIntent);
@@ -5255,7 +5610,7 @@ class GuardianAssistantService {
       // fields come from the fallback commands below, as before.
       final sendInWindow = parsedIntent.type == IntentType.sendAsset &&
           !aiRunsSend &&
-          _showsNoPreviewCard(source) &&
+          (_showsNoPreviewCard(source) || fillSendWindow) &&
           _isHeadlessCandidate(parsedIntent);
 
       final parsedCommands = (aiRunsSend || sendInWindow)
@@ -7868,6 +8223,38 @@ class GuardianAssistantService {
 
 /// Per-turn trace for [GuardianAssistantService.process]: whether the LLM
 /// was asked (it keeps its own history of that turn).
+/// What the model read from a turn ([GuardianAssistantService._understandFirst]).
+/// Nothing set: a question (or nothing to act on) — the rules answer as
+/// before, without asking the trade resolver again.
+class _Understood {
+  /// Said at once: a question back, or why an amount could not be worked out.
+  final AssistantResponse? response;
+
+  /// A transfer or a swap, in place of the rules' reading.
+  final IntentData? intent;
+
+  /// A buy or a sell.
+  final IntentData? trade;
+
+  /// Another request in plain words: the turn runs again on it.
+  final String? command;
+
+  /// Only fill the open window, do not carry the operation out.
+  final bool fillWindow;
+
+  /// Said before the result («Чтобы получить не меньше 1 USDC, …»).
+  final String? preface;
+
+  const _Understood({
+    this.response,
+    this.intent,
+    this.trade,
+    this.command,
+    this.fillWindow = false,
+    this.preface,
+  });
+}
+
 class _TurnTrace {
   static const Symbol zoneKey = #guardianAssistantTurn;
 

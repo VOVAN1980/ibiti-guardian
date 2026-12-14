@@ -1,3 +1,5 @@
+import 'package:ibiti_guardian/config/official_swap_routers.dart'
+    as routers;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,8 +15,6 @@ import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/policy/delegation_controller.dart';
 import 'package:ibiti_guardian/services/policy/policy_profile_store.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
-import 'package:ibiti_guardian/services/swap/sunswap_provider.dart'
-    show sunswapV2Router;
 import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/services/vault/ibiti_vault_service.dart';
 import 'package:ibiti_guardian/utils/address_key.dart';
@@ -294,22 +294,9 @@ class AiActionGate {
   /// decision is [AiGateDecision.interrupted].
   static const Duration cardTimeout = Duration(minutes: 2);
 
-  /// Official swap routers count as trusted contracts for AI swaps, so
-  /// Autonomous swaps work in the STRICT profile too.
-  static const List<String> _officialSwapRouters = [
-    // 0x AllowanceHolder (Cancun chains: Ethereum, BSC, Polygon, Base,
-    // Arbitrum, Optimism, Avalanche, …) — the swap's `to` and the spender.
-    '0x0000000000001fF3684f28c67538d4D072C22734',
-    // 0x AllowanceHolder (Shanghai chains).
-    '0x0000000000005E88410CcDFaDe4a5EfaE4b49562',
-    // 0x Exchange Proxy (v1).
-    '0xDef1C0ded9bec7F1a1670819833240f027b25EfF',
-    // Jupiter: the quote's router marker and the v6 aggregator program.
-    'jupiter_v2',
-    'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4',
-    // SunSwap V2 router (Tron).
-    sunswapV2Router,
-  ];
+  // Official swap routers (config/official_swap_routers.dart) count as
+  // trusted contracts for AI swaps, so Autonomous swaps work in the STRICT
+  // profile too.
 
   static const Set<AiActionKind> _routerKinds = {
     AiActionKind.onChainSwap,
@@ -873,12 +860,10 @@ class AiActionGate {
     return _routerKinds.contains(s.kind) && isOfficialSwapRouter(to);
   }
 
-  /// 0x AllowanceHolder / Exchange Proxy, Jupiter, SunSwap.
-  static bool isOfficialSwapRouter(String address) {
-    final a = address.trim();
-    if (a.isEmpty) return false;
-    return _officialSwapRouters.any((r) => AddressKey.same(r, a));
-  }
+  /// 0x AllowanceHolder / Exchange Proxy, Jupiter, SunSwap
+  /// ([officialSwapRouters]).
+  static bool isOfficialSwapRouter(String address) =>
+      routers.isOfficialSwapRouter(address);
 
   // ── Rules ──────────────────────────────────────────────────────────────────
 

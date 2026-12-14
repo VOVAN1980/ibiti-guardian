@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:ibiti_guardian/models/intent_data.dart';
 import 'package:ibiti_guardian/models/transaction_request.dart';
@@ -639,6 +641,74 @@ class GuardianExecutionController {
     String chainKey,
   ) {
     return _orchestrateSwap(intent, chainKeyOverride: chainKey);
+  }
+
+  /// «Обменяй USDT на USDC, чтобы получить 1 USDC»: how much of the paying
+  /// token brings at least [receive] of the target after slippage, from
+  /// live quotes on the active network. The swap itself stays one with the
+  /// amount to pay (Gate 1b): every limit values the paying side. Starts
+  /// from [firstGuess] and corrects it by the quoted rate, at most three
+  /// quotes. Null when no quote can be had or [receive] is not reached.
+  Future<double?> payAmountForReceive({
+    required String sourceTokenAddress,
+    required int sourceDecimals,
+    required String targetTokenAddress,
+    required int targetDecimals,
+    required double receive,
+    required double firstGuess,
+    int? slippageBps,
+  }) async {
+    if (!_wallet.isConnected) return null;
+    if (!receive.isFinite || receive <= 0) return null;
+    if (!firstGuess.isFinite || firstGuess <= 0) return null;
+    final chainKey = _wallet.chainKey;
+    final chain = PrivyChainRegistry.getChain(chainKey);
+    final provider = _swapProviderForChain(chainKey);
+    final slippage = (slippageBps ?? SwapSlippagePolicy.defaultBps)
+        .clamp(0, SwapSlippagePolicy.maxBps);
+    // Paying amounts are rounded UP to this many decimals.
+    final places = sourceDecimals < 8 ? sourceDecimals : 8;
+    double roundUp(double v) {
+      final f = math.pow(10, places).toDouble();
+      return (v * f).ceil() / f;
+    }
+
+    double fromUnits(BigInt raw, int decimals) =>
+        raw.toDouble() / math.pow(10, decimals).toDouble();
+
+    var pay = roundUp(firstGuess);
+    double? enough;
+    for (var i = 0; i < 3; i++) {
+      final raw =
+          NativeTransactionBuilder.toWeiFromDouble(pay, decimals: sourceDecimals);
+      if (raw <= BigInt.zero) return null;
+      final QuoteResponse quote;
+      try {
+        quote = await provider.getQuote(QuoteRequest(
+          sourceTokenAddress: sourceTokenAddress,
+          targetTokenAddress: targetTokenAddress,
+          amount: raw,
+          amountMode: AmountMode.exactIn,
+          slippageBps: slippage,
+          chainId: chain.evmChainId ?? 56,
+          userAddress: _wallet.address,
+        ));
+      } catch (e) {
+        _log.w('payAmountForReceive: no quote: $e');
+        return enough;
+      }
+      final minOut = fromUnits(quote.minOutputAmount, targetDecimals);
+      if (!minOut.isFinite || minOut <= 0) return enough;
+      if (minOut >= receive) {
+        enough = enough == null || pay < enough ? pay : enough;
+        // Within 1% over: close enough, never pay more for nothing.
+        if (minOut <= receive * 1.01) return enough;
+      }
+      final next = roundUp(pay * receive / minOut * 1.0005);
+      if (next == pay) return enough;
+      pay = next;
+    }
+    return enough;
   }
 
   // ── Phase 6 Orchestration Pipeline ────────────────────────────────────────────────────────

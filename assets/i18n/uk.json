@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "Підтверджено. Введіть PIN-код на екрані.",
   "asstReviewConfirm": "Перевірте операцію та підтвердьте її.",
   "asstReviewConfirmSpeech": "Перевірте операцію на екрані та підтвердьте її.",
+  "asstExactReceivePlan": "Щоб отримати не менше {amount} {receive}, треба віддати {payAmount} {pay}.",
+  "asstExactReceiveNoQuote": "Не вдалося порахувати, скільки {pay} потрібно за {amount} {receive}: зараз немає котирування. Скажіть, скільки {pay} віддати.",
   "asstCardCancelled": "Скасовано. Нічого не виконано.",
   "asstGreeting": "Привіт. Чим допомогти?",
   "asstAskAmount": "Вкажіть, будь ласка, суму.",

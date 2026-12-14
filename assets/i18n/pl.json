@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "Potwierdzono. Wpisz PIN na ekranie.",
   "asstReviewConfirm": "Sprawdź i potwierdź tę operację.",
   "asstReviewConfirmSpeech": "Sprawdź operację na ekranie i potwierdź ją.",
+  "asstExactReceivePlan": "Aby otrzymać co najmniej {amount} {receive}, trzeba zapłacić {payAmount} {pay}.",
+  "asstExactReceiveNoQuote": "Nie udało się policzyć, ile {pay} trzeba za {amount} {receive}: teraz brak notowania. Powiedz, ile {pay} zapłacić.",
   "asstCardCancelled": "Anulowano. Nic nie zostało wykonane.",
   "asstGreeting": "Cześć. W czym mogę pomóc?",
   "asstAskAmount": "Podaj kwotę.",

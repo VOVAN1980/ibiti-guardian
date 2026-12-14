@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "Đã xác nhận. Hãy nhập mã PIN trên màn hình.",
   "asstReviewConfirm": "Hãy kiểm tra và xác nhận giao dịch này.",
   "asstReviewConfirmSpeech": "Hãy kiểm tra giao dịch trên màn hình và xác nhận.",
+  "asstExactReceivePlan": "Để nhận ít nhất {amount} {receive}, cần trả {payAmount} {pay}.",
+  "asstExactReceiveNoQuote": "Không tính được cần bao nhiêu {pay} để có {amount} {receive}: hiện chưa có báo giá. Hãy nói trả bao nhiêu {pay}.",
   "asstCardCancelled": "Đã hủy. Không có gì được thực hiện.",
   "asstGreeting": "Xin chào. Tôi có thể giúp gì cho bạn?",
   "asstAskAmount": "Vui lòng cho biết số tiền.",

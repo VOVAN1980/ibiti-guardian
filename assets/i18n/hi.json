@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "पुष्टि हो गई। स्क्रीन पर अपना PIN डालें।",
   "asstReviewConfirm": "इस लेनदेन की जाँच करें और पुष्टि करें।",
   "asstReviewConfirmSpeech": "स्क्रीन पर लेनदेन जाँचें और पुष्टि करें।",
+  "asstExactReceivePlan": "कम से कम {amount} {receive} पाने के लिए {payAmount} {pay} देना होगा।",
+  "asstExactReceiveNoQuote": "{amount} {receive} के लिए कितना {pay} चाहिए, यह गणना नहीं हो सकी: अभी कोई कोटेशन नहीं है। बताइए कितना {pay} देना है।",
   "asstCardCancelled": "रद्द किया गया। कुछ नहीं किया गया।",
   "asstGreeting": "नमस्ते। मैं कैसे मदद करूँ?",
   "asstAskAmount": "कृपया राशि बताएँ।",

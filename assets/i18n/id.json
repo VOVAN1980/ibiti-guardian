@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "Dikonfirmasi. Masukkan PIN Anda di layar.",
   "asstReviewConfirm": "Periksa dan konfirmasi transaksi ini.",
   "asstReviewConfirmSpeech": "Periksa transaksi di layar lalu konfirmasi.",
+  "asstExactReceivePlan": "Untuk menerima setidaknya {amount} {receive}, dibayar {payAmount} {pay}.",
+  "asstExactReceiveNoQuote": "Saya tidak bisa menghitung berapa {pay} untuk {amount} {receive}: belum ada kuotasi. Sebutkan berapa {pay} yang dibayar.",
   "asstCardCancelled": "Dibatalkan. Tidak ada yang dilakukan.",
   "asstGreeting": "Hai. Ada yang bisa saya bantu?",
   "asstAskAmount": "Silakan sebutkan jumlahnya.",

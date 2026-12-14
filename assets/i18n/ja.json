@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "確定しました。画面で PIN を入力してください。",
   "asstReviewConfirm": "この取引を確認して承認してください。",
   "asstReviewConfirmSpeech": "画面で取引を確認して承認してください。",
+  "asstExactReceivePlan": "{amount} {receive} 以上を受け取るには、{payAmount} {pay} を支払います。",
+  "asstExactReceiveNoQuote": "{amount} {receive} に必要な {pay} の量を計算できませんでした（現在見積もりがありません）。支払う {pay} の量を教えてください。",
   "asstCardCancelled": "キャンセルしました。何も実行していません。",
   "asstGreeting": "こんにちは。何をお手伝いしましょうか？",
   "asstAskAmount": "金額を指定してください。",

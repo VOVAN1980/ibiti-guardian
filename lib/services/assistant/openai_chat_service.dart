@@ -1118,6 +1118,73 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
     }
   }
 
+  /// Timeout of [understandCommand]: past it the rules decide.
+  static const _understandTimeout = Duration(seconds: 5);
+
+  /// The last [turns] exchanges, one short line each, for the command
+  /// reader's context.
+  List<String> recentTurnLines({int turns = 3}) {
+    final lines = <String>[];
+    final start = (_history.length - turns * 2).clamp(0, _history.length);
+    for (final m in _history.sublist(start)) {
+      var text = (m['content'] ?? '').toString();
+      // The model's own turns are stored as its JSON reply.
+      if (m['role'] == 'assistant') {
+        try {
+          final decoded = jsonDecode(text);
+          if (decoded is Map && decoded['displayMessage'] is String) {
+            text = decoded['displayMessage'] as String;
+          }
+        } catch (_) {}
+      }
+      text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (text.length > 200) text = '${text.substring(0, 200)}…';
+      lines.add('${m['role'] == 'user' ? 'owner' : 'assistant'}: $text');
+    }
+    return lines;
+  }
+
+  /// The one command [input] asks for, read by [chatModel] with
+  /// [systemPrompt] (CommandUnderstanding). Null when there is no key, no
+  /// answer in time or no JSON: the rules decide then.
+  Future<Map<String, dynamic>?> understandCommand(
+    String input, {
+    required String systemPrompt,
+  }) async {
+    await init();
+    if (_apiKey == null) return null;
+    final started = DateTime.now();
+    try {
+      final response = await _postChat(
+        buildChatRequestBody(
+          messages: [
+            {'role': 'system', 'content': systemPrompt},
+            {'role': 'user', 'content': input},
+          ],
+          temperature: 0.0,
+          maxTokens: 200,
+        ),
+        _understandTimeout,
+      );
+      _log.i('[AiLatency] understand ms='
+          '${DateTime.now().difference(started).inMilliseconds}');
+      if (response.statusCode != 200) return null;
+      final body = jsonDecode(response.body);
+      final content = body['choices'][0]['message']['content'];
+      if (content is! String) return null;
+      try {
+        return Map<String, dynamic>.from(jsonDecode(content) as Map);
+      } catch (_) {
+        final jsonStr = _extractBalancedJson(content);
+        if (jsonStr == null) return null;
+        return Map<String, dynamic>.from(jsonDecode(jsonStr) as Map);
+      }
+    } catch (e) {
+      _log.w('understandCommand: $e');
+      return null;
+    }
+  }
+
   /// Extracts the outermost balanced `{...}` JSON block from [text].
   ///
   /// Unlike a greedy regex (`\{.*\}`), this tracks brace depth and respects

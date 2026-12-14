@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "تم التأكيد. أدخل رمز PIN على الشاشة.",
   "asstReviewConfirm": "راجع هذه العملية وأكّدها.",
   "asstReviewConfirmSpeech": "راجع العملية على الشاشة وأكّدها.",
+  "asstExactReceivePlan": "لاستلام {amount} {receive} على الأقل، يُدفع {payAmount} {pay}.",
+  "asstExactReceiveNoQuote": "تعذّر حساب كمية {pay} اللازمة للحصول على {amount} {receive}: لا يوجد عرض سعر الآن. قل كم {pay} تدفع.",
   "asstCardCancelled": "تم الإلغاء. لم يُنفَّذ أي شيء.",
   "asstGreeting": "مرحبًا. كيف يمكنني المساعدة؟",
   "asstAskAmount": "يُرجى تحديد المبلغ.",

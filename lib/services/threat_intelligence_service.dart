@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:http/http.dart' as http;
+import 'package:ibiti_guardian/config/official_swap_routers.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 
 enum ThreatCategory {
@@ -42,7 +43,8 @@ class ThreatRecord {
 /// [check] asks the feed (answers are kept for a day); [lookup] is the
 /// instant, offline view of what was already learned, for code that cannot
 /// wait. If the feed does not answer, nothing is flagged: a feed outage never
-/// blocks the wallet, the other Guardian checks still run.
+/// blocks the wallet, the other Guardian checks still run. The wallet's own
+/// swap routers ([officialSwapRouters]) are never flagged.
 class ThreatIntelligenceService {
   static final ThreatIntelligenceService instance =
       ThreatIntelligenceService._internal();
@@ -96,7 +98,7 @@ class ThreatIntelligenceService {
 
   /// Instant answer from what is already known (no network).
   ThreatRecord? lookup(int chainId, String address, {String? chainKey}) {
-    if (address.isEmpty) return null;
+    if (address.isEmpty || isOfficialSwapRouter(address)) return null;
     final chain = feedChain(chainId, chainKey);
     if (chain != null) {
       final hit = _cache[_key(chain, address)];
@@ -118,6 +120,9 @@ class ThreatIntelligenceService {
     if (chain == null || address.trim().isEmpty || !_networkAllowed) {
       return null;
     }
+    // The wallet's own swap routers: the feed reports the 0x AllowanceHolder
+    // as phishing (drainers route through it too), which blocked every swap.
+    if (isOfficialSwapRouter(address)) return null;
     final key = _key(chain, address.trim());
     final cached = _cache[key];
     if (cached != null && DateTime.now().difference(cached.at) < _cacheFor) {

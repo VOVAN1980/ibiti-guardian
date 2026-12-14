@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "Onaylandı. PIN'inizi ekranda girin.",
   "asstReviewConfirm": "Bu işlemi kontrol edip onaylayın.",
   "asstReviewConfirmSpeech": "İşlemi ekranda kontrol edip onaylayın.",
+  "asstExactReceivePlan": "En az {amount} {receive} almak için {payAmount} {pay} ödenir.",
+  "asstExactReceiveNoQuote": "{amount} {receive} için ne kadar {pay} gerektiğini hesaplayamadım: şu an fiyat teklifi yok. Ne kadar {pay} ödeneceğini söyleyin.",
   "asstCardCancelled": "İptal edildi. Hiçbir şey yapılmadı.",
   "asstGreeting": "Merhaba. Nasıl yardımcı olabilirim?",
   "asstAskAmount": "Lütfen tutarı belirtin.",

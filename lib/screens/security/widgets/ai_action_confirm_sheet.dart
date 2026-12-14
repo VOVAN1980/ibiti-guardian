@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:ibiti_guardian/config/official_swap_routers.dart';
 import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
@@ -152,7 +153,8 @@ class _AiActionConfirmSheetState extends State<AiActionConfirmSheet> {
       case 'gate.io':
         return 'Gate.io';
       default:
-        return venue.trim();
+        // An official swap router by its service's name («0x»).
+        return swapRouterName(venue) ?? venue.trim();
     }
   }
 

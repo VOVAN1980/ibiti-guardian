@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "Подтверждено. Введите ПИН-код на экране.",
   "asstReviewConfirm": "Проверьте операцию и подтвердите её.",
   "asstReviewConfirmSpeech": "Проверьте операцию на экране и подтвердите её.",
+  "asstExactReceivePlan": "Чтобы получить не меньше {amount} {receive}, нужно отдать {payAmount} {pay}.",
+  "asstExactReceiveNoQuote": "Не получилось посчитать, сколько {pay} нужно за {amount} {receive}: сейчас нет котировки. Скажите, сколько {pay} отдать.",
   "asstCardCancelled": "Отменено. Ничего не выполнено.",
   "asstGreeting": "Привет. Чем помочь?",
   "asstAskAmount": "Укажите сумму.",

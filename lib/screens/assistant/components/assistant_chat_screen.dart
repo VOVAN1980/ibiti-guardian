@@ -83,6 +83,14 @@ class _ChatMessage {
 
   /// True when this message carries a live tx status card.
   bool get isTxStatus => txHash != null && txStatusStream != null;
+
+  /// The same text without its operation card: declined, nothing to confirm.
+  _ChatMessage withoutCard() => _ChatMessage(
+        text: text,
+        role: role,
+        responseType: ResponseType.info,
+        detail: detail,
+      );
 }
 
 enum _AssistantLoadType { instant, light, heavy }
@@ -327,6 +335,23 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
         Future.microtask(() => _autoExecuteResponse(response));
       }
     }
+  }
+
+  /// «Отклонить и отменить» on an operation card: the card goes (no
+  /// Confirm left behind) and the chat says nothing was done. It used to
+  /// only reset the orb, so the card stayed as if nothing was pressed.
+  void _declinePreview(_ChatMessage msg) {
+    final i = _messages.indexOf(msg);
+    setState(() {
+      if (i >= 0) _messages[i] = msg.withoutCard();
+      _coreState = AICoreState.idle;
+    });
+    _addMessage(_ChatMessage(
+      text: LocalizationService.instance
+          .t('asstCardCancelled', {'default': 'Cancelled. Nothing was done.'}),
+      role: _MessageRole.assistant,
+      responseType: ResponseType.info,
+    ));
   }
 
   bool get _isFullAutonomyMode =>
@@ -990,7 +1015,7 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
                   rpc: stepIndex == 0 ? null : msg.fullResponse!.rpcSimulation,
                 );
               },
-              onCancel: () => setState(() => _coreState = AICoreState.idle),
+              onCancel: () => _declinePreview(msg),
             ),
           ] else if (msg.isPreview) ...[
             const SizedBox(height: 12),
@@ -1006,7 +1031,7 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
                 policy: msg.fullResponse!.policy,
                 rpc: msg.fullResponse!.rpcSimulation,
               ),
-              onCancel: () => setState(() => _coreState = AICoreState.idle),
+              onCancel: () => _declinePreview(msg),
             ),
           ],
         ],

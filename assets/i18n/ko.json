@@ -1892,6 +1892,8 @@
   "asstCardConfirmed": "확인되었습니다. 화면에서 PIN을 입력하세요.",
   "asstReviewConfirm": "이 거래를 확인하고 승인하세요.",
   "asstReviewConfirmSpeech": "화면에서 거래를 확인하고 승인하세요.",
+  "asstExactReceivePlan": "최소 {amount} {receive}를 받으려면 {payAmount} {pay}를 지불합니다.",
+  "asstExactReceiveNoQuote": "{amount} {receive}에 필요한 {pay} 양을 계산하지 못했습니다: 지금 시세가 없습니다. 지불할 {pay} 양을 말씀해 주세요.",
   "asstCardCancelled": "취소했습니다. 아무것도 실행하지 않았습니다.",
   "asstGreeting": "안녕하세요. 무엇을 도와드릴까요?",
   "asstAskAmount": "금액을 지정해 주세요.",
