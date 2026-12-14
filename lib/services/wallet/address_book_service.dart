@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:ibiti_guardian/services/localization_service.dart';
 import 'package:ibiti_guardian/utils/guardian_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ibiti_guardian/utils/address_key.dart';
@@ -72,8 +73,8 @@ class AddressBookService extends ChangeNotifier {
     }
   }
 
-  int _indexOf(String address) => _entries
-      .indexWhere((e) => AddressKey.same(e.address, address));
+  int _indexOf(String address) =>
+      _entries.indexWhere((e) => AddressKey.same(e.address, address));
 
   /// Adds [address] under [label]. If the address is already in the book,
   /// it gets the new name instead of a second copy.
@@ -81,7 +82,8 @@ class AddressBookService extends ChangeNotifier {
     await _ready;
     final idx = _indexOf(address);
     if (idx >= 0) {
-      _entries[idx] = AddressEntry(label: label, address: _entries[idx].address);
+      _entries[idx] =
+          AddressEntry(label: label, address: _entries[idx].address);
     } else {
       _entries.insert(0, AddressEntry(label: label, address: address));
     }
@@ -102,8 +104,7 @@ class AddressBookService extends ChangeNotifier {
 
   Future<void> remove(String address) async {
     await _ready;
-    _entries
-        .removeWhere((e) => AddressKey.same(e.address, address));
+    _entries.removeWhere((e) => AddressKey.same(e.address, address));
     notifyListeners();
     await _save();
   }
@@ -123,6 +124,34 @@ class AddressEntry {
   final String label;
   final String address;
   const AddressEntry({required this.label, required this.address});
+
+  String get _short => address.length > 6 ? address.substring(0, 6) : address;
+
+  /// True when the app named this entry itself after a send ("Недавний
+  /// 0x1841", "Recent 0x3471" from an English build): it is just someone
+  /// the wallet once sent to, not a contact the owner saved and named.
+  bool get isAutoRecent {
+    final short = _short;
+    for (final word in _recentWords) {
+      if (label == '$word $short') return true;
+    }
+    return false;
+  }
+
+  /// "addressBookRecentLabel" without its {short}, in all 17 languages.
+  static const _recentWords = [
+    'Recent', 'Недавний', 'Недавній', 'Zuletzt', 'Reciente', 'Récent', //
+    'Recente', 'Ostatni', 'Son', 'Terbaru', 'Gần đây', '最近', '최근',
+    'हाल का', 'حديث',
+  ];
+
+  /// The name to show. A name the app made itself follows the current app
+  /// language ("Recent 0x3471" from an English build reads «Недавний
+  /// 0x3471»); a name the owner typed is shown as typed.
+  String get displayLabel => isAutoRecent
+      ? LocalizationService.instance
+          .t('addressBookRecentLabel', {'short': _short, 'default': label})
+      : label;
 
   factory AddressEntry.fromJson(Map<String, dynamic> json) =>
       AddressEntry(label: json['label'], address: json['address']);

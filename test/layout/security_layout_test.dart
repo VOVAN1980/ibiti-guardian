@@ -179,11 +179,39 @@ void main() {
       _screen('trusted_addresses', 'TrustedAddressesScreen',
           () => const TrustedAddressesScreen()),
       _onScreen(
-          'trusted_pick_contact',
-          'TrustedAddressesScreen → «Add» → address-book contact picker',
+          'trusted_add_choice',
+          'TrustedAddressesScreen → «Add» → «Create new» / «Choose from the '
+              'address book»',
           () => const TrustedAddressesScreen(), (tester) async {
         await tapFound(tester, find.byType(FloatingActionButton));
-        await expectShown(tester, tr('trustedAddressesPickTitle'));
+        await expectShown(tester, tr('trustedAddressesAddTitle'));
+        await expectShown(tester, tr('trustedAddressesFromBook'));
+      }),
+      _onScreen(
+          'trusted_pick_contact',
+          'TrustedAddressesScreen → «Add» → «Choose from the address book»',
+          () => const TrustedAddressesScreen(), (tester) async {
+        await tapFound(tester, find.byType(FloatingActionButton));
+        await tapFound(tester, find.text(tr('trustedAddressesFromBook')));
+        await expectShown(tester, 'Мама');
+      }),
+      _onScreen(
+          'trusted_manual',
+          'TrustedAddressesScreen → «Add» → «Enter an address» form',
+          () => const TrustedAddressesScreen(), (tester) async {
+        await tapFound(tester, find.byType(FloatingActionButton));
+        await tapFound(tester, find.text(tr('trustedAddressesManual')));
+        await expectShown(tester, tr('trustedAddressesManualTitle'));
+      }),
+      _onScreen(
+          'trusted_manual_errors',
+          'The «Enter an address» form saved empty: both errors shown',
+          () => const TrustedAddressesScreen(), (tester) async {
+        await tapFound(tester, find.byType(FloatingActionButton));
+        await tapFound(tester, find.text(tr('trustedAddressesManual')));
+        await tapFound(tester, find.text(tr('trustedAddressesSaveWithPin')));
+        await expectShown(tester, tr('trustedAddressesNameRequired'));
+        await expectShown(tester, tr('trustedAddressesBadAddress'));
       }),
       _screen('audit_history', 'AuditHistoryScreen',
           () => const AuditHistoryScreen()),

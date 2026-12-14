@@ -2185,7 +2185,7 @@ class GuardianAssistantService {
         _pendingFollowUp =
             _PendingFollowUp.recipient(input: input, contacts: contacts, ru: ru);
         final names = contacts
-            .map((c) => '${c.label} (${_shortAddress(c.address)})')
+            .map((c) => '${c.displayLabel} (${_shortAddress(c.address)})')
             .toList();
         final list = names.length == 2
             ? '${names[0]} ${_tr(lang, 'asstOr', 'or')} ${names[1]}'
@@ -2219,7 +2219,7 @@ class GuardianAssistantService {
     }
     final contact = AddressBookService.instance.entries
         .where((e) => AddressKey.same(e.address, intent.toAddress!))
-        .map((e) => e.label)
+        .map((e) => e.displayLabel)
         .firstOrNull;
     _pendingFollowUp = _PendingFollowUp.network(
         input: input, networks: enough.map((n) => n.chainKey).toList(), ru: ru);

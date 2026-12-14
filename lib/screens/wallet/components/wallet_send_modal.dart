@@ -422,7 +422,7 @@ class _WalletSendModalState extends State<WalletSendModal>
     }
     return entries
         .where((entry) =>
-            entry.label.toLowerCase().contains(query) ||
+            entry.displayLabel.toLowerCase().contains(query) ||
             entry.address.toLowerCase().contains(query))
         .take(4)
         .toList();
@@ -1293,7 +1293,7 @@ class _WalletSendModalState extends State<WalletSendModal>
                                                                       size: 20),
                                                                 ),
                                                                 title: Text(
-                                                                    e.label,
+                                                                    e.displayLabel,
                                                                     style: GuardianTextStyles
                                                                         .bodyPrimary),
                                                                 subtitle: Text(

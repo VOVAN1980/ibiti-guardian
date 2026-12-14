@@ -41,7 +41,7 @@ class TrustedAddressDirectory {
   ) {
     String? nameOf(String address) {
       for (final e in book) {
-        if (AddressKey.same(e.address, address)) return e.label;
+        if (AddressKey.same(e.address, address)) return e.displayLabel;
       }
       return null;
     }

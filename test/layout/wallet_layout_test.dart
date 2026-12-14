@@ -183,6 +183,20 @@ void main() {
         tearDown: resetWalletState,
         open: pushPage(() => const WalletAddressBookScreen()),
       ),
+      LayoutScreen(
+        id: 'address_book_add_errors',
+        title: 'Address book → «Add address» saved empty: both errors shown',
+        setUp: fakeWalletState,
+        tearDown: resetWalletState,
+        open: (tester, home) async {
+          await pushPage(() => const WalletAddressBookScreen())(tester, home);
+          await settleFrames(tester);
+          await tapFound(tester, find.byType(FloatingActionButton));
+          await tapFound(tester, find.text(tr('save')));
+          await expectShown(tester, tr('trustedAddressesNameRequired'));
+          await expectShown(tester, tr('trustedAddressesBadAddress'));
+        },
+      ),
       // ── Bottom sheets ──────────────────────────────────────────────────
       _window(
           'network_create',

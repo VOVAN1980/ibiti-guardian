@@ -185,7 +185,7 @@ class _AddressCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry.label,
+                      entry.displayLabel,
                       style: GuardianTextStyles.bodyPrimary
                           .copyWith(fontWeight: FontWeight.w800),
                     ),
@@ -323,73 +323,103 @@ Future<void> _showAddressDialog(
   required LocalizationService t,
   AddressEntry? existing,
 }) async {
-  final labelCtrl = TextEditingController(text: existing?.label ?? '');
+  final labelCtrl = TextEditingController(text: existing?.displayLabel ?? '');
   final addrCtrl = TextEditingController(text: existing?.address ?? '');
+  String? labelError;
+  String? addressError;
   await showDialog(
     context: context,
     // Close with the dialog's own context: the card that opened it can be
     // rebuilt or removed while the change is being saved.
-    builder: (dialogContext) => AlertDialog(
-      backgroundColor: GuardianColors.surface,
-      title: Text(
-        existing == null
-            ? t.t('walletSettingsAddAddress', {'default': 'Add address'})
-            : t.t('walletAddressBookEditTitle', {'default': 'Edit recipient'}),
-        style: GuardianTextStyles.titleMedium,
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: labelCtrl,
-            decoration: InputDecoration(
-              labelText: t.t('walletSettingsLabel', {'default': 'Label'}),
-            ),
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => AlertDialog(
+        backgroundColor: GuardianColors.surface,
+        title: Text(
+          existing == null
+              ? t.t('walletSettingsAddAddress', {'default': 'Add address'})
+              : t.t(
+                  'walletAddressBookEditTitle', {'default': 'Edit recipient'}),
+          style: GuardianTextStyles.titleMedium,
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: labelCtrl,
+                decoration: InputDecoration(
+                  labelText: t.t('walletSettingsLabel', {'default': 'Label'}),
+                  errorText: labelError,
+                  errorMaxLines: 3,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: addrCtrl,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: t.t('walletSettingsAddressField', {
+                    'default': 'Address (0x...)',
+                  }),
+                  errorText: addressError,
+                  errorMaxLines: 8,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: addrCtrl,
-            decoration: InputDecoration(
-              labelText: t.t('walletSettingsAddressField', {
-                'default': 'Address (0x...)',
-              }),
-            ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t.t('cancel', {'default': 'Cancel'})),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final label = labelCtrl.text.trim();
+              final address = addrCtrl.text.trim();
+              final renaming = existing != null &&
+                  AddressKey.same(existing.address, address);
+              // Saving used to do nothing on an empty field and keep any text
+              // as an "address"; now it says what is wrong.
+              setDialogState(() {
+                labelError = label.isEmpty
+                    ? t.t('trustedAddressesNameRequired',
+                        {'default': 'Give the address a name'})
+                    : null;
+                addressError = !renaming && !AiTrustActions.canTrust(address)
+                    ? t.t('trustedAddressesBadAddress', {
+                        'default': 'This is not a wallet address. BNB Chain '
+                            'and Ethereum addresses start with 0x, Tron '
+                            'addresses with T.',
+                      })
+                    : null;
+              });
+              if (labelError != null || addressError != null) return;
+              if (existing != null &&
+                  AddressKey.same(existing.address, address)) {
+                // Renaming: change the name in place. Adding again used to
+                // leave the old "Recent 0x…" entry next to the renamed copy.
+                await AddressBookService.instance.update(address, label);
+              } else {
+                if (existing != null) {
+                  // Trust belongs to the old address; a new address must be
+                  // trusted again with the PIN.
+                  await AiTrustActions.untrust(dialogContext,
+                      label: existing.label,
+                      address: existing.address,
+                      silent: true,
+                      reason: ' (address changed)');
+                  await AddressBookService.instance.remove(existing.address);
+                }
+                await AddressBookService.instance.add(label, address);
+              }
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            child: Text(t.t('save', {'default': 'Save'})),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: Text(t.t('cancel', {'default': 'Cancel'})),
-        ),
-        ElevatedButton(
-          onPressed: () async {
-            final label = labelCtrl.text.trim();
-            final address = addrCtrl.text.trim();
-            if (label.isEmpty || address.isEmpty) return;
-            if (existing != null &&
-                AddressKey.same(existing.address, address)) {
-              // Renaming: change the name in place. Adding again used to
-              // leave the old "Recent 0x…" entry next to the renamed copy.
-              await AddressBookService.instance.update(address, label);
-            } else {
-              if (existing != null) {
-                // Trust belongs to the old address; a new address must be
-                // trusted again with the PIN.
-                await AiTrustActions.untrust(dialogContext,
-                    label: existing.label,
-                    address: existing.address,
-                    silent: true,
-                    reason: ' (address changed)');
-                await AddressBookService.instance.remove(existing.address);
-              }
-              await AddressBookService.instance.add(label, address);
-            }
-            if (dialogContext.mounted) Navigator.pop(dialogContext);
-          },
-          child: Text(t.t('save', {'default': 'Save'})),
-        ),
-      ],
     ),
   );
 }
