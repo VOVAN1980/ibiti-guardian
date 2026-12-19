@@ -5,7 +5,7 @@ This roadmap outlines the planned development phases for IBITI Guardian as it ev
 ---
 
 ## ✅ Phase 1: MVP (Current)
-- [x] **Voice AI Core**: OpenAI speech-to-text (gpt-4o-mini-transcribe) and gpt-4o-mini-tts voice optimized for crypto terminology and clear Russian/English output.
+- [x] **Voice AI Core**: OpenAI speech-to-text (gpt-transcribe), gpt-realtime-2.1-mini voice and the gpt-6-luna chat model, optimized for crypto terminology and clear Russian/English output.
 - [x] **Heuristic Policy Engine**: Enforcement of per-transaction limits, daily budgets, minimum order size, and allowed networks/tokens.
 - [x] **SandboxGuard**: RPC transaction pre-flight simulation and state checking before execution.
 - [x] **CEX Spot trading**: API integrations for MEXC, Gate.io, OKX, and Binance.
