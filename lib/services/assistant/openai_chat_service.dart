@@ -39,6 +39,7 @@ import 'package:ibiti_guardian/config/privy_chain_registry.dart';
 import 'package:ibiti_guardian/models/approval.dart';
 import 'package:ibiti_guardian/services/voice/ai_voice.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
+import 'package:ibiti_guardian/services/policy/ai_trade_ledger.dart';
 
 /// Resolves user intent into structured JSON with [chatModel]
 /// (OpenAI Chat Completions).
@@ -2127,6 +2128,7 @@ Return ONLY a raw JSON object matching this schema, no markdown wrapping, no exp
 - AI mandate networks: ${mandate.allowedNetworks.isEmpty ? 'any' : mandate.allowedNetworks.join(', ')}
 - AI mandate venues: ${mandate.allowedVenues.isEmpty ? 'any' : mandate.allowedVenues.join(', ')}
 - AI mandate max position size USD: ${mandate.maxPositionUsd.toStringAsFixed(2)}
+- AI mandate daily loss limit USD (past it the AI makes no new buys until tomorrow, UTC; selling still allowed): ${mandate.maxDailyLossUsd.toStringAsFixed(2)}; the AI's loss today USD: ${AiTradeLedger.instance.lossTodayUsd().toStringAsFixed(2)}
 - AI mandate max gas USD: ${mandate.maxGasUsd.toStringAsFixed(2)}
 - AI mandate max slippage bps: ${mandate.maxSlippageBps}
 - AI mandate requires human for unknown: ${mandate.requireHumanForUnknown}

@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ibiti_guardian/models/audit_log_entry.dart';
 import 'package:ibiti_guardian/models/autonomy_mandate.dart';
 import 'package:ibiti_guardian/services/audit_log_service.dart';
+import 'package:ibiti_guardian/services/execution/guardian_execution_controller.dart';
+import 'package:ibiti_guardian/services/policy/ai_trade_ledger.dart';
 import 'package:ibiti_guardian/services/policy/delegation_controller.dart';
 import 'package:ibiti_guardian/services/policy/policy_profile_store.dart';
 import 'package:ibiti_guardian/services/security/ai_action_gate.dart';
@@ -730,6 +732,72 @@ void main() {
       expect(gate.hasOpenCard, isFalse);
       gate.answerByVoice(true);
       expect(gate.hasOpenCard, isFalse);
+    });
+  });
+
+  // «AI Мандат» daily loss (2026-12-18): stored and never checked before.
+  group('«AI Мандат» daily loss', () {
+    final ledger = AiTradeLedger.instance;
+    late Map<String, double> prices;
+
+    setUp(() {
+      ledger.resetForTest();
+      prices = {};
+      ledger.priceOverride = (s) =>
+          AiTradeLedger.stableSymbols.contains(s) ? 1 : prices[s];
+    });
+    tearDown(() => ledger.resetForTest());
+
+    void loseTwenty() {
+      prices['SOL'] = 100;
+      ledger.record(symbol: 'SOL', isBuy: true, usd: 100);
+      prices['SOL'] = 80;
+    }
+
+    test('past the limit the AI buys nothing; selling still runs', () {
+      loseTwenty();
+      setMode(AiMode.fullAutonomy,
+          mandate: const AutonomyMandate(maxDailyLossUsd: 15));
+      final buy = gate.precheck(cex());
+      expect(buy.outcome, AiGateOutcome.blocked);
+      expect(buy.reason, contains('\$20.00'));
+      expect(buy.reason, contains('\$15.00'));
+      expect(gate.precheck(swap()).outcome, AiGateOutcome.blocked);
+      expect(gate.precheck(cex(isBuy: false)).outcome, AiGateOutcome.execute);
+      expect(gate.precheck(send()).outcome, AiGateOutcome.execute);
+    });
+
+    test('under the limit nothing changes', () {
+      loseTwenty();
+      setMode(AiMode.fullAutonomy,
+          mandate: const AutonomyMandate(maxDailyLossUsd: 50));
+      expect(gate.precheck(cex()).outcome, AiGateOutcome.execute);
+      expect(gate.precheck(swap()).outcome, AiGateOutcome.execute);
+    });
+
+    test('the refusal can be lifted in «Политика» (PIN)', () {
+      expect(
+          GuardianExecutionController.isRaisableRefusal(
+              GuardianExecutionController.dailyLossCode),
+          isTrue);
+    });
+
+    test('a trade the AI carried out is recorded; a failed one is not',
+        () async {
+      prices['SOL'] = 100;
+      prices['BNB'] = 600;
+      cardAnswers(true);
+
+      var d = await gate.confirm(cex(usd: 10));
+      await gate.reportExecuted(cex(usd: 10), d, success: true);
+      d = await gate.confirm(swap(usd: 15));
+      await gate.reportExecuted(swap(usd: 15), d, success: true);
+      d = await gate.confirm(cex(usd: 30));
+      await gate.reportExecuted(cex(usd: 30), d, success: false);
+
+      final trades = ledger.todayTrades;
+      expect(trades.map((t) => '${t.isBuy ? 'buy' : 'sell'} ${t.symbol} '
+          '${t.usd}'), ['buy SOL 10.0', 'buy BNB 15.0']);
     });
   });
 }

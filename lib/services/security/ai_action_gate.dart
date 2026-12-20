@@ -1,8 +1,8 @@
-import 'package:ibiti_guardian/config/official_swap_routers.dart'
-    as routers;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:ibiti_guardian/config/official_swap_routers.dart'
+    as routers;
 import 'package:ibiti_guardian/main.dart' show navigatorKey;
 import 'package:ibiti_guardian/models/audit_log_entry.dart';
 import 'package:ibiti_guardian/models/execution_result.dart';
@@ -12,6 +12,7 @@ import 'package:ibiti_guardian/screens/vault/vault_unlock_screen.dart';
 import 'package:ibiti_guardian/services/alerts/notification_service.dart';
 import 'package:ibiti_guardian/services/audit_log_service.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
+import 'package:ibiti_guardian/services/policy/ai_trade_ledger.dart';
 import 'package:ibiti_guardian/services/policy/delegation_controller.dart';
 import 'package:ibiti_guardian/services/policy/policy_profile_store.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
@@ -471,6 +472,12 @@ class AiActionGate {
           '$name is outside the «AI Mandate» venues.', {'venue': name}));
     }
 
+    // «AI Мандат» daily loss: past it, no new buys until tomorrow (UTC).
+    // Selling is still allowed: it only lowers the risk.
+    final lossRefusal = dailyLossRefusal(
+        appliesToBuy: _maxPositionApplies(s), cap: mandate.maxDailyLossUsd);
+    if (lossRefusal != null) return refuse(lossRefusal);
+
     final value = _knownValue(s);
     if (value != null) {
       if (_maxPositionApplies(s) && value > mandate.maxPositionUsd) {
@@ -712,6 +719,7 @@ class AiActionGate {
     release(d);
     _audit(s, d, success: success, detail: detail);
     if (!d.mayExecute || !success) return;
+    _recordTrade(s);
 
     final title = NotificationService.aiActionDoneTitle(s.title);
     final body = _notificationBody(s, detail);
@@ -885,6 +893,55 @@ class AiActionGate {
   /// revokes.
   static bool _dailyApplies(AiActionKind kind) =>
       kind != AiActionKind.approve && kind != AiActionKind.revoke;
+
+  /// Why a buy is refused over the «AI Мандат» daily loss
+  /// ([AiTradeLedger]), or null. [appliesToBuy]: the operation opens or
+  /// adds to a position (a sell never counts).
+  static String? dailyLossRefusal({
+    required bool appliesToBuy,
+    required double cap,
+  }) {
+    if (!appliesToBuy || !cap.isFinite) return null;
+    final loss = AiTradeLedger.instance.lossTodayUsd();
+    if (loss <= 0 || loss < cap) return null;
+    final l = _usd(loss);
+    final c = _usd(cap);
+    return _t(
+        'aiGateBlockedDailyLoss',
+        'The AI has lost $l today and the «AI Mandate» daily loss limit is '
+            '$c, so the AI makes no new buys until tomorrow. Selling is '
+            'still allowed.',
+        {'loss': l, 'cap': c});
+  }
+
+  /// A trade the AI carried out goes into today's [AiTradeLedger]: an
+  /// exchange order as a buy or sell of its coin; a swap, buy or sell in
+  /// the wallet as the coin paid (sold) and the coin received (bought), at
+  /// the paid value.
+  static void _recordTrade(AiActionSummary s) {
+    final value = _knownValue(s);
+    if (value == null || value <= 0) return;
+    final ledger = AiTradeLedger.instance;
+    switch (s.kind) {
+      case AiActionKind.cexOrder:
+        ledger.record(
+            symbol: _baseAsset(s.assetSymbol), isBuy: s.isBuy, usd: value);
+      case AiActionKind.onChainSwap:
+      case AiActionKind.onChainBuy:
+      case AiActionKind.onChainSell:
+      case AiActionKind.delegatedTrade:
+        if (_blank(s.targetSymbol)) {
+          ledger.record(symbol: s.assetSymbol, isBuy: s.isBuy, usd: value);
+        } else {
+          ledger.record(symbol: s.assetSymbol, isBuy: false, usd: value);
+          ledger.record(symbol: s.targetSymbol, isBuy: true, usd: value);
+        }
+      case AiActionKind.onChainSend:
+      case AiActionKind.approve:
+      case AiActionKind.revoke:
+        break;
+    }
+  }
 
   /// The position cap applies to buys only (as in ExchangeOrderService).
   static bool _maxPositionApplies(AiActionSummary s) =>

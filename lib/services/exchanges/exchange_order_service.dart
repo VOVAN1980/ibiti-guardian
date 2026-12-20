@@ -192,6 +192,10 @@ class ExchangeOrderService {
             'Blocked by AI Policy: order value (\${value}) exceeds the AI position cap of \${cap}.'
       });
     }
+    // «AI Мандат» daily loss: past it, no new AI buys today.
+    final loss = AiActionGate.dailyLossRefusal(
+        appliesToBuy: isBuy, cap: mandate.maxDailyLossUsd);
+    if (loss != null) return loss;
     return null;
   }
 

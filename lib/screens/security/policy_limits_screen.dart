@@ -6,6 +6,7 @@ import 'package:ibiti_guardian/services/policy/policy_profile_store.dart';
 import 'package:ibiti_guardian/models/policy_profile.dart';
 import 'package:ibiti_guardian/models/autonomy_mandate.dart';
 import 'package:ibiti_guardian/screens/security/audit_history_screen.dart';
+import 'package:ibiti_guardian/services/policy/ai_trade_ledger.dart';
 import 'package:ibiti_guardian/services/security/ai_control_service.dart';
 import 'package:ibiti_guardian/services/vault/epk_policy_manager.dart';
 import 'package:ibiti_guardian/services/localization_service.dart';
@@ -110,16 +111,6 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
   String _fmtList(BuildContext context, List<String> list) {
     final t = LocalizationProvider.of(context);
     return list.isEmpty ? t.t('policyMandateAnyValue') : list.join(', ');
-  }
-
-  String _fmtGoal(BuildContext context, AutonomyGoal goal) {
-    final t = LocalizationProvider.of(context);
-    return switch (goal) {
-      AutonomyGoal.growth => t.t('policyTradingGoalGrowth'),
-      AutonomyGoal.defense => t.t('policyTradingGoalDefense'),
-      AutonomyGoal.rebalance => t.t('policyTradingGoalRebalance'),
-      AutonomyGoal.income => t.t('policyTradingGoalIncome'),
-    };
   }
 
   // ── USD number editor ──────────────────────────────────────────────────────
@@ -428,13 +419,9 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
 
             // ── BLOCK 3.5: Market & Trading Limits ───────────────────────────
             _sectionHeader(t.t('policyMarketTradingSection')),
+            // «Торговая стратегия» (the mandate goal) is not offered: it limits
+            // nothing, the AI only mentioned it in advice.
             _card([
-              _editableRow(
-                label: t.t('policyTradingGoal'),
-                value: _fmtGoal(context, mandate.goal),
-                onEdit: () => _showGoalDialog(mandate.goal),
-              ),
-              _divider(),
               _editableRow(
                 label: t.t('policyMandateMaxPosition'),
                 value: '\$${mandate.maxPositionUsd.toStringAsFixed(0)}',
@@ -448,6 +435,29 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
                     return;
                   }
                   await _ai.updateMandate(mandate.copyWith(maxPositionUsd: v));
+                },
+              ),
+              _divider(),
+              // Past it the AI buys nothing more today (AiTradeLedger,
+              // AiActionGate.dailyLossRefusal); today's loss is shown too.
+              _editableRow(
+                label: t.t('policyMandateDailyLoss'),
+                value: '\$${mandate.maxDailyLossUsd.toStringAsFixed(0)} · '
+                    '${t.t('policyMandateDailyLossToday', {
+                      'loss':
+                          '\$${AiTradeLedger.instance.lossTodayUsd().toStringAsFixed(2)}',
+                    })}',
+                onEdit: () async {
+                  final v = await _editUsd(
+                      t.t('policyMandateEditDailyLossTitle'),
+                      mandate.maxDailyLossUsd);
+                  if (v == null) return;
+                  if (v > mandate.maxDailyLossUsd &&
+                      !await _authorizeLoosening()) {
+                    return;
+                  }
+                  await _ai
+                      .updateMandate(mandate.copyWith(maxDailyLossUsd: v));
                 },
               ),
               _divider(),
@@ -478,68 +488,11 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
                     await _ai.updateMandate(mandate.copyWith(maxGasUsd: v));
                 },
               ),
-              // Daily loss, drawdown, open positions and stop-after-losses
-              // are stored in the mandate but nothing enforces them yet, so
+              // Drawdown, open positions, stop-after-losses and the exit
+              // policy (disaster stop, trailing, min profit) are stored in the
+              // mandate but nothing enforces them: no AI loop holds positions
+              // by itself, and per-coin TP/SL lives on the market screen. So
               // they are not offered here (they read like working limits).
-              _divider(),
-              _editableRow(
-                label: LocalizationService.instance.t('mandateDisasterStop'),
-                value: '${mandate.disasterStopPct.toStringAsFixed(1)}%',
-                onEdit: () async {
-                  final v = await _editDouble(
-                      LocalizationService.instance.t('mandateDisasterStop'),
-                      mandate.disasterStopPct,
-                      suffix: '%');
-                  if (v != null)
-                    await _ai
-                        .updateMandate(mandate.copyWith(disasterStopPct: v));
-                },
-              ),
-              _divider(),
-              _editableRow(
-                label:
-                    LocalizationService.instance.t('mandateTrailingActivation'),
-                value: '${mandate.ratchetActivationPct.toStringAsFixed(1)}%',
-                onEdit: () async {
-                  final v = await _editDouble(
-                      LocalizationService.instance
-                          .t('mandateTrailingActivation'),
-                      mandate.ratchetActivationPct,
-                      suffix: '%');
-                  if (v != null)
-                    await _ai.updateMandate(
-                        mandate.copyWith(ratchetActivationPct: v));
-                },
-              ),
-              _divider(),
-              _editableRow(
-                label:
-                    LocalizationService.instance.t('mandateTrailingDistance'),
-                value: '${mandate.ratchetDistancePct.toStringAsFixed(1)}%',
-                onEdit: () async {
-                  final v = await _editDouble(
-                      LocalizationService.instance.t('mandateTrailingDistance'),
-                      mandate.ratchetDistancePct,
-                      suffix: '%');
-                  if (v != null)
-                    await _ai
-                        .updateMandate(mandate.copyWith(ratchetDistancePct: v));
-                },
-              ),
-              _divider(),
-              _editableRow(
-                label: LocalizationService.instance.t('mandateMinProfitFloor'),
-                value: '${mandate.ratchetMinFloorPct.toStringAsFixed(1)}%',
-                onEdit: () async {
-                  final v = await _editDouble(
-                      LocalizationService.instance.t('mandateMinProfitFloor'),
-                      mandate.ratchetMinFloorPct,
-                      suffix: '%');
-                  if (v != null)
-                    await _ai
-                        .updateMandate(mandate.copyWith(ratchetMinFloorPct: v));
-                },
-              ),
             ]),
             const SizedBox(height: 20),
 
@@ -790,47 +743,6 @@ class _PolicyLimitsScreenState extends State<PolicyLimitsScreen> {
     // Any raise (Manual → Guarded → Full Autonomy) needs PIN.
     if (result.index > current.index && !await _authorizeLoosening()) return;
     await _ai.updateMode(result);
-  }
-
-  Future<void> _showGoalDialog(AutonomyGoal current) async {
-    AutonomyGoal? selected = current;
-    final t = LocalizationProvider.of(context);
-    final result = await showDialog<AutonomyGoal>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSt) => AlertDialog(
-          backgroundColor: GuardianColors.surface,
-          title: Text(t.t('policyTradingGoal'),
-              style: GuardianTextStyles.headline.copyWith(fontSize: 18)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: AutonomyGoal.values.map((goal) {
-              return RadioListTile<AutonomyGoal>(
-                value: goal,
-                groupValue: selected,
-                onChanged: (v) => setSt(() => selected = v),
-                title: Text(
-                  _fmtGoal(context, goal),
-                  style: GuardianTextStyles.bodyPrimary,
-                ),
-                activeColor: GuardianColors.accent,
-              );
-            }).toList(),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(t.t('policyEditCancel'))),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, selected),
-              child: Text(t.t('aiControlApply')),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (result == null || result == current) return;
-    await _ai.updateMandate(_ai.settings.mandate.copyWith(goal: result));
   }
 
   Future<bool> _confirmDanger(String title, String body) async {

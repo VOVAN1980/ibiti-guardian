@@ -1461,6 +1461,9 @@ class GuardianExecutionController {
   /// Over «AI Мандат» max position (buys only).
   static const String maxPositionCode = 'limit_ai_max_position';
 
+  /// Past «AI Мандат» daily loss: no new AI buys today (sells still run).
+  static const String dailyLossCode = 'limit_ai_daily_loss';
+
   /// The network is outside «AI Мандат».
   static const String mandateNetworkCode = 'mandate_network';
 
@@ -1483,6 +1486,7 @@ class GuardianExecutionController {
   static const Set<String> _raisableCodes = {
     dailyLimitCode,
     maxPositionCode,
+    dailyLossCode,
     mandateNetworkCode,
     mandateAssetCode,
     mandateVenueCode,
@@ -1879,6 +1883,17 @@ class GuardianExecutionController {
           intent: tx.sourceIntent,
         );
       }
+    }
+
+    // «AI Мандат» daily loss: past it, the AI buys nothing more today.
+    final lossRefusal = AiActionGate.dailyLossRefusal(
+        appliesToBuy: maxPositionAppliesTo(tx), cap: mandate.maxDailyLossUsd);
+    if (lossRefusal != null) {
+      return AssistantResponse.error(
+        lossRefusal,
+        detail: dailyLossCode,
+        intent: tx.sourceIntent,
+      );
     }
 
     final contractTarget = _contractTarget(tx);

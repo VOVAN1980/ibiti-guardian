@@ -35,6 +35,7 @@ import 'package:ibiti_guardian/services/wallet/address_book_service.dart';
 import 'package:ibiti_guardian/services/assistant/answer_words.dart';
 import 'package:ibiti_guardian/services/assistant/contact_matcher.dart';
 import 'package:ibiti_guardian/services/assistant/command_understanding.dart';
+import 'package:ibiti_guardian/services/policy/ai_trade_ledger.dart';
 import 'package:ibiti_guardian/services/assistant/holdings.dart';
 import 'package:ibiti_guardian/services/assistant/holdings_source.dart';
 import 'package:ibiti_guardian/services/assistant/user_memory_service.dart';
@@ -357,6 +358,14 @@ class GuardianAssistantService {
           {'amount': usd(s.minTradeBalance)}),
       _tr(lang, 'asstLimMaxPosition', 'Maximum position size: {amount}.',
           {'amount': usd(s.mandate.maxPositionUsd)}),
+      _tr(
+          lang,
+          'asstLimDailyLoss',
+          'AI daily loss limit: {amount} (today: {loss}).',
+          {
+            'amount': usd(s.mandate.maxDailyLossUsd),
+            'loss': usd(AiTradeLedger.instance.lossTodayUsd()),
+          }),
       _tr(lang, 'asstLimMaxGas', 'Maximum network fee: {amount}.',
           {'amount': usd(s.mandate.maxGasUsd)}),
       _tr(lang, 'asstLimMaxSlippage', 'Maximum slippage: {bps} basis points.',
